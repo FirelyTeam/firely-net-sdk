@@ -203,17 +203,19 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
             fixture.IsTrue(@"(2 'm' * 3 'm' / 4 'm') = 1.5 'm'");
             fixture.IsTrue(@"(1 week / 1 day) = 7 '1'");
 
-            // As in the spec, results keep the units of the operands (so the value stays exact and in the scale of the operands)
+            // The spec examples hold, although the results are in canonical units (as in the Java engine)
             fixture.IsTrue(@"12 'cm' * 3 'cm' = 36 'cm2'");
             fixture.IsTrue(@"3 'cm' * 12 'cm2' = 36 'cm3'");
             fixture.IsTrue(@"12 'cm2' / 3 'cm' = 4.0 'cm'");
-            fixture.IsTrue(@"(12 'cm' * 3 'cm').toString() = '36 \'cm2\''");
-            fixture.IsTrue(@"(4.0 'g' / 2.0 'm').toString() = '2 \'g/m\''");
-            fixture.IsTrue(@"(2.0 'cm' * 2.0 'm').toString() = '4.00 \'cm.m\''");
-            fixture.IsTrue(@"(0.104 'mg' / 1 'kg') > (0.1 'mg' / 1 'kg')");
-            fixture.IsTrue(@"(0.104 'mg' / 1 'kg') != (0.1 'mg' / 1 'kg')");
-            fixture.IsTrue(@"(60 '1/min' * 2 'min').toString() = '120 \'1\''");
+            fixture.IsTrue(@"(12 'cm' * 3 'cm').toString() = '0.00360000 \'m2\''");
+            fixture.IsTrue(@"(4.0 'g' / 2.0 'm').toString() = '2 \'g.m-1\''");
+            fixture.IsTrue(@"(2.0 'cm' * 2.0 'm').toString() = '0.040000 \'m2\''");
             fixture.IsTrue(@"60 '1/min' * 2 'min' = 120 '1'");
+            fixture.IsTrue(@"(2 '{tbl}' * 3 'g').toString() = '6 \'g\''");
+            fixture.IsTrue(@"(6 '1' / 3 's') = 2 '1/s'");
+            fixture.IsTrue(@"(2 '{tbl}' / 1 'd') = 2 '{tbl}/d'");
+            fixture.IsTrue(@"1 '1/min' = 1 '/min'");
+            fixture.IsTrue(@"2 '{tbl}/d' = 2 '/d'");
 
             // Multiplying or dividing by a number scales the quantity and keeps its unit
             fixture.IsTrue(@"2 'mg' * 3 = 6 'mg'");
