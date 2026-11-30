@@ -533,5 +533,101 @@ namespace Hl7.Fhir.Tests.Model
             new Period { Start = "0001-01-01", End = "9999-12-31" }.TryGetRange(plus2, out range).Should().BeTrue();
             range!.Start.Should().BeNull();
         }
+
+        [TestMethod]
+        public void RangeInAnyZoneSpansFromTheEarliestToTheLatestZone()
+        {
+            var range = P.DateTime.Parse("2014-01-01T08:05").GetRangeInAnyZone();
+            range.Start.Should().Be(DateTimeOffset.Parse("2014-01-01T08:05:00+14:00"));
+            range.Start!.Value.Offset.Should().Be(P.DateTimeRange.EarliestZoneOffset);
+            range.End.Should().Be(DateTimeOffset.Parse("2014-01-01T08:06:00-12:00"));
+            range.End!.Value.Offset.Should().Be(P.DateTimeRange.LatestZoneOffset);
+            range.Precision.Should().Be(P.DateTimePrecision.Minute);
+            range.OriginalValue.Should().Be("2014-01-01T08:05");
+
+            // A value with an offset covers only its own range.
+            P.DateTime.Parse("2014-01-01T08:05+02:00").GetRangeInAnyZone()
+                .Should().Be(P.DateTime.Parse("2014-01-01T08:05+02:00").GetRange(TimeZoneInfo.Utc));
+
+            // The range respects the fraction digits: .5 spans 100 ms.
+            P.DateTime.Parse("2014-01-01T08:05:30.5Z").GetRangeInAnyZone().End
+                .Should().Be(DateTimeOffset.Parse("2014-01-01T08:05:30.6Z"));
+
+            var day = P.Date.Parse("2014-01-01").GetRangeInAnyZone();
+            day.Start.Should().Be(DateTimeOffset.Parse("2014-01-01T00:00:00+14:00"));
+            day.End.Should().Be(DateTimeOffset.Parse("2014-01-02T00:00:00-12:00"));
+
+            // A side beyond the calendar is unbounded.
+            P.Date.Parse("0001-01-01").GetRangeInAnyZone().Start.Should().BeNull();
+            P.Date.Parse("9999-12-31").GetRangeInAnyZone().End.Should().BeNull();
+        }
+
+        [TestMethod]
+        public void StartOrEarliestAndLastInstantOrLatestKeepTheOffset()
+        {
+            var day = P.Date.Parse("2026-03-15").GetRange(TimeZoneInfo.Utc);
+            day.StartOrEarliest(TimeSpan.FromHours(5)).Should().Be(utc(2026, 3, 15));
+            day.LastInstantOrLatest(TimeSpan.FromHours(5)).Should().Be(day.LastInstant!.Value);
+
+            var unbounded = new P.DateTimeRange(P.DateTimePrecision.Day, null, null);
+
+            // Behind UTC, the earliest instant is the calendar's first wall-clock time; ahead of UTC, it is the UTC minimum.
+            unbounded.StartOrEarliest(TimeSpan.FromHours(-5)).Should().Be(new DateTimeOffset(System.DateTime.MinValue, TimeSpan.FromHours(-5)));
+            unbounded.StartOrEarliest(TimeSpan.FromHours(5)).Should().Be(DateTimeOffset.MinValue);
+            unbounded.StartOrEarliest(TimeSpan.FromHours(5)).Offset.Should().Be(TimeSpan.FromHours(5));
+            unbounded.StartOrEarliest(TimeSpan.Zero).Should().Be(DateTimeOffset.MinValue);
+
+            // Ahead of UTC, the latest instant is the calendar's last wall-clock time; behind UTC, it is the UTC maximum.
+            unbounded.LastInstantOrLatest(TimeSpan.FromHours(5)).Should().Be(new DateTimeOffset(System.DateTime.MaxValue, TimeSpan.FromHours(5)));
+            unbounded.LastInstantOrLatest(TimeSpan.FromHours(-5)).Should().Be(DateTimeOffset.MaxValue);
+            unbounded.LastInstantOrLatest(TimeSpan.FromHours(-5)).Offset.Should().Be(TimeSpan.FromHours(-5));
+            unbounded.LastInstantOrLatest(TimeSpan.Zero).Should().Be(DateTimeOffset.MaxValue);
+
+            // A range that ends at the calendar's first instant has no last instant at all.
+            var act = () => new P.DateTimeRange(P.DateTimePrecision.Day, null, DateTimeOffset.MinValue).LastInstantOrLatest(TimeSpan.Zero);
+            act.Should().Throw<InvalidOperationException>();
+        }
+
+        [TestMethod]
+        [DataRow("2014", P.DateTimePrecision.Fraction, "2014-01-01T00:00:00.000+14:00", "2014-12-31T23:59:59.999-12:00")]
+        [DataRow("2014-02", P.DateTimePrecision.Day, "2014-02-01", "2014-02-28")]
+        [DataRow("2020-02", P.DateTimePrecision.Day, "2020-02-01", "2020-02-29")]
+        [DataRow("2014-01-15", P.DateTimePrecision.Month, "2014-01", "2014-01")]
+        [DataRow("2014-01-01T08:05+08:00", P.DateTimePrecision.Day, "2014-01-01", "2014-01-01")]
+        [DataRow("2014-01-01T08:05Z", P.DateTimePrecision.Second, "2014-01-01T08:05:00Z", "2014-01-01T08:05:59Z")]
+        [DataRow("2014-01-01T08:05", P.DateTimePrecision.Minute, "2014-01-01T08:05+14:00", "2014-01-01T08:05-12:00")]
+        [DataRow("2014-01-01T08:05", P.DateTimePrecision.Hour, "2014-01-01T08+14:00", "2014-01-01T08-12:00")]
+        [DataRow("2014-01-01", P.DateTimePrecision.Hour, "2014-01-01T00+14:00", "2014-01-01T23-12:00")]
+        [DataRow("2014-01-01T08", P.DateTimePrecision.Fraction, "2014-01-01T08:00:00.000+14:00", "2014-01-01T08:00:59.999-12:00")]
+        [DataRow("2014-01-01T08:05:30.5Z", P.DateTimePrecision.Fraction, "2014-01-01T08:05:30.500Z", "2014-01-01T08:05:30.599Z")]
+        [DataRow("2014-01-01T08:05:30.12345+01:00", P.DateTimePrecision.Fraction, "2014-01-01T08:05:30.123+01:00", "2014-01-01T08:05:30.123+01:00")]
+        [DataRow("9999-12-31T13:00", P.DateTimePrecision.Fraction, "9999-12-31T13:00:00.000+14:00", "9999-12-31T23:59:59.999+00:00")]
+        [DataRow("0001-01-01T05:00", P.DateTimePrecision.Fraction, "0001-01-01T00:00:00.000+00:00", "0001-01-01T05:00:59.999-12:00")]
+        [DataRow("9999-12-31T18:59-05:00", P.DateTimePrecision.Fraction, "9999-12-31T18:59:00.000-05:00", "9999-12-31T18:59:59.999-05:00")]
+        public void DateTimeBoundaries(string value, P.DateTimePrecision precision, string low, string high)
+        {
+            var dt = P.DateTime.Parse(value);
+            dt.LowBoundary(precision).ToString().Should().Be(low);
+            dt.HighBoundary(precision).ToString().Should().Be(high);
+            dt.LowBoundary(precision).Precision.Should().Be(precision);
+        }
+
+        [TestMethod]
+        public void DateBoundaries()
+        {
+            var date = P.Date.Parse("2014-02");
+            date.LowBoundary(P.DateTimePrecision.Day).ToString().Should().Be("2014-02-01");
+            date.HighBoundary(P.DateTimePrecision.Day).ToString().Should().Be("2014-02-28");
+            date.LowBoundary(P.DateTimePrecision.Fraction).ToString().Should().Be("2014-02-01T00:00:00.000+14:00");
+            date.HighBoundary(P.DateTimePrecision.Fraction).ToString().Should().Be("2014-02-28T23:59:59.999-12:00");
+            P.Date.Parse("9999-12-31").HighBoundary(P.DateTimePrecision.Fraction).ToString().Should().Be("9999-12-31T23:59:59.999+00:00");
+        }
+
+        [TestMethod]
+        public void BoundaryRejectsAnUnknownPrecision()
+        {
+            var act = () => P.DateTime.Parse("2014").LowBoundary((P.DateTimePrecision)99);
+            act.Should().Throw<ArgumentOutOfRangeException>();
+        }
     }
 }
