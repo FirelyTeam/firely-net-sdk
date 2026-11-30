@@ -212,10 +212,6 @@ namespace Hl7.FhirPath.R4.Tests
             "HighBoundaryDecimalExponent1", "HighBoundaryDecimalExponent2", "HighBoundaryDecimalExponent4",
             "HighBoundaryDecimalExponent5",
 
-            // round() with a precision out of range (negative, or beyond what the engine supports) should give an empty
-            // result, not an error
-            "testHugeRoundPrecision", "testNegativeRoundPrecision",
-
             // lowBoundary()/highBoundary() on dateTime/time: millisecond precision and timezone boundaries (+14:00/-12:00)
             "LowBoundaryDateTimeMillisecond1", "LowBoundaryDateTimeMillisecond2", "LowBoundaryTimeMillisecond",
             "HighBoundaryDateTimeMillisecond1", "HighBoundaryDateTimeMillisecond3", "testPeriodInvariantNew",

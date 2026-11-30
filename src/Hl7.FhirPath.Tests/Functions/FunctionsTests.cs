@@ -434,7 +434,14 @@ namespace HL7.FhirPath.Tests
                     ("1.5.round(0) = 2", true, false),
                     ("1.5.round() = 2", true, false),
                     ("3.14159.round(3) = 3.142", true, false),
-                    ("1.0.round(-1)", true, true), // should throw an error
+                    ("1.0.round(-1).empty()", true, false), // a negative precision gives empty
+                    ("12.round(-1).empty()", true, false),
+                    ("0.0000000000000000000000000015.round(28) = 0.0000000000000000000000000015", true, false),
+                    ("0.00000000000000000000000000015.round(28) = 0.0000000000000000000000000002", true, false),
+                    ("1.5.round(29).empty()", true, false), // beyond the maximum precision gives empty
+                    ("1.5.round(2000000000).empty()", true, false),
+                    ("1.5.round('4294967297'.toLong()).empty()", true, false), // range-checked before the cast to int
+                    ("1.5.round({}).empty()", true, false),
                     ("(1 | 2).round(2)", true, true), // should throw an error
                     ("'a'.round(2)", true, true), // should throw an error
 
