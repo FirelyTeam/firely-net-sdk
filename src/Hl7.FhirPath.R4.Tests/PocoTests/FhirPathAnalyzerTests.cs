@@ -10,6 +10,7 @@ using FluentAssertions;
 using Hl7.Fhir.FhirPath;
 using Hl7.Fhir.Model;
 using Hl7.FhirPath.Analysis;
+using Hl7.FhirPath.Expressions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Linq;
 
@@ -86,9 +87,11 @@ namespace Hl7.FhirPath.R4.Tests
             valid("Patient.contained.whatever", "Patient");
             valid("Patient.extension.value.unit", "Patient");          // open type: any data type
             valid("Patient.descendants().whatever", "Patient");
-            valid("Patient.unknownFunction().whatever", "Patient");
+            valid("Patient.resolve().whatever", "Patient");             // returns any node
             valid("Bundle.entry.resource.ofType(Patient).name.given", "Bundle");
             invalid("Bundle.entry.resource.ofType(Patient).name.given1", "Bundle", FhirPathDiagnosticCode.UnknownElement);
+            invalid("Patient.children().ofType(HumanName).given1", "Patient", FhirPathDiagnosticCode.UnknownElement);
+            invalid("(%unknown as HumanName).given1", "Patient", FhirPathDiagnosticCode.UnknownElement);
         }
 
         [TestMethod]
@@ -127,6 +130,42 @@ namespace Hl7.FhirPath.R4.Tests
             valid("'a'.toString()");
             invalid("$this.toString()", "Period", FhirPathDiagnosticCode.InvalidFocusType);
             invalid("$this.toString()", "Period|Timing", FhirPathDiagnosticCode.InvalidFocusType);
+        }
+
+        [TestMethod]
+        public void ChecksFunctionsAndOperatorsAgainstTheSymbolTable()
+        {
+            valid("Patient.name.given.startsWith('a')", "Patient");
+            valid("Patient.birthDate + 1 year", "Patient");
+            valid("Observation.effective.ofType(dateTime) - 1 'd'", "Observation");
+            valid("1 + 2.5");                                            // Integer converts to Decimal
+            valid("Patient.name.skip(1)", "Patient");                    // Integer converts to Long
+            valid("%ucum.startsWith('http')");
+            valid("Patient.active and Patient.gender", "Patient");       // singleton evaluation
+            valid("true and 'foo'");
+            valid("Observation.value > 5 'mg'", "Observation");
+            valid("Patient.name.trace('names', given).family", "Patient");
+
+            invalid("Patient.unknownFunction()", "Patient", FhirPathDiagnosticCode.UnknownFunction);
+            invalid("Patient.name.first(1)", "Patient", FhirPathDiagnosticCode.WrongArgumentCount);
+            invalid("Patient.name.startsWith('a')", "Patient", FhirPathDiagnosticCode.InvalidFocusType);
+            invalid("'abc'.substring('a')", null, FhirPathDiagnosticCode.InvalidArgumentType);
+            invalid("'a' + 1", null, FhirPathDiagnosticCode.InvalidOperandType);
+            invalid("-'a'", null, FhirPathDiagnosticCode.InvalidOperandType);
+            invalid("Patient.name < Patient.name", "Patient", FhirPathDiagnosticCode.InvalidOperandType);
+        }
+
+        [TestMethod]
+        public void UsesTheGivenSymbolTable()
+        {
+            var symbols = new SymbolTable().AddStandardFP();
+            symbols.Add("shout", (string f) => f.ToUpper() + "!");
+            var analyzer = new FhirPathAnalyzer(ModelInfo.ModelInspector, symbols);
+
+            analyzer.Analyze("'a'.shout().length()").Diagnostics.Should().BeEmpty();
+            analyzer.Analyze("'a'.shout().length()").ResultTypes.Should().BeEquivalentTo("System.Integer");
+            analyzer.Analyze("1.shout()").Diagnostics.Single().Code.Should().Be(FhirPathDiagnosticCode.InvalidFocusType);
+            _analyzer.Analyze("'a'.shout()").Diagnostics.Single().Code.Should().Be(FhirPathDiagnosticCode.UnknownFunction);
         }
 
         [TestMethod]
@@ -170,8 +209,8 @@ namespace Hl7.FhirPath.R4.Tests
         [DataRow("iif($this is Period, true, $this.toString().length() > 1)", "Period")]
         [DataRow("$this is Period implies ($this is dateTime implies $this.toString().length() > 1)", "Period|Timing")]
         [DataRow("($this as dateTime).toString().length() > 1", "Period")]
-        [DataRow("$this is string or $this.whatever.exists()", "code")]  // code is a string
-        [DataRow("Patient.gender.all($this is string or $this.whatever.exists())", "Patient")]  // code with a required binding
+        [DataRow("$this is Quantity or $this.whatever.exists()", "Age")]  // Age is a Quantity
+        [DataRow("Patient.gender.all($this is code or $this.whatever.exists())", "Patient")]  // code with a required binding
         public void TypeGuardsNarrowThis(string expression, string inputTypes) => valid(expression, inputTypes);
 
         [TestMethod]
@@ -196,6 +235,13 @@ namespace Hl7.FhirPath.R4.Tests
             analyze("Patient.contained", "Patient").ResultTypes.Should().BeEquivalentTo("Resource");
             analyze("Patient.gender", "Patient").ResultTypes.Should().BeEquivalentTo("code");
             analyze("%unknown", "Patient").ResultTypes.Should().BeNull();
+            analyze("Patient.birthDate.value", "Patient").ResultTypes.Should().BeEquivalentTo("System.Date");
+            analyze("Patient.deceased.ofType(dateTime).value", "Patient").ResultTypes.Should().BeEquivalentTo("System.DateTime");
+            analyze("Patient.name.given.substring(1).upper()", "Patient").ResultTypes.Should().BeEquivalentTo("System.String");
+            analyze("Patient.name.first()", "Patient").ResultTypes.Should().BeEquivalentTo("HumanName");
+            analyze("Patient.name.select(given)", "Patient").ResultTypes.Should().BeEquivalentTo("string");
+            analyze("Patient.name.count() + 1", "Patient").ResultTypes.Should().BeEquivalentTo("System.Integer");
+            analyze("%ucum").ResultTypes.Should().BeEquivalentTo("System.String");
 
             var diagnostic = analyze("Patient.name.given1", "Patient").Diagnostics.Single();
             diagnostic.Location.Should().NotBeNull();

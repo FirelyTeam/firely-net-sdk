@@ -9,10 +9,13 @@
 #nullable enable
 
 using Hl7.Fhir.Introspection;
+using Hl7.Fhir.Language;
+using Hl7.Fhir.Model;
 using Hl7.FhirPath.Expressions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using FhirQuantity = Hl7.Fhir.Model.Quantity;
 using P = Hl7.Fhir.ElementModel.Types;
 
 namespace Hl7.FhirPath.Analysis;
@@ -32,19 +35,32 @@ namespace Hl7.FhirPath.Analysis;
 /// <para>Type tests ('is' operator or <c>is()</c> function) on <c>$this</c> narrow the possible types of
 /// <c>$this</c> in the operand that the logical operator guards: <c>A implies B</c>, <c>A and B</c> and
 /// <c>iif(A, B, ...)</c> check B assuming A is true, <c>A or B</c> and <c>iif(A, ..., B)</c> assuming A is false.</para>
+/// <para>What the functions and operators accept and return is taken from the signatures in the
+/// <see cref="SymbolTable"/> the expressions will be compiled with, so the analyzer reports what that engine
+/// cannot evaluate, including calls to functions it does not have.</para>
 /// <para>Analysis is separate from compilation: <see cref="FhirPathCompiler.Compile(string)"/> does not run it.</para>
 /// </remarks>
 public sealed class FhirPathAnalyzer
 {
     private readonly ModelInspector _inspector;
+    private readonly SymbolTable _symbols;
 
     /// <summary>
     /// Creates an analyzer that checks expressions against the FHIR model described by the given inspector
-    /// (e.g. <c>ModelInfo.ModelInspector</c> for a FHIR release).
+    /// (e.g. <c>ModelInfo.ModelInspector</c> for a FHIR release), and against the functions in the given symbol
+    /// table (by default, <see cref="FhirPathCompiler.DefaultSymbolTable"/> with the FHIR-specific functions).
     /// </summary>
-    public FhirPathAnalyzer(ModelInspector inspector)
+    public FhirPathAnalyzer(ModelInspector inspector, SymbolTable? symbols = null)
     {
         _inspector = inspector ?? throw new ArgumentNullException(nameof(inspector));
+
+        if (symbols is null)
+        {
+            Hl7.Fhir.FhirPath.ElementNavFhirExtensions.PrepareFhirSymbolTableFunctions();
+            symbols = FhirPathCompiler.DefaultSymbolTable;
+        }
+
+        _symbols = symbols;
     }
 
     /// <summary>
@@ -116,36 +132,50 @@ public sealed class FhirPathAnalyzer
             Types is null ? "(unknown)" : Types.Count == 0 ? "(none)" : string.Join(" | ", Types.Select(t => t.ToString()).OrderBy(n => n));
     }
 
-    private static readonly string[] SYSTEM_TYPES = ["Any", "Boolean", "String", "Integer", "Long", "Decimal", "Date", "DateTime", "Time", "Quantity"];
-
-    private static AType systemType(string name) => new(name, null);
+    private static AType systemType(TypeSpecifier type) => new(type.Name, null);
 
     /// <summary>
-    /// The FHIR type of a class mapping, by its FHIR type name: a code with a required binding (<c>Code&lt;T&gt;</c>)
-    /// has a mapping named after its enum, but is of FHIR type <c>code</c>.
+    /// The type of a class mapping. A code with a required binding (<c>Code&lt;T&gt;</c>) has a mapping named after
+    /// its enum, but is of FHIR type <c>code</c>. The value of a FHIR primitive is mapped to a System type.
     /// </summary>
-    private static AType fromMapping(ClassMapping mapping) => new(mapping.IsCodeOfT ? "code" : mapping.Name, mapping);
+    private static AType fromMapping(ClassMapping mapping) =>
+        systemTypeOf(mapping.NativeType) is { } system && system != TypeSpecifier.Any
+            ? systemType(system)
+            : new(mapping.IsCodeOfT ? "code" : mapping.Name, mapping);
 
-    internal static readonly AType SYSTEM_BOOLEAN = systemType("Boolean");
-    internal static readonly AType SYSTEM_STRING = systemType("String");
-    internal static readonly AType SYSTEM_INTEGER = systemType("Integer");
+    private static readonly AType SYSTEM_INTEGER = systemType(TypeSpecifier.Integer);
 
     /// <summary>
-    /// The FHIR primitive types that are specializations of other FHIR primitive types, which the .NET
-    /// classes do not reflect in their inheritance.
+    /// The System type a .NET type represents in the engine (e.g. <c>string</c> or <c>P.String</c> for
+    /// <c>System.String</c>, <c>object</c> or <c>P.Any</c> for <c>System.Any</c>), or <c>null</c> if it does not
+    /// represent one (e.g. a FHIR type, or a collection).
     /// </summary>
-    private static readonly Dictionary<string, string> PRIMITIVE_BASE_TYPES = new()
+    private static TypeSpecifier? systemTypeOf(Type type)
     {
-        ["code"] = "string",
-        ["id"] = "string",
-        ["markdown"] = "string",
-        ["url"] = "uri",
-        ["canonical"] = "uri",
-        ["uuid"] = "uri",
-        ["oid"] = "uri",
-        ["unsignedInt"] = "integer",
-        ["positiveInt"] = "integer",
-    };
+        type = Nullable.GetUnderlyingType(type) ?? type;
+
+        if (typeof(P.Any).IsAssignableFrom(type))
+            return type == typeof(P.Any) ? TypeSpecifier.Any : TypeSpecifier.AllTypes.FirstOrDefault(t => t.Name == type.Name);
+
+        var result = TypeSpecifier.ForNativeType(type);
+        return result.Namespace == TypeSpecifier.SYSTEM_NAMESPACE ? result : null;
+    }
+
+    /// <summary>
+    /// The System type the engine converts items of a type to when a function needs a System value (e.g. the
+    /// value of a FHIR primitive, or a System Quantity for a FHIR Quantity). Returns <c>null</c> if it cannot do so
+    /// (e.g. for a HumanName), and <see cref="TypeSpecifier.Any"/> if this cannot be determined (abstract types).
+    /// </summary>
+    private static TypeSpecifier? systemEquivalent(AType type)
+    {
+        if (type.IsSystem) return TypeSpecifier.GetByName(type.Name);
+
+        var mapping = type.Mapping!;
+        if (!isConcrete(mapping)) return TypeSpecifier.Any;
+        if (mapping.PrimitiveValueProperty is { } value) return value.FhirType.Select(systemTypeOf).FirstOrDefault();
+        if (typeof(FhirQuantity).IsAssignableFrom(mapping.NativeType)) return TypeSpecifier.Quantity;   // as in Typecasts
+        return null;
+    }
 
     /// <summary>
     /// Resolves a (possibly qualified) type name: unqualified names are resolved as FHIR types first, then
@@ -162,7 +192,7 @@ public sealed class FhirPathAnalyzer
 
         return resolveFhir(name) ?? resolveSystem(name);
 
-        AType? resolveSystem(string n) => SYSTEM_TYPES.Contains(n) ? systemType(n) : null;
+        AType? resolveSystem(string n) => TypeSpecifier.AllTypes.FirstOrDefault(t => t.Name == n) is { } t ? systemType(t) : null;
         // Type names are case-sensitive (the inspector's lookup is not): 'String' is not the FHIR type 'string'.
         AType? resolveFhir(string n) => _inspector.FindClassMapping(n) is { } cm && cm.Name == n ? fromMapping(cm) : null;
     }
@@ -191,7 +221,7 @@ public sealed class FhirPathAnalyzer
     private static bool? isOfType(AType type, AType target)
     {
         if (type.IsSystem || target.IsSystem)
-            return type.IsSystem && target.IsSystem ? type.Name == target.Name || target.Name == "Any" : null;
+            return type.IsSystem && target.IsSystem ? type.Name == target.Name || target.Name == TypeSpecifier.Any.Name : null;
 
         var source = type.Mapping!;
         var targetMapping = target.Mapping!;
@@ -203,8 +233,10 @@ public sealed class FhirPathAnalyzer
         // (e.g. a Quantity can be an Age).
         if (!isConcrete(source) || source.NativeType.IsAssignableFrom(targetMapping.NativeType)) return null;
 
-        for (var name = type.Name; PRIMITIVE_BASE_TYPES.TryGetValue(name, out var baseName); name = baseName)
-            if (baseName == target.Name) return true;
+        // Some FHIR primitives are specializations of others (e.g. a code is a string), which the .NET classes do not
+        // reflect. Those with the same System type might be.
+        if (source.IsFhirPrimitive && targetMapping.IsFhirPrimitive && systemEquivalent(type) == systemEquivalent(target))
+            return null;
 
         return false;
     }
@@ -215,7 +247,9 @@ public sealed class FhirPathAnalyzer
     /// </summary>
     private static (TypeSet whenTrue, TypeSet whenFalse) splitOnType(TypeSet types, AType? target)
     {
-        if (types.Types is null || target is null) return (types, types);
+        if (target is null) return (types, types);
+        // Whatever an item of unknown type is, it is of the target type when the test is true.
+        if (types.Types is null) return (new TypeSet([target], types.Unordered), types);
 
         var whenTrue = new List<AType>();
         var whenFalse = new List<AType>();
@@ -233,12 +267,62 @@ public sealed class FhirPathAnalyzer
     private static bool isSubtype(AType sub, AType super) =>
         sub.Mapping is { } s && super.Mapping is { } t && t.NativeType.IsAssignableFrom(s.NativeType);
 
-    /// <summary>Whether items of this type can be converted to a string (and so support e.g. <c>toString()</c>).</summary>
-    private static bool isStringConvertible(AType type) =>
-        type.IsSystem || typeof(P.IToSystemPrimitive).IsAssignableFrom(type.Mapping!.NativeType) || !isConcrete(type.Mapping);
+    /// <summary>
+    /// Whether the engine can pass an item of type <paramref name="type"/> as a parameter of .NET type
+    /// <paramref name="parameter"/>. Returns <c>null</c> if this cannot be determined.
+    /// </summary>
+    private static bool? accepts(Type parameter, AType type)
+    {
+        parameter = Nullable.GetUnderlyingType(parameter) ?? parameter;
 
-    private static bool isBoolean(AType type) =>
-        type.IsSystem ? type.Name is "Boolean" or "Any" : type.Mapping!.Name == "boolean" || !isConcrete(type.Mapping);
+        // The logical operators evaluate their operands as booleans using the singleton evaluation of collections,
+        // where a single item of any type is true.
+        if (parameter == typeof(Func<bool?>)) return true;
+
+        // Other boolean parameters (e.g. the criterion of iif) need a Boolean: the specification makes any other
+        // System value a semantic error there (the engine itself would treat it as true). FHIR elements are
+        // evaluated as singletons, as the engine does.
+        if (parameter == typeof(bool))
+            return !type.IsSystem || type.Name == TypeSpecifier.Boolean.Name || type.Name == TypeSpecifier.Any.Name;
+
+        // Other parameters that do not represent a System type take items of any type (e.g. object, PocoNode).
+        if (systemTypeOf(parameter) is not { } target || target == TypeSpecifier.Any && parameter == typeof(object)) return true;
+
+        var source = systemEquivalent(type);
+        if (source is null) return typeof(P.IToSystemPrimitive).IsAssignableFrom(type.Mapping!.NativeType) && target == TypeSpecifier.Any;
+        if (source == TypeSpecifier.Any) return null;
+
+        return target == TypeSpecifier.Any || source == target || Typecasts.IsImplicitlyConvertible(source, target);
+    }
+
+    /// <summary>
+    /// Whether some type in the set can be passed as a parameter of the given .NET type. An unknown or empty set can.
+    /// </summary>
+    private static bool accepts(Type parameter, TypeSet types) =>
+        !types.IsCheckable || types.Types!.Any(t => accepts(parameter, t) != false);
+
+    /// <summary>
+    /// The types of the values of a .NET type returned by a function, or <c>null</c> if unknown.
+    /// </summary>
+    private IEnumerable<AType>? typesOf(Type type)
+    {
+        type = Nullable.GetUnderlyingType(type) ?? type;
+
+        if (systemTypeOf(type) is { } system)
+            return system == TypeSpecifier.Any ? null : [systemType(system)];
+        if (typeof(Base).IsAssignableFrom(type) && _inspector.FindClassMapping(type) is { } mapping && isConcrete(mapping))
+            return [fromMapping(mapping)];
+        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IEnumerable<>) && type.GetGenericArguments()[0] != typeof(PocoNode))
+            return typesOf(type.GetGenericArguments()[0]);
+
+        return null;
+    }
+
+    /// <summary>
+    /// The signatures of the functions with the given name and number of arguments (including the focus).
+    /// </summary>
+    private List<CallSignature> signatures(string name, int argCount) =>
+        _symbols.Signatures.Where(s => s.Matches(name, argCount)).ToList();
 
     #endregion
 
@@ -321,9 +405,17 @@ public sealed class FhirPathAnalyzer
                 "resource" => _resource,
                 "rootResource" => _rootResource,
                 "context" => _this.Last(),
-                "ucum" or "sct" or "loinc" => new TypeSet([SYSTEM_STRING]),
-                _ => _variables.TryGetValue(name, out var types) ? types : TypeSet.Unknown
+                _ => _variables.TryGetValue(name, out var types) ? types : symbolType(name)
             };
+        }
+
+        /// <summary>
+        /// The type of a constant (e.g. <c>%ucum</c>) in the symbol table.
+        /// </summary>
+        private TypeSet symbolType(string name)
+        {
+            var constants = analyzer.signatures(name, 0);
+            return constants.Count == 0 ? TypeSet.Unknown : returnTypes(constants);
         }
 
         public override TypeSet VisitCustomExpression(CustomExpression expression) =>
@@ -334,8 +426,7 @@ public sealed class FhirPathAnalyzer
             ChildExpression ce => navigate(ce.Focus.Accept(this), ce.ChildName, ce),
             IndexerExpression ie => indexer(ie),
             BinaryExpression be => binary(be),
-            UnaryExpression ue => unaryOperand(ue.Operand),
-            SortDirectionExpression se => unaryOperand(se.Operand),
+            UnaryExpression or SortDirectionExpression => unary(expression),
             _ => function(expression)
         };
 
@@ -381,13 +472,6 @@ public sealed class FhirPathAnalyzer
                     continue;
                 }
 
-                if (name == "value" && mapping.IsFhirPrimitive)
-                {
-                    // The value of a FHIR primitive is a System type.
-                    found = unknown = true;
-                    continue;
-                }
-
                 // The inspector's lookup is case-insensitive, but FHIRPath names are not.
                 if (mapping.FindMappedElementByName(name) is { } element && element.Name == name)
                 {
@@ -421,9 +505,9 @@ public sealed class FhirPathAnalyzer
         private TypeSet indexer(IndexerExpression expression)
         {
             var focus = expression.Focus.Accept(this);
-            checkOrdered(focus, "an indexer", expression);
-            expression.Index.Accept(this);
-            return focus.AsUnordered(false);
+            if (analyzer._symbols.GetAnalysisInfo(expression.FunctionName)?.OrderDependent == true)
+                checkOrdered(focus, "An indexer", expression);
+            return call(expression, focus, [expression.Index.Accept(this)]);
         }
 
         private void checkOrdered(TypeSet focus, string what, Expression expression)
@@ -436,11 +520,12 @@ public sealed class FhirPathAnalyzer
 
         #region Operators
 
-        private TypeSet unaryOperand(Expression operand)
-        {
-            operand.Accept(this);
-            return TypeSet.Unknown;
-        }
+        /// <summary>
+        /// A unary operator. As for binary operators, the parser stores the operand as the argument (the focus is
+        /// <c>$that</c> or <c>$this</c>), which the <c>Operand</c> properties do not return.
+        /// </summary>
+        private TypeSet unary(FunctionCallExpression expression) =>
+            call(expression, This, [expression.Arguments.Single().Accept(this)]);
 
         private TypeSet binary(BinaryExpression expression)
         {
@@ -448,36 +533,25 @@ public sealed class FhirPathAnalyzer
 
             switch (expression.Op)
             {
-                case "is":
-                    left.Accept(this);
-                    return boolean;
                 case "as":
                     return splitOnType(left.Accept(this), typeArgument(right)).whenTrue;
-                case "and":
-                    left.Accept(this);
-                    visitInScope(right, guard(left).whenTrue);
-                    return boolean;
-                case "implies":
-                    left.Accept(this);
-                    visitInScope(right, guard(left).whenTrue);
-                    return boolean;
-                case "or":
-                    left.Accept(this);
-                    visitInScope(right, guard(left).whenFalse);
-                    return boolean;
                 case "|":
                     return TypeSet.Union(left.Accept(this), right.Accept(this));
+                case "and" or "implies":
+                    {
+                        var l = left.Accept(this);
+                        return call(expression, This, [l, visitInScope(right, guard(left).whenTrue)]);
+                    }
+                case "or":
+                    {
+                        var l = left.Accept(this);
+                        return call(expression, This, [l, visitInScope(right, guard(left).whenFalse)]);
+                    }
             }
 
-            left.Accept(this);
-            right.Accept(this);
-
-            return expression.Op switch
-            {
-                "xor" or "=" or "!=" or "~" or "!~" or "<" or ">" or "<=" or ">=" or "in" or "contains" => boolean,
-                "&" => new TypeSet([SYSTEM_STRING]),
-                _ => TypeSet.Unknown
-            };
+            var leftTypes = left.Accept(this);
+            var rightTypes = right is IdentifierExpression ? TypeSet.Unknown : right.Accept(this);
+            return call(expression, This, [leftTypes, rightTypes]);
         }
 
         /// <summary>
@@ -489,10 +563,6 @@ public sealed class FhirPathAnalyzer
             var arguments = expression.Arguments.ToList();
             return arguments.Count == 2 ? (arguments[0], arguments[1]) : (expression.Focus, arguments[0]);
         }
-
-        private static readonly TypeSet boolean = new([SYSTEM_BOOLEAN]);
-        private static readonly TypeSet @string = new([SYSTEM_STRING]);
-        private static readonly TypeSet integer = new([SYSTEM_INTEGER]);
 
         private AType? typeArgument(Expression expression) =>
             expression is IdentifierExpression { Value: { } name } ? analyzer.ResolveType(name) : null;
@@ -551,31 +621,6 @@ public sealed class FhirPathAnalyzer
 
         #region Functions
 
-        /// <summary>Functions whose arguments are evaluated for each item of the focus, with <c>$this</c> set to that item.</summary>
-        private static readonly HashSet<string> ITERATING_FUNCTIONS = ["where", "select", "all", "exists", "repeat", "repeatAll", "sort", "iif"];
-
-        /// <summary>Functions whose result depends on the order of their focus.</summary>
-        private static readonly HashSet<string> ORDERED_FUNCTIONS = ["first", "last", "tail", "skip", "take"];
-
-        private static readonly HashSet<string> BOOLEAN_FUNCTIONS =
-        [
-            "empty", "exists", "all", "allTrue", "anyTrue", "allFalse", "anyFalse", "subsetOf", "supersetOf", "isDistinct",
-            "not", "is", "hasValue", "contains", "startsWith", "endsWith", "matches", "matchesFull", "memberOf", "conformsTo",
-            "comparable", "convertsToBoolean", "convertsToInteger", "convertsToLong", "convertsToDecimal", "convertsToString",
-            "convertsToDate", "convertsToDateTime", "convertsToTime", "convertsToQuantity", "htmlChecks",
-        ];
-
-        private static readonly HashSet<string> STRING_FUNCTIONS =
-        [
-            "toString", "substring", "upper", "lower", "replace", "replaceMatches", "trim", "join", "encode", "decode",
-            "escape", "unescape", "toChars", "split",
-        ];
-
-        private static readonly HashSet<string> INTEGER_FUNCTIONS = ["count", "length", "indexOf", "lastIndexOf", "toInteger"];
-
-        /// <summary>Functions whose result holds (some of) the items of their focus.</summary>
-        private static readonly HashSet<string> FILTERING_FUNCTIONS = ["where", "first", "last", "tail", "skip", "take", "single", "distinct", "trace", "intersect", "exclude", "sort"];
-
         private TypeSet function(FunctionCallExpression expression)
         {
             var name = expression.FunctionName;
@@ -584,47 +629,129 @@ public sealed class FhirPathAnalyzer
 
             if (name == "iif") return iif(focus, arguments, expression);
 
-            if (name is "repeat" or "repeatAll" && arguments.Count == 1) return repeat(focus, arguments[0]);
+            var info = analyzer._symbols.GetAnalysisInfo(name);
+            var candidates = analyzer.signatures(name, arguments.Count + 1);
 
-            TypeSet lastArgument = TypeSet.Unknown;
-            if (ITERATING_FUNCTIONS.Contains(name))
+            if (info?.Result == FunctionResultKind.RepeatedProjection && arguments.Count == 1 && candidates.Count > 0)
+                return repeat(focus, arguments[0], expression);
+
+            var argumentTypes = new List<TypeSet>();
+            for (var i = 0; i < arguments.Count; i++)
             {
-                // $this is each item of the focus.
-                foreach (var argument in arguments)
-                    lastArgument = visitInScope(argument, focus.AsUnordered(false));
-            }
-            else
-            {
-                // What $this is in other arguments is not defined consistently, so it is left unknown.
-                foreach (var argument in arguments.Where(a => a is not IdentifierExpression))
-                    lastArgument = visitInScope(argument, TypeSet.Unknown);
+                var argument = arguments[i];
+                argumentTypes.Add(
+                    argument is IdentifierExpression ? TypeSet.Unknown                          // a type name
+                    : isLambda(candidates, i + 1) ? visitInScope(argument, focus.AsUnordered(false))  // $this is each item of the focus
+                    : visitInScope(argument, TypeSet.Unknown));   // what $this is here is not defined consistently
             }
 
-            if (ORDERED_FUNCTIONS.Contains(name))
+            if (info?.OrderDependent == true)
                 checkOrdered(focus, $"The function {name}()", expression);
 
-            switch (name)
+            return call(expression, focus, argumentTypes, candidates);
+        }
+
+        /// <summary>
+        /// Whether the argument at the given position (the focus is 0) is evaluated for each item of the focus.
+        /// </summary>
+        private static bool isLambda(List<CallSignature> candidates, int position) =>
+            candidates.Any(s => s is UnknownArgCountCallSignature u
+                ? u.ArgumentType == typeof(Invokee)
+                : s.ArgumentTypes.Length > position && s.ArgumentTypes[position] == typeof(Invokee));
+
+        /// <summary>
+        /// Checks a call of a function (or operator) against its signatures in the symbol table, and returns the types
+        /// of its result.
+        /// </summary>
+        private TypeSet call(FunctionCallExpression expression, TypeSet focus, List<TypeSet> argumentTypes, List<CallSignature>? candidates = null)
+        {
+            var name = expression.FunctionName;
+            candidates ??= analyzer.signatures(name, argumentTypes.Count + 1);
+            var isOperator = expression is BinaryExpression or UnaryExpression or SortDirectionExpression;
+
+            if (candidates.Count == 0)
             {
-                case "toString" when arguments.Count == 0:
-                    if (focus.IsCheckable && !focus.Types!.Any(isStringConvertible))
-                        report(FhirPathDiagnosticCode.InvalidFocusType, $"toString() can only be used on primitive values, not on {focus}", expression);
-                    return @string;
-                case "as" or "ofType" when arguments.Count == 1:
-                    return splitOnType(focus, typeArgument(arguments[0])).whenTrue;
-                case "select" when arguments.Count == 1:
-                    return lastArgument.AsUnordered(focus.Unordered);
-                case "children" or "descendants":
-                    return TypeSet.Unknown.AsUnordered(true);
-                case "union" or "combine" when arguments.Count == 1:
-                    return TypeSet.Union(focus, lastArgument).AsUnordered(focus.Unordered || lastArgument.Unordered);
+                // The compiler would reject this, unless it is an operator the engine handles itself.
+                if (!isOperator)
+                {
+                    if (analyzer._symbols.Signatures.Any(s => s.Name == name))
+                        report(FhirPathDiagnosticCode.WrongArgumentCount, $"The function {name}() does not take {argumentTypes.Count} argument(s)", expression);
+                    else
+                        report(FhirPathDiagnosticCode.UnknownFunction, $"The function {name}() does not exist", expression);
+                }
+
+                return TypeSet.Unknown;
             }
 
-            if (BOOLEAN_FUNCTIONS.Contains(name)) return boolean;
-            if (STRING_FUNCTIONS.Contains(name)) return @string;
-            if (INTEGER_FUNCTIONS.Contains(name)) return integer;
-            if (FILTERING_FUNCTIONS.Contains(name)) return ORDERED_FUNCTIONS.Contains(name) || name == "sort" ? focus.AsUnordered(false) : focus;
+            var info = analyzer._symbols.GetAnalysisInfo(name);
+            bool acceptsFocus(CallSignature s) => s is UnknownArgCountCallSignature || accepts(info?.FocusType ?? s.ArgumentTypes[0], focus);
+            bool acceptsArguments(CallSignature s) => s is UnknownArgCountCallSignature ||
+                argumentTypes.Select((types, i) => accepts(s.ArgumentTypes[i + 1], types)).All(ok => ok);
 
-            return TypeSet.Unknown;
+            var applicable = candidates.Where(s => acceptsFocus(s) && acceptsArguments(s)).ToList();
+
+            // Like the engine's dispatcher, prefer the overloads that the types match exactly (so that Integer + Integer
+            // is an Integer, not also a Long or Decimal).
+            var exact = applicable.Where(s => s is not UnknownArgCountCallSignature
+                && matchesExactly(info?.FocusType ?? s.ArgumentTypes[0], focus)
+                && argumentTypes.Select((types, i) => matchesExactly(s.ArgumentTypes[i + 1], types)).All(ok => ok)).ToList();
+            if (exact.Count > 0) applicable = exact;
+
+            if (applicable.Count == 0)
+            {
+                if (isOperator)
+                    report(FhirPathDiagnosticCode.InvalidOperandType, $"The operator '{operatorName(expression)}' cannot be used on {string.Join(" and ", argumentTypes)}", expression);
+                else if (!candidates.Any(acceptsFocus))
+                    report(FhirPathDiagnosticCode.InvalidFocusType, $"The function {name}() cannot be used on {focus}", expression);
+                else
+                    report(FhirPathDiagnosticCode.InvalidArgumentType, $"The function {name}() cannot be used with arguments of type {string.Join(", ", argumentTypes)}", expression);
+
+                applicable = candidates;
+            }
+
+            var result = info?.Result switch
+            {
+                FunctionResultKind.Focus => focus,
+                FunctionResultKind.FocusAndArgument when argumentTypes.Count == 1 => TypeSet.Union(focus, argumentTypes[0]),
+                FunctionResultKind.Projection when argumentTypes.Count == 1 => argumentTypes[0].AsUnordered(focus.Unordered || argumentTypes[0].Unordered),
+                FunctionResultKind.OfType when expression.Arguments.Count() == 1 => splitOnType(focus, typeArgument(expression.Arguments.Single())).whenTrue,
+                _ => returnTypes(applicable)
+            };
+
+            if (info?.OrderDependent == true || info?.OrderedResult == true) result = result.AsUnordered(false);
+            if (info?.UnorderedResult == true) result = result.AsUnordered(true);
+            return result;
+        }
+
+        /// <summary>
+        /// Whether all items of the set are of the System type of the parameter, without conversion. Parameters that
+        /// take any type match anything.
+        /// </summary>
+        private static bool matchesExactly(Type parameter, TypeSet types) =>
+            systemTypeOf(parameter) is not { } target || target == TypeSpecifier.Any
+            || types.IsCheckable && types.Types!.All(t => systemEquivalent(t) == target);
+
+        private static string operatorName(FunctionCallExpression expression) => expression switch
+        {
+            BinaryExpression be => be.Op,
+            UnaryExpression ue => ue.Op,
+            SortDirectionExpression se => se.Op,
+            _ => expression.FunctionName
+        };
+
+        /// <summary>
+        /// The types of the result of a call that may bind to any of the given signatures.
+        /// </summary>
+        private TypeSet returnTypes(List<CallSignature> signatures)
+        {
+            var result = new List<AType>();
+            foreach (var signature in signatures)
+            {
+                if (analyzer.typesOf(signature.ReturnType) is not { } types) return TypeSet.Unknown;
+                result.AddRange(types);
+            }
+
+            return new TypeSet(result);
         }
 
         /// <summary>
@@ -632,7 +759,7 @@ public sealed class FhirPathAnalyzer
         /// in the projection can be of the focus' types and of the projection's own result types. The projection is
         /// analyzed with <c>$this</c> growing until it stops changing, reporting diagnostics only on the final pass.
         /// </summary>
-        private TypeSet repeat(TypeSet focus, Expression projection)
+        private TypeSet repeat(TypeSet focus, Expression projection, FunctionCallExpression expression)
         {
             const int MAX_ROUNDS = 20;
             var @this = focus.AsUnordered(false);
@@ -650,6 +777,7 @@ public sealed class FhirPathAnalyzer
                 @this = TypeSet.Unknown;
 
             var projected = visitInScope(projection, @this);
+            call(expression, focus, [projected]);
             return projected.AsUnordered(focus.Unordered || projected.Unordered);
         }
 
@@ -664,22 +792,17 @@ public sealed class FhirPathAnalyzer
         private TypeSet iif(TypeSet focus, List<Expression> arguments, FunctionCallExpression expression)
         {
             if (arguments.Count is < 2 or > 3)
-            {
-                foreach (var argument in arguments) visitInScope(argument, focus);
-                return TypeSet.Unknown;
-            }
+                return call(expression, focus, arguments.Select(a => visitInScope(a, focus)).ToList());
 
             return inScope(focus.AsUnordered(false), () =>
             {
                 var criterion = arguments[0].Accept(this);
-                // The engine evaluates a FHIR element (e.g. a code) used as a criterion by the singleton evaluation of
-                // collections, so only criteria that are System values (literals, function results) are checked.
-                if (criterion.IsCheckable && criterion.Types!.All(t => t.IsSystem) && !criterion.Types!.Any(isBoolean))
-                    report(FhirPathDiagnosticCode.InvalidArgumentType, $"The criterion of iif() must be a boolean, but is {criterion}", arguments[0]);
-
                 var (whenTrue, whenFalse) = guard(arguments[0]);
-                var result = visitInScope(arguments[1], whenTrue);
-                return arguments.Count == 3 ? TypeSet.Union(result, visitInScope(arguments[2], whenFalse)) : TypeSet.Unknown;
+                var argumentTypes = new List<TypeSet> { criterion, visitInScope(arguments[1], whenTrue) };
+                if (arguments.Count == 3) argumentTypes.Add(visitInScope(arguments[2], whenFalse));
+
+                call(expression, focus, argumentTypes);
+                return argumentTypes.Skip(1).Aggregate(TypeSet.Union);
             });
         }
 

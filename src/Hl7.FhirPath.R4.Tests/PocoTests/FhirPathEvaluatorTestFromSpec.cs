@@ -301,11 +301,21 @@ namespace Hl7.FhirPath.R4.Tests
         private static readonly string[] SEMANTIC_ANALYSIS_GAPS =
         [
             // functions on a focus of a type they do not accept
-            "testStartsWithNonString1", "testEndsWithNonString1", "testContainsNonString1", "testHasCoding11",
-            // arithmetic on operand types that do not support it
-            "testPlus6",
+            "testHasCoding11",
             // paths on resources()/abstract Resource
             "testResourcesAbstract3",
+        ];
+
+        /// <summary>
+        /// Tests expecting an execution error that the static analysis finds before evaluation, because an operator
+        /// is used on operand types it does not support.
+        /// </summary>
+        private static readonly string[] STATICALLY_DETECTED_EXECUTION_ERRORS =
+        [
+            "testLiteralIntegerNegative1Invalid",   // -1.convertsToInteger() negates a Boolean
+            "testLiteralDecimalNegative01Invalid",  // -0.1.convertsToDecimal() negates a Boolean
+            "testConcatenate4",                     // & on Integers
+            "testMinus4",                           // - on Strings
         ];
 
         [TestMethod, TestCategory("FhirPathFromSpec")]
@@ -433,8 +443,12 @@ namespace Hl7.FhirPath.R4.Tests
                         Assert.Fail("Expected the static analysis to report a semantic error, but it reported none");
                 }
 
-                if (invalid != "syntax")
+                // An expression that fails at runtime should not have semantic errors, except the type errors that the
+                // static analysis can find before evaluation.
+                if (invalid != "syntax" && !STATICALLY_DETECTED_EXECUTION_ERRORS.Contains(testLine.Attribute("name")?.Value))
                     assertNoSemanticErrors(testLine, input, context, expression.Value);
+                else if (invalid == "execution" && !analyze(testLine, input, context, expression.Value).HasErrors)
+                    Assert.Fail("Expected the static analysis to report the type error (listed in STATICALLY_DETECTED_EXECUTION_ERRORS)");
 
                 testInvalid(focus, invalid, expression.Value);
             }

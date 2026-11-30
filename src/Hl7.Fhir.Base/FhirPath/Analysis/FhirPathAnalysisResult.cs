@@ -37,6 +37,15 @@ public enum FhirPathDiagnosticCode
 
     /// <summary>An order-dependent function is used on a collection that has no defined order.</summary>
     UnorderedCollection,
+
+    /// <summary>A function that does not exist is called.</summary>
+    UnknownFunction,
+
+    /// <summary>A function is called with a number of arguments it does not take.</summary>
+    WrongArgumentCount,
+
+    /// <summary>An operator is used on operands none of whose possible types it supports.</summary>
+    InvalidOperandType,
 }
 
 /// <summary>
