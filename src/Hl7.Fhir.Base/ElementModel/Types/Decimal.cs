@@ -106,8 +106,9 @@ public class Decimal(decimal value = 0) : Any, IComparable, ICqlEquatable, ICqlO
 
     /// <summary>
     /// Whether the given precision can be used for <c>round()</c>. A negative precision, or one beyond
-    /// <see cref="MAX_ROUND_PRECISION"/>, gives an empty result, as the FHIRPath conformance tests and the Java
-    /// reference engine do.
+    /// <see cref="MAX_ROUND_PRECISION"/>, gives an empty result, as the FHIRPath conformance tests expect. (The Java
+    /// reference engine also gives an empty result for a negative precision; its upper limit is 999, as it is not bound
+    /// by the scale of <see cref="decimal"/>.)
     /// </summary>
     internal static bool IsSupportedRoundPrecision(long precision) => precision is >= 0 and <= MAX_ROUND_PRECISION;
 
