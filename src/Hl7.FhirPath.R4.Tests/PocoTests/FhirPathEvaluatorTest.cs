@@ -213,6 +213,9 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
             fixture.IsTrue(@"60 '1/min' * 2 'min' = 120 '1'");
             fixture.IsTrue(@"(2 '{tbl}' * 3 'g').toString() = '6 \'g\''");
             fixture.IsTrue(@"(6 '1' / 3 's') = 2 '/s'");
+            fixture.IsTrue(@"(6 '1' / 3 's') = 2 '1/s'");
+            fixture.IsTrue(@"(2 '{tbl}' / 1 'd') = 2 '{tbl}/d'");
+            fixture.IsTrue(@"(2 '{tbl}' * 3 'g') = 6 '{tbl}.g'");
 
             // Multiplying or dividing by a number scales the quantity and keeps its unit
             fixture.IsTrue(@"2 'mg' * 3 = 6 'mg'");
