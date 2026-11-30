@@ -321,6 +321,9 @@ public class BaseFhirJsonSerializer(ModelInspector inspector)
         // A decimal outside the range of a .NET decimal (e.g. 1e999999999) is kept as its literal: write it as a number.
         else if (value is FhirDecimal { JsonValue: string literal } && ElementModel.Types.Decimal.IsOutOfRangeLiteral(literal))
             writer.WriteRawValue(literal);
+        // A decimal read with an exponent (9.5e2) is written back as read, since 950 would claim more precision.
+        else if (value is FhirDecimal { ExponentLiteral: { } exponentLiteral })
+            writer.WriteRawValue(exponentLiteral);
         else
             SerializePrimitiveValue(value.JsonValue, writer);
     }

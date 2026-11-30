@@ -156,6 +156,11 @@ public class Decimal : Any, IComparable, ICqlEquatable, ICqlOrderable
     /// True when the literal is a valid FHIR decimal whose value is outside the range of a .NET <see cref="decimal"/>,
     /// see <see cref="TryParseExtended"/> and <see cref="IsOutOfRange"/>.
     /// </summary>
+    /// <summary>
+    /// Whether a literal follows the FHIR (and JSON) decimal syntax, so it can be written out as it is.
+    /// </summary>
+    internal static bool IsFhirDecimalLiteral(string literal) => DECIMAL_LITERAL.IsMatch(literal);
+
     internal static bool IsOutOfRangeLiteral(string literal) =>
         TryParseExtended(literal, out var parsed) && parsed.IsOutOfRange;
 

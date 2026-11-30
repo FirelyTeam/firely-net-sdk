@@ -79,7 +79,8 @@ public partial class FhirDecimal
     /// <summary>
     /// The literal this decimal was parsed from, when it has an exponent that makes it precise to fewer digits than
     /// its value shows: 9.5e2 has two significant digits, but its value 950 shows three. The lowBoundary() and
-    /// highBoundary() functions of FHIRPath need it. Cleared whenever the value changes.
+    /// highBoundary() functions of FHIRPath need it, and the serializers write it back as it was read. Cleared whenever
+    /// the value changes.
     /// </summary>
     internal string? ExponentLiteral { get; private set; }
 
@@ -90,8 +91,9 @@ public partial class FhirDecimal
     internal void KeepParsedLiteral(string literal)
     {
         // Most literals have no exponent: check that cheaply before parsing.
+        // The serializers write the literal back as it is, so it must be valid FHIR (and JSON) syntax.
         if (JsonValue is decimal value && P.Decimal.NegativeScaleOf(literal) is not null &&
-            P.Decimal.TryParse(literal, out var parsed) && parsed.Value == value)
+            P.Decimal.IsFhirDecimalLiteral(literal) && P.Decimal.TryParse(literal, out var parsed) && parsed.Value == value)
             ExponentLiteral = literal;
     }
 

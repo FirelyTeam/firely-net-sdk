@@ -179,6 +179,43 @@ public class ExponentDecimalPrecisionTests
         show(result).Should().Be("949.5");
     }
 
+    [TestMethod]
+    [DataRow("9.5e2")]
+    [DataRow("-9.5E+2")]
+    [DataRow("1e3")]
+    public void SerializersWriteTheLiteralBackAsRead(string literal)
+    {
+        foreach (var obs in parseAllWays(literal))
+        {
+            new FhirXmlSerializer().SerializeToString(obs).Should().Contain($"<value value=\"{literal}\" />");
+            new FhirJsonSerializer().SerializeToString(obs).Should().Contain($"\"value\":{literal},");
+
+            var roundTripped = FhirJsonDeserializer.OSTRICH.Deserialize<Observation>(new FhirJsonSerializer().SerializeToString(obs));
+            ((Quantity)roundTripped.Value!).ValueElement!.ExponentLiteral.Should().Be(literal);
+        }
+    }
+
+    [TestMethod]
+    public void SerializersWriteANewValueAsUsual()
+    {
+        var obs = FhirXmlDeserializer.OSTRICH.Deserialize<Observation>(observationXml("9.5e2"));
+        ((Quantity)obs.Value!).Value = 951m;
+
+        new FhirXmlSerializer().SerializeToString(obs).Should().Contain("<value value=\"951\" />");
+        new FhirJsonSerializer().SerializeToString(obs).Should().Contain("\"value\":951,");
+    }
+
+    [TestMethod]
+    public void ALiteralThatIsNotValidFhirSyntaxIsNotKept()
+    {
+        // The XML parser accepts a leading zero, which FHIR (and JSON) do not, so this literal cannot be written back.
+        var obs = FhirXmlDeserializer.OSTRICH.Deserialize<Observation>(observationXml("09.5e2"));
+        var value = ((Quantity)obs.Value!).ValueElement!;
+
+        value.ExponentLiteral.Should().BeNull();
+        new FhirJsonSerializer().SerializeToString(obs).Should().Contain("\"value\":950,");
+    }
+
     /// <summary>
     /// The observation parsed by the XML and JSON parsers, and through the XML ISourceNode. (The JSON ISourceNode,
     /// FhirJsonNode, reads numbers as .NET decimals, so it loses the literal.)
