@@ -19,7 +19,6 @@ using Hl7.FhirPath.Functions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Numerics;
 using P = Hl7.Fhir.ElementModel.Types;
 
 namespace Hl7.Fhir.FhirPath
@@ -103,105 +102,6 @@ namespace Hl7.Fhir.FhirPath
         }
 
         /// <summary>
-        /// The default number of decimal places of the result of lowBoundary() and highBoundary() on a decimal.
-        /// </summary>
-        private const int DEFAULT_DECIMAL_BOUNDARY_PRECISION = 8;
-
-        /// <summary>
-        /// The largest precision supported by lowBoundary() and highBoundary() on a decimal, as in the reference
-        /// implementation. (A <see cref="decimal"/> could hold 28 decimal places.)
-        /// </summary>
-        private const int MAX_DECIMAL_BOUNDARY_PRECISION = 16;
-
-        /// <summary>
-        /// Calculates the low or high boundary of a decimal, as done by lowBoundary() and highBoundary().
-        /// </summary>
-        /// <remarks>
-        /// <para>The precision of the input is given by its digits: 1.587 stands for any value from 1.5865 up to 1.5875, so
-        /// half a unit of the last digit is subtracted (low) or added (high). An integer like 120 has the boundaries 119.5 and
-        /// 120.5. For a negative number the boundaries mirror those of its magnitude: the low boundary of -1.587 is -1.5875.</para>
-        /// <para>The result has exactly <paramref name="precision"/> decimal places (default 8). Where that drops digits, the
-        /// magnitude of the boundary that lies further from zero is rounded half up, and the one closer to zero is
-        /// truncated. This follows the FHIRPath conformance tests and the reference implementation:
-        /// 1.587.lowBoundary(2) is 1.58, 1.587.highBoundary(2) is 1.59, 9.95.highBoundary(1) is 10.0 and
-        /// 0.0034.highBoundary(1) is 0.0.</para>
-        /// <para>Zero is half a unit of its last digit away from both its boundaries, so 0.0 gives -0.05 and 0.05. Where
-        /// digits are dropped, its high boundary is rounded half up and its low boundary truncated (0.lowBoundary(0) is 0),
-        /// as in the reference implementation. (That implementation uses 0.5 for every zero, ignoring its digits.)</para>
-        /// <para>A decimal read from a literal with an exponent is precise to the digits of its mantissa: 9.5e2 stands for
-        /// any value from 945 up to 955, as in the reference implementation, although its value is 950 (see
-        /// <see cref="P.Decimal.PrecisionScale"/>).</para>
-        /// </remarks>
-        /// <returns>The boundary, or <c>null</c> (an empty result) when the precision is negative or above 16 (as in the
-        /// reference implementation), or when the result does not fit in a decimal at the requested precision, such as a
-        /// value above about 7.9e20 at the default precision of 8. The spec gives an empty result when the precision is
-        /// beyond what the implementation supports.</returns>
-        internal static decimal? BoundaryDecimal(decimal input, long? precision, bool high) =>
-            BoundaryDecimal(new P.Decimal(input), precision, high);
-
-        /// <inheritdoc cref="BoundaryDecimal(decimal, long?, bool)"/>
-        internal static decimal? BoundaryDecimal(P.Decimal input, long? precision, bool high)
-        {
-            var resultScale = precision ?? DEFAULT_DECIMAL_BOUNDARY_PRECISION;
-            // A precision beyond what the implementation supports gives an empty result.
-            if (resultScale is < 0 or > MAX_DECIMAL_BOUNDARY_PRECISION) return null;
-
-            // Split the input into its digits (as an integer) and its scale, so 1.587 becomes 1587 and 3, and 120 becomes
-            // 120 and 0. Trailing zeroes count: 12.500 is 12500 and 3.
-            var bits = decimal.GetBits(input.Value);
-            var scale = (bits[3] >> 16) & 0xFF;
-            var isNegative = input.Value < 0;
-            var digits = new BigInteger(new decimal(bits[0], bits[1], bits[2], isNegative: false, scale: 0));
-
-            // A decimal precise to fewer decimal places than its value shows, such as 9.5e2 (950, precise to tens), loses
-            // the digits beyond its precision, which are zeroes: 950 and 0 become 95 and -1.
-            if (input.PrecisionScale < scale)
-            {
-                var reduced = BigInteger.DivRem(digits, BigInteger.Pow(10, scale - input.PrecisionScale), out var remainder);
-                if (remainder.IsZero)
-                {
-                    digits = reduced;
-                    scale = input.PrecisionScale;
-                }
-            }
-
-            // Work with one more decimal place, where half a unit of the last digit of the input is 5.
-            var magnitude = digits * 10;
-            var workScale = scale + 1;
-
-            // The boundary that lies further from zero is the high boundary of a positive number and the low boundary of a
-            // negative one. Zero has no "closer to zero" side: both its boundaries lie half a unit away from it.
-            var furtherFromZero = digits.IsZero || high != isNegative;
-            var boundary = furtherFromZero ? magnitude + 5 : magnitude - 5;
-            var negativeResult = digits.IsZero ? !high : isNegative;
-
-            // As in the reference implementation, the low boundary of zero is truncated: 0.lowBoundary(0) is 0, not -1.
-            var roundHalfUp = digits.IsZero ? high : furtherFromZero;
-            var result = rescale(boundary, workScale, (int)resultScale, roundHalfUp);
-            return toDecimal(result, (byte)resultScale, negativeResult);
-
-            static BigInteger rescale(BigInteger value, int fromScale, int toScale, bool roundHalfUp)
-            {
-                if (toScale >= fromScale) return value * BigInteger.Pow(10, toScale - fromScale);
-
-                var divisor = BigInteger.Pow(10, fromScale - toScale);
-                var quotient = BigInteger.DivRem(value, divisor, out var remainder);
-                return roundHalfUp && remainder * 2 >= divisor ? quotient + 1 : quotient;
-            }
-
-            static decimal? toDecimal(BigInteger value, byte scale, bool isNegative)
-            {
-                // A decimal holds 96 bits of digits.
-                if (value.GetByteCount(isUnsigned: true) > 12) return null;
-
-                var bits = decimal.GetBits((decimal)value);
-
-                // Never produce a negative zero: (-0.0034).lowBoundary(1) is 0.0.
-                return new decimal(bits[0], bits[1], bits[2], isNegative && !value.IsZero, scale);
-            }
-        }
-
-        /// <summary>
         /// The System value of the focus of lowBoundary() and highBoundary(). A decimal parsed from a literal with an
         /// exponent keeps the precision of that literal (see <see cref="FhirDecimal.ExponentLiteral"/>). That precision
         /// lives on the FhirDecimal, so it reaches the boundary functions through navigation and functions that return
@@ -222,10 +122,10 @@ namespace Hl7.Fhir.FhirPath
         {
             return input switch
             {
-                P.Decimal dec => BoundaryDecimal(dec, precision, high: false) is { } value ? new P.Decimal(value) : null,
+                P.Decimal dec => BoundaryDecimal(dec, precision, high: false),
                 // An integer is converted to a decimal, so its boundaries are those of the decimal (1 gives 0.5 and 1.5).
-                P.Integer i => BoundaryDecimal(i.Value, precision, high: false) is { } value ? new P.Decimal(value) : null,
-                P.Long l => BoundaryDecimal(l.Value, precision, high: false) is { } value ? new P.Decimal(value) : null,
+                P.Integer i => BoundaryDecimal(new P.Decimal(i.Value), precision, high: false),
+                P.Long l => BoundaryDecimal(new P.Decimal(l.Value), precision, high: false),
                 P.Quantity q => BoundaryQuantity(q, precision, high: false),
                 P.Date d => BoundaryDateTime(d, precision, 1, 1, 0, 0, 0, 0),
                 P.DateTime dt => BoundaryDateTime(dt, precision, 1, 1, 0, 0, 0, 0),
@@ -238,10 +138,10 @@ namespace Hl7.Fhir.FhirPath
         {
             return input switch
             {
-                P.Decimal dec => BoundaryDecimal(dec, precision, high: true) is { } value ? new P.Decimal(value) : null,
+                P.Decimal dec => BoundaryDecimal(dec, precision, high: true),
                 // An integer is converted to a decimal, so its boundaries are those of the decimal (1 gives 0.5 and 1.5).
-                P.Integer i => BoundaryDecimal(i.Value, precision, high: true) is { } value ? new P.Decimal(value) : null,
-                P.Long l => BoundaryDecimal(l.Value, precision, high: true) is { } value ? new P.Decimal(value) : null,
+                P.Integer i => BoundaryDecimal(new P.Decimal(i.Value), precision, high: true),
+                P.Long l => BoundaryDecimal(new P.Decimal(l.Value), precision, high: true),
                 P.Quantity q => BoundaryQuantity(q, precision, high: true),
                 P.Date d => BoundaryDateTime(d, precision, 12, 31, 23, 59, 59, 999),
                 P.DateTime dt => BoundaryDateTime(dt, precision, 12, 31, 23, 59, 59, 999),
@@ -250,8 +150,24 @@ namespace Hl7.Fhir.FhirPath
             };
         }
 
-        internal static P.Quantity? BoundaryQuantity(P.Quantity input, long? precision, bool high) =>
-            BoundaryDecimal(input.DecimalValue, precision, high) is { } value ? new(value, input.Unit, input.System) : null;
+        // A precision outside the int range is unsupported anyway, so it is passed on as one that gives an empty result.
+        private static int? boundaryPrecision(long? precision) =>
+            precision is { } p && !P.Decimal.IsSupportedBoundaryPrecision(p) ? -1 : (int?)precision;
+
+        internal static decimal? BoundaryDecimal(decimal input, long? precision, bool high) =>
+            BoundaryDecimal(new P.Decimal(input), precision, high)?.Value;
+
+        internal static P.Decimal? BoundaryDecimal(P.Decimal input, long? precision, bool high)
+        {
+            var p = boundaryPrecision(precision);
+            return high ? input.HighBoundary(p) : input.LowBoundary(p);
+        }
+
+        internal static P.Quantity? BoundaryQuantity(P.Quantity input, long? precision, bool high)
+        {
+            var p = boundaryPrecision(precision);
+            return high ? input.HighBoundary(p) : input.LowBoundary(p);
+        }
 
         internal static P.Any BoundaryDateTime(P.DateTime dt, long? precision, int months, int days, int hours, int minutes, int seconds, int milliseconds)
         {

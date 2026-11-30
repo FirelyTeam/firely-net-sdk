@@ -323,6 +323,27 @@ public class Quantity : Any, IComparable, ICqlEquatable, ICqlOrderable
 
     public override int GetHashCode() => (Unit, _value).GetHashCode();
 
+    /// <summary>
+    /// The least possible value of this quantity: the <see cref="Decimal.LowBoundary"/> of its value, with its unit.
+    /// This is the FHIRPath <c>lowBoundary()</c> of a quantity.
+    /// </summary>
+    /// <param name="precision">The number of decimal places of the value, or <c>null</c> for the default of 8; see
+    /// <see cref="Decimal.LowBoundary"/>.</param>
+    /// <returns>The boundary, or <c>null</c> (an empty result) when <see cref="Decimal.LowBoundary"/> gives none.</returns>
+    public Quantity? LowBoundary(int? precision = null) =>
+        _value.LowBoundary(precision) is { } value ? new Quantity(value, Unit, System) : null;
+
+    /// <summary>
+    /// The greatest possible value of this quantity: the <see cref="Decimal.HighBoundary"/> of its value, with its unit.
+    /// This is the FHIRPath <c>highBoundary()</c> of a quantity.
+    /// </summary>
+    /// <param name="precision">The number of decimal places of the value, or <c>null</c> for the default of 8; see
+    /// <see cref="Decimal.HighBoundary"/>.</param>
+    /// <returns>The boundary, or <c>null</c> (an empty result) when <see cref="Decimal.HighBoundary"/> gives none.</returns>
+    public Quantity? HighBoundary(int? precision = null) =>
+        _value.HighBoundary(precision) is { } value ? new Quantity(value, Unit, System) : null;
+
+
     public override string ToString() => $"{_value} '{Unit}'";
 
     bool? ICqlEquatable.IsEqualTo(Any? other) =>
