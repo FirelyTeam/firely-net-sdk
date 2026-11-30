@@ -447,7 +447,7 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
         try
         {
             if (global::Fhir.Metrics.MetricServiceExtensions.TryCanonicalize(global::Fhir.Metrics.FhirMetricService.Instance.Value,
-                    (1m, unit, UCUM), out var canonical) && canonical is { } c)
+                    (1m, forUcumLibrary(unit), UCUM), out var canonical) && canonical is { } c)
             {
                 // The library represents a dimensionless canonical unit both as '1' and as no unit.
                 canonicalUnit = string.IsNullOrEmpty(c.Item2) ? UCUM_UNIT : c.Item2;
@@ -487,13 +487,24 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
 
         return false;
 
-        // The UCUM library represents the canonical unit of '1' and of annotations like '{tablet}' as '1', but that of
-        // other dimensionless units (like '%') as no unit, so it cannot convert between them. '10*0' is the same unit
-        // as '1', and has no unit as its canonical unit.
-        static string forUcumLibrary(string unit) =>
-            unit == UCUM_UNIT || (unit.Length > 1 && unit[0] == '{' && unit.IndexOf('}') == unit.Length - 1)
-                ? "10*0"
-                : unit;
+    }
+
+    // Annotations (like '{tablet}') and a unity factor (like the '1' in '1/min') do not change a unit, but the UCUM
+    // library keeps them as a '1' in the canonical unit: '1/min' gives '1.s-1', '/min' gives 's-1', and '%' gives no unit.
+    // It then cannot convert between such units, so they are removed. The unit '1' itself is passed as '10*0', which
+    // is the same unit and has no unit as its canonical unit.
+    private static readonly Regex UCUM_ANNOTATION = new(@"\{[^{}]*\}", RegexOptions.Compiled);
+
+    private static string forUcumLibrary(string unit)
+    {
+        var withoutAnnotations = unit.IndexOf('{') >= 0 ? UCUM_ANNOTATION.Replace(unit, "").TrimStart('.').TrimEnd('.', '/') : unit;
+
+        if (withoutAnnotations.StartsWith("1/", global::System.StringComparison.Ordinal))
+            withoutAnnotations = withoutAnnotations.Substring(1);
+        else if (withoutAnnotations.StartsWith("1.", global::System.StringComparison.Ordinal))
+            withoutAnnotations = withoutAnnotations.Substring(2);
+
+        return withoutAnnotations is "" or UCUM_UNIT ? "10*0" : withoutAnnotations;
     }
 
     /// <summary>

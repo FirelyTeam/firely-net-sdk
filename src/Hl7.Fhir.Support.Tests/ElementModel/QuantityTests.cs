@@ -135,6 +135,12 @@ namespace Hl7.Fhir.ElementModel.Tests
             // The UCUM library cannot convert between '1' (or an annotation) and other dimensionless units by itself
             (new Quantity(0.5m) == new Quantity(50m, "%")).Should().BeTrue();
             (new Quantity(2m, "{tablet}") == new Quantity(200m, "%")).Should().BeTrue();
+            // ... nor between units with and without a unity factor or annotation
+            (new Quantity(1m, "1/min") == new Quantity(1m, "/min")).Should().BeTrue();
+            (new Quantity(2m, "{tbl}/d") == new Quantity(2m, "/d")).Should().BeTrue();
+            (new Quantity(2m, "1/s") == new Quantity(2m, "/s")).Should().BeTrue();
+            (new Quantity(60m, "{beats}/min") == new Quantity(1m, "/s")).Should().BeTrue();
+            (new Quantity(5m, "mg/{tbl}") == new Quantity(0.005m, "g")).Should().BeTrue();
             (new Quantity(1m, "h") == new Quantity(60m, "min")).Should().BeTrue();
 
             // Small values must not be lost by rounding in the (larger) canonical unit
