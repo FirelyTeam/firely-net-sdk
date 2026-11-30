@@ -59,6 +59,32 @@ public class ExponentDecimalPrecisionTests
     }
 
     [TestMethod]
+    [DataRow("9.5e2", 0, "945", "955")]
+    [DataRow("-9.5E+2", 0, "-955", "-945")]
+    [DataRow("9.5e2", null, "945.00000000", "955.00000000")]
+    [DataRow("0e2", 0, "0", "1")]
+    [DataRow("950", 1, "949.5", "950.5")]
+    public void PublicBoundariesUseThePrecision(string literal, int? precision, string low, string high)
+    {
+        var d = P.Decimal.Parse(literal);
+        d.LowBoundary(precision)!.ToString().Should().Be(low);
+        d.HighBoundary(precision)!.ToString().Should().Be(high);
+
+        P.Quantity q = d;
+        q.LowBoundary(precision)!.ToString().Should().Be($"{low} '1'");
+        q.HighBoundary(precision)!.ToString().Should().Be($"{high} '1'");
+    }
+
+    [TestMethod]
+    public void AnOutOfRangeDecimalHasNoBoundaries()
+    {
+        P.Decimal.TryParseExtended("1e999999999", out var huge).Should().BeTrue();
+        huge!.LowBoundary().Should().BeNull();
+        huge.HighBoundary(0).Should().BeNull();
+        ((P.Quantity)huge).LowBoundary().Should().BeNull();
+    }
+
+    [TestMethod]
     public void XmlParserKeepsTheLiteral()
     {
         var obs = FhirXmlDeserializer.OSTRICH.Deserialize<Observation>(observationXml("9.5e2"));
