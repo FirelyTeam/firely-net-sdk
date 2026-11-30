@@ -111,6 +111,15 @@ namespace Hl7.Fhir.ElementModel.Tests
             ((ICqlOrderable)Quantity.Parse("1 month")).CompareTo(Quantity.Parse("31 days")).Should().Be(-1);
             ((ICqlOrderable)Quantity.Parse("1 month")).CompareTo(Quantity.Parse("4 weeks")).Should().Be(1);
 
+            // values too large for the more granular unit are compared in the coarser one
+            ((ICqlOrderable)Quantity.Parse("7000000000000000000000000000.0 years")).CompareTo(Quantity.Parse("1 month")).Should().Be(1);
+            ((ICqlOrderable)Quantity.Parse("1 day")).CompareTo(Quantity.Parse("70000000000000000000000000000.0 years")).Should().Be(-1);
+
+            // UCUM units longer than a week are at the year/month level, so not comparable with calendar durations
+            ((ICqlOrderable)Quantity.Parse("1 day")).CompareTo(Quantity.Parse("1 'mo_g'")).Should().BeNull();
+            ((ICqlOrderable)Quantity.Parse("1 day")).CompareTo(Quantity.Parse("1 'mo_s'")).Should().BeNull();
+            ((ICqlOrderable)Quantity.Parse("8 days")).CompareTo(Quantity.Parse("1 'wk'")).Should().Be(1);
+
             // ... and they are equivalent to their UCUM counterparts
             ((ICqlEquatable)Quantity.Parse("1 year")).IsEquivalentTo(Quantity.Parse("1 'a'")).Should().BeTrue();
             ((ICqlEquatable)Quantity.Parse("1 month")).IsEquivalentTo(Quantity.Parse("1 'mo'")).Should().BeTrue();

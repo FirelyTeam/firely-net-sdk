@@ -265,6 +265,14 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
 
     private bool tryCompare(Quantity other, QuantityComparison comparisonType, bool forOrdering, [NotNullWhen(true)] out int? result)
     {
+        // For = and ~, EqualityOperators already turns such FHIR Quantities into calendar durations (singular text only).
+        if (forOrdering && (!HasCode || !other.HasCode))
+        {
+            var (l, r) = (codelessYearOrMonthAsCalendar(this), codelessYearOrMonthAsCalendar(other));
+            if (!ReferenceEquals(l, this) || !ReferenceEquals(r, other))
+                return l.tryCompare(r, comparisonType, forOrdering, out result);
+        }
+
         if (involvesCalendarDuration(other))
         {
             result = compareCalendarDurations(other, comparisonType);
@@ -357,8 +365,9 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
         // FHIRPath 3.1: comparable() is true when equality and the comparison operators give a result. For calendar
         // durations, those follow the calendar conversion rules (so 1 year.comparable(1 day) is true, but
         // 1 year.comparable(1 'a') is false).
-        if (involvesCalendarDuration(other))
-            return compareCalendarDurations(other, CQL_EQUALS_COMPARISON) is not null;
+        var (l, r) = (codelessYearOrMonthAsCalendar(this), codelessYearOrMonthAsCalendar(other));
+        if (l.involvesCalendarDuration(r))
+            return l.compareCalendarDurations(r, CQL_EQUALS_COMPARISON) is not null;
 
         var (ls, lu) = unitCode(this);
         var (rs, ru) = unitCode(other);
@@ -574,6 +583,20 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
         (IsCalendarDuration || other.IsCalendarDuration) && HasCode && other.HasCode;
 
     /// <summary>
+    /// A FHIR Quantity without a code, with the unit text year(s) or month(s), is the calendar duration, as for
+    /// = and ~ (see EqualityOperators), so that ordering and comparable() agree with equality.
+    /// </summary>
+    private static Quantity codelessYearOrMonthAsCalendar(Quantity q) =>
+        !q.HasCode && q.UnitSystem is null or UCUM && q.UnitText switch
+        {
+            "year" or "years" => "year",
+            "month" or "months" => "month",
+            _ => null
+        } is { } calendarUnit
+            ? ForCalendarDuration(q.Value, calendarUnit)
+            : q;
+
+    /// <summary>
     /// The position of a calendar duration's unit in <see cref="CALENDAR_UNITS"/>, or -1 if it is not one.
     /// </summary>
     private static int calendarLevel(Quantity q) =>
@@ -589,9 +612,9 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
     private static Quantity asUcumCounterpart(Quantity q) =>
         q.IsCalendarDuration ? new Quantity(q.Value, UCUM_COUNTERPARTS[calendarLevel(q)]) : q;
 
-    // Whether a UCUM time unit is at the level of years or months: as long as a 'mo' or longer.
+    // Whether a UCUM time unit is at the level of years or months: longer than a week ('a', 'mo', but also 'mo_g', '10.d').
     private static bool isYearOrMonthLevel(Quantity ucum) =>
-        ucum.Unit is "a" or "mo" || tryGetLargerUcumUnit(ucum.Unit, "mo", out var isLarger) && isLarger;
+        ucum.Unit is "a" or "mo" || tryConvertUcum(1m, ucum.Unit, "wk", out var weeks) && weeks > 1;
 
     /// <summary>
     /// Compares two time-valued quantities of which at least one is a calendar duration.
@@ -621,7 +644,12 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
             }
             catch (OverflowException)
             {
-                return null;
+                // Too large to express in the more granular unit: express the more granular value in the coarser unit instead.
+                var (coarse, fine) = leftLevel < rightLevel ? (this, other) : (other, this);
+                if (!tryGetCalendarRatio(calendarLevel(coarse), calendarLevel(fine), out var ratio)) return null;
+
+                var comparison = decimal.Compare(Math.Round(coarse.Value, 8), Math.Round(fine.Value / ratio, 8));
+                return ReferenceEquals(coarse, this) ? comparison : -comparison;
             }
         }
 
@@ -716,7 +744,9 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
     /// </summary>
     /// <remarks>This uses the equivalence rules, where calendar years and months can also be compared with the UCUM 'a' and 'mo'
     /// (so 1 year compares equal to 1 'a'). The FHIRPath ordering operators use the equality rules instead, where calendar
-    /// years and months cannot be compared with UCUM durations. Use the <see cref="TryCompareTo(Hl7.Fhir.ElementModel.Types.Any?,Hl7.Fhir.ElementModel.Types.QuantityComparison,out int?)"/> overload
+    /// years and months cannot be compared with UCUM durations. Note that mixing the calendar factors (1 year = 365 days)
+    /// with the UCUM ones (1 'a' = 365.25 'd') makes this ordering non-transitive: 1 year = 1 'a' and 1 year = 365 days,
+    /// but 1 'a' > 365 days. Use the <see cref="TryCompareTo(Hl7.Fhir.ElementModel.Types.Any?,Hl7.Fhir.ElementModel.Types.QuantityComparison,out int?)"/> overload
     /// to specify comparison behaviour for date comparisons.</remarks>
     public bool TryCompareTo(Any other, [NotNullWhen(true)] out int? result) =>
         TryCompareTo(other, CQL_EQUIVALENCE_COMPARISON, out result);

@@ -171,6 +171,13 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
             eval("1 year.comparable(1 year)").Should().BeTrue(); // FHIRPath 3.1: comparable when = gives a result (Java: false)
             eval("1 year.comparable(1 day)").Should().BeTrue();
             eval("1 year.comparable(1 'a')").Should().BeFalse();
+
+            // A FHIR Quantity with the unit text year (and no code) is the calendar duration, also for ordering
+            eval($"{p("year-text")} = 12 months").Should().BeTrue();
+            eval($"{p("year-text")} < 13 months").Should().BeTrue();
+            eval($"{p("years-text")} > 11 months").Should().BeTrue();
+            eval($"{p("year-text")}.comparable(12 months)").Should().BeTrue();
+            eval($"{p("year-text")}.comparable(1 'a')").Should().BeFalse();
             eval("1 'Ym'.comparable(1 'ym')").Should().BeTrue();
 
             // An empty argument or focus is not comparable
