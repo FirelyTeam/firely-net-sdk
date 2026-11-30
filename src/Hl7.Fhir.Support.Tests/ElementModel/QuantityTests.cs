@@ -132,6 +132,9 @@ namespace Hl7.Fhir.ElementModel.Tests
             (new Quantity(1m, "[in_i]") == new Quantity(2.54m, "cm")).Should().BeTrue();
             (new Quantity(1m, "mg/dL") == new Quantity(10m, "mg/L")).Should().BeTrue();
             (new Quantity(50m, "%") == new Quantity(0.5m)).Should().BeTrue();
+            // The UCUM library cannot convert between '1' (or an annotation) and other dimensionless units by itself
+            (new Quantity(0.5m) == new Quantity(50m, "%")).Should().BeTrue();
+            (new Quantity(2m, "{tablet}") == new Quantity(200m, "%")).Should().BeTrue();
             (new Quantity(1m, "h") == new Quantity(60m, "min")).Should().BeTrue();
 
             // Small values must not be lost by rounding in the (larger) canonical unit
