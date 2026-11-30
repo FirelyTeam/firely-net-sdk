@@ -489,22 +489,32 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
 
     }
 
-    // Annotations (like '{tablet}') and a unity factor (like the '1' in '1/min') do not change a unit, but the UCUM
+    // Annotations (like '{tablet}') and unity factors (like the '1' in '1/min') do not change a unit, but the UCUM
     // library keeps them as a '1' in the canonical unit: '1/min' gives '1.s-1', '/min' gives 's-1', and '%' gives no unit.
-    // It then cannot convert between such units, so they are removed. The unit '1' itself is passed as '10*0', which
-    // is the same unit and has no unit as its canonical unit.
+    // It then cannot convert between such units. So each term of the unit that is just '1' or an annotation is passed
+    // as '10*0' (the same unit, without a canonical unit of its own), and annotations attached to a unit are removed.
     private static readonly Regex UCUM_ANNOTATION = new(@"\{[^{}]*\}", RegexOptions.Compiled);
+    private static readonly Regex UCUM_TERM_SEPARATOR = new(@"([./])", RegexOptions.Compiled);
 
     private static string forUcumLibrary(string unit)
     {
-        var withoutAnnotations = unit.IndexOf('{') >= 0 ? UCUM_ANNOTATION.Replace(unit, "").TrimStart('.').TrimEnd('.', '/') : unit;
+        // Annotations can contain the separators, so they are replaced by a marker before splitting.
+        const string annotationMarker = "\u0001";
+        var marked = unit.IndexOf('{') >= 0 ? UCUM_ANNOTATION.Replace(unit, annotationMarker) : unit;
 
-        if (withoutAnnotations.StartsWith("1/", global::System.StringComparison.Ordinal))
-            withoutAnnotations = withoutAnnotations.Substring(1);
-        else if (withoutAnnotations.StartsWith("1.", global::System.StringComparison.Ordinal))
-            withoutAnnotations = withoutAnnotations.Substring(2);
+        // Splitting on the separators keeps them, at the odd positions.
+        var parts = UCUM_TERM_SEPARATOR.Split(marked);
+        for (var i = 0; i < parts.Length; i += 2)
+        {
+            var term = parts[i];
+            if (term.Length > 0 && term.Replace(annotationMarker, "") is var withoutAnnotations
+                && (withoutAnnotations.Length == 0 || withoutAnnotations == UCUM_UNIT))
+                parts[i] = "10*0";
+            else
+                parts[i] = term.Replace(annotationMarker, "");
+        }
 
-        return withoutAnnotations is "" or UCUM_UNIT ? "10*0" : withoutAnnotations;
+        return string.Concat(parts);
     }
 
     /// <summary>

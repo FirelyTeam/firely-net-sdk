@@ -141,6 +141,11 @@ namespace Hl7.Fhir.ElementModel.Tests
             (new Quantity(2m, "1/s") == new Quantity(2m, "/s")).Should().BeTrue();
             (new Quantity(60m, "{beats}/min") == new Quantity(1m, "/s")).Should().BeTrue();
             (new Quantity(5m, "mg/{tbl}") == new Quantity(0.005m, "g")).Should().BeTrue();
+            (new Quantity(1m, "{a.b}/min") == new Quantity(1m, "/min")).Should().BeTrue();
+            (new Quantity(1m, "1/1") == new Quantity(100m, "%")).Should().BeTrue();
+            (new Quantity(24m, "mg/{tbl}/d") == new Quantity(1m, "mg/h")).Should().BeTrue();
+            new Quantity(1m, "mg/{tbl}/d").TryCompareTo(new Quantity(1m, "mg"), out _).Should().BeFalse();
+            new Quantity(1m, "kg/{x}.m").TryCompareTo(new Quantity(1m, "g"), out _).Should().BeFalse();
             (new Quantity(1m, "h") == new Quantity(60m, "min")).Should().BeTrue();
 
             // Small values must not be lost by rounding in the (larger) canonical unit
