@@ -124,8 +124,9 @@ public class Decimal : Any, IComparable, ICqlEquatable, ICqlOrderable
         return scale < 0 ? (int)scale : null;
     }
 
+    // The FHIR (and JSON) decimal syntax: no leading zeroes, so an out-of-range literal can be written as a JSON number.
     private static readonly Regex DECIMAL_LITERAL =
-        new(@"^(?<sign>-)?(?<int>[0-9]+)(\.(?<frac>[0-9]+))?([eE](?<exp>[+-]?[0-9]+))?\z", RegexOptions.Compiled | RegexOptions.ExplicitCapture);
+        new(@"^(?<sign>-)?(?<int>0|[1-9][0-9]*)(\.(?<frac>[0-9]+))?([eE](?<exp>[+-]?[0-9]+))?\z", RegexOptions.Compiled | RegexOptions.ExplicitCapture);
 
     // System.Decimal holds values from 10^-28 up to about 7.9 x 10^28: a literal whose (normalised) exponent is within these
     // bounds either parses or is malformed. Beyond them, decimal.Parse decides whether the value fits, up to a limit.
@@ -145,11 +146,18 @@ public class Decimal : Any, IComparable, ICqlEquatable, ICqlOrderable
         if (parsedOk && (parsed!.Value != 0m || !HasNonZeroMantissaDigit(literal)))
             return parsed.Value;
 
-        if (TryParseExtended(literal, out var extended) && extended.IsOutOfRange)
+        if (IsOutOfRangeLiteral(literal))
             return literal;
 
         return parsedOk ? parsed!.Value : literal;
     }
+
+    /// <summary>
+    /// True when the literal is a valid FHIR decimal whose value is outside the range of a .NET <see cref="decimal"/>,
+    /// see <see cref="TryParseExtended"/> and <see cref="IsOutOfRange"/>.
+    /// </summary>
+    internal static bool IsOutOfRangeLiteral(string literal) =>
+        TryParseExtended(literal, out var parsed) && parsed.IsOutOfRange;
 
     /// <summary>
     /// True when the digits of a number literal (before any exponent) contain a digit other than 0.
@@ -182,7 +190,9 @@ public class Decimal : Any, IComparable, ICqlEquatable, ICqlOrderable
     /// of a .NET <see cref="decimal"/>. These are returned as a <see cref="Decimal"/> for which
     /// <see cref="IsOutOfRange"/> is true, instead of failing (too large) or being rounded to 0 (too small).
     /// </summary>
-    /// <remarks>Never expands the exponent, so 1e999999999 is parsed in constant time and space.</remarks>
+    /// <remarks>Never expands the exponent, so 1e999999999 is parsed in constant time and space. Unlike
+    /// <see cref="TryParse(string, out Decimal?)"/>, the literal must follow the FHIR decimal syntax
+    /// (<c>-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?</c>), so e.g. leading zeroes are rejected.</remarks>
     internal static bool TryParseExtended(string representation, [NotNullWhen(true)] out Decimal? value)
     {
         value = null;
@@ -266,7 +276,7 @@ public class Decimal : Any, IComparable, ICqlEquatable, ICqlOrderable
         if (IsOutOfRange || otherD.IsOutOfRange)
             return comparisonType switch
             {
-                DecimalComparison.Strict => Equals(_outOfRange, otherD._outOfRange) && _value == otherD._value,
+                DecimalComparison.Strict => Equals(_outOfRange, otherD._outOfRange),
                 // Values below the step size of 10^-8 compare as 0, see eq() below.
                 _ => compareRounded(this, otherD) == 0,
             };
@@ -424,7 +434,7 @@ public class Decimal : Any, IComparable, ICqlEquatable, ICqlOrderable
 
         public override string ToString() =>
             (Negative ? "-" : "") + Digits.Substring(0, 1) + (Digits.Length > 1 ? "." + Digits.Substring(1) : "") +
-            "E" + (Exponent >= 0 ? "+" : "-") + Exponent.ToString(CultureInfo.InvariantCulture).TrimStart('-');
+            "E" + (Exponent >= 0 ? "+" : "") + Exponent.ToString(CultureInfo.InvariantCulture);
     }
 
     bool? ICqlEquatable.IsEqualTo(Any? other) => other is not null ? Equals(other, CQL_EQUALS_COMPARISON) : null;
