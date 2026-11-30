@@ -9,6 +9,7 @@
 using FluentAssertions;
 using Hl7.Fhir.ElementModel;
 using Hl7.Fhir.FhirPath;
+using Hl7.Fhir.Introspection;
 using Hl7.Fhir.Model;
 using Hl7.FhirPath.Functions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -291,6 +292,76 @@ namespace Hl7.FhirPath.R4.Tests
             // As does data from a release-specific assembly anywhere in the input.
             act = () => evaluate(new Patient().ToPocoNode(), "('a' | %context).ofType(string1)");
             act.Should().Throw<System.InvalidOperationException>().WithMessage("*Unknown type 'string1'*");
+        }
+
+        [TestMethod]
+        [DataRow("Bundle.entry.resource.ofType(Patient)")]
+        [DataRow("Bundle.entry.resource.ofType(Patient1)")]
+        [DataRow("Bundle.entry.resource.as(Patient)")]
+        [DataRow("Parameters.parameter.value.ofType(Money)")]
+        [DataRow("Parameters.parameter.value as Money")]
+        public void TypeNamesOnInputAnnotatedWithBaseInspectorAreNotAnError(string expression)
+        {
+            // Data converted without a release-specific inspector is annotated with the base inspector, which does
+            // not know release-specific types such as Patient or Money. It must behave like unannotated input.
+            var bundle = new Bundle { Type = Bundle.BundleType.Collection, Entry = { new Bundle.EntryComponent { Resource = new OperationOutcome() } } };
+            var parameters = new Parameters();
+            parameters.Add("p1", new FhirString("x"));
+            parameters.Add("p2", new Coding("http://example.org", "c"));
+
+            var input = expression.StartsWith("Bundle") ? bundle.ToPocoNode(ModelInspector.Base) : parameters.ToPocoNode(ModelInspector.Base);
+            evaluate(input, expression).Should().BeEmpty();
+        }
+
+        [TestMethod]
+        public void TypeNamesOnInputAnnotatedWithReleaseInspectorAreVerified()
+        {
+            var bundle = new Bundle { Type = Bundle.BundleType.Collection, Entry = { new Bundle.EntryComponent { Resource = new OperationOutcome() } } };
+
+            evaluate(bundle.ToPocoNode(ModelInfo.ModelInspector), "Bundle.entry.resource.ofType(Patient)").Should().BeEmpty();
+            var act = () => evaluate(bundle.ToPocoNode(ModelInfo.ModelInspector), "Bundle.entry.resource.ofType(Patient1)");
+            act.Should().Throw<System.InvalidOperationException>().WithMessage("*Unknown type 'Patient1'*");
+        }
+
+        [TestMethod]
+        public void OfTypeWalksTheInputOnceAndOnlyAsFarAsNeeded()
+        {
+            // Once an item matched, the rest of the input is only walked as far as the caller needs, and items
+            // already seen are not produced again by the (possibly expensive) input.
+            var first = new FhirString("a").ToPocoNode();
+            var produced = 0;
+
+            foreach (var asType in new[] { false, true })
+            {
+                produced = 0;
+                var result = asType ? source().AsType("string", strict: false) : source().OfType("string");
+                result.First().Should().BeSameAs(first);
+                result.First().Should().BeSameAs(first);
+                produced.Should().Be(2);
+            }
+
+            // A miss walks the whole input once, and still reports an unknown name from the function itself.
+            produced = 0;
+            var act = () => source().OfType("Patient1");
+            act.Should().Throw<System.InvalidOperationException>().WithMessage("*Unknown type 'Patient1'*");
+            produced.Should().Be(3);
+
+            System.Collections.Generic.IEnumerable<PocoNode> source()
+            {
+                produced++; yield return new Integer(1).ToPocoNode();
+                produced++; yield return first;
+                produced++; yield return new Patient().ToPocoNode();
+            }
+        }
+
+        [TestMethod]
+        public void OfTypeReturnsAllMatchesInOrder()
+        {
+            var node = createObservation().ToPocoNode();
+            var result = evaluate(node, "(1 | 'a' | 2 | 'b' | 3).ofType(Integer)");
+            result.Select(r => System.Convert.ToInt64(r.GetValue())).Should().Equal(1L, 2L, 3L);
+            evaluate(node, "(1 | 'a' | 2 | 'b' | 3).ofType(String).last()").Single().GetValue().Should().Be("b");
+            System.Convert.ToInt64(evaluate(node, "('a' | 1).ofType(Integer).count()").Single().GetValue()).Should().Be(1L);
         }
 
         [TestMethod]

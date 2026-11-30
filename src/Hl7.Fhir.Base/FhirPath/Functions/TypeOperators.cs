@@ -83,24 +83,33 @@ namespace Hl7.FhirPath.Functions
         /// The ofType() function: returns the items of the given type. It is an error if no item matched
         /// and the type name is not a known System or FHIR type.
         /// </summary>
-        /// <remarks>The result is materialized, so that an unknown type name is reported by this function
-        /// rather than by whichever function enumerates the result.</remarks>
+        /// <remarks>Only the items up to the first match are checked here, so that an unknown type name is
+        /// reported by this function rather than by whichever function enumerates the result. The remaining
+        /// items are filtered lazily, so callers that stop early (e.g. <c>exists()</c>, <c>first()</c>) do not
+        /// walk the whole input.</remarks>
         public static IEnumerable<PocoNode> OfType(this IEnumerable<PocoNode> focus, string typeName)
         {
-            List<PocoNode>? result = null;
-            var sawItems = false;
+            // The focus may be a lazy chain (e.g. descendants() or resolve()), which we walk more than once.
+            var cached = focus as CachedEnumerable<PocoNode> ?? CachedEnumerable.Create(focus);
 
-            foreach (var item in focus)
+            var skipped = 0;
+            foreach (var item in cached)
             {
-                sawItems = true;
-                if (item.Is(typeName)) (result ??= []).Add(item);
+                if (item.Is(typeName)) return CachedEnumerable.Create(matchesFrom(cached, skipped, typeName));
+                skipped++;
             }
 
-            if (result is not null) return result;
-
-            // Only on a miss: the focus is a cached collection, so enumerating it again is cheap.
-            if (sawItems) ensureKnownType(typeName, focus);
+            if (skipped > 0) ensureKnownType(typeName, cached);
             return [];
+
+            // The first 'skipped' items are known not to match.
+            static IEnumerable<PocoNode> matchesFrom(IEnumerable<PocoNode> focus, int skipped, string typeName)
+            {
+                foreach (var item in focus.Skip(skipped))
+                {
+                    if (item.Is(typeName)) yield return item;
+                }
+            }
         }
 
         /// <summary>
@@ -179,14 +188,16 @@ namespace Hl7.FhirPath.Functions
                 node.Poco is IDynamicType and not CqlPrimitive || !isModelAssembly(node.Poco.GetType().Assembly);
         }
 
-        // The model of the input: an inspector annotated on the input, or else the inspector for the first
+        // The model of the input: a complete release model annotated on the input, or else the inspector for the first
         // release-specific model assembly the items (or their roots) come from. Returns null if the input
         // only has classes from the shared assemblies (base and conformance).
         private static ModelInspector? modelOf(IEnumerable<PocoNode> nodes)
         {
             foreach (var node in nodes)
             {
-                if (node.FindInspector() is { } annotated) return annotated;
+                // An annotated inspector only tells us the model if it is a complete release model: data built
+                // without a release-specific inspector may be annotated with the (incomplete) base inspector.
+                if (node.FindInspector() is { } annotated && isReleaseModel(annotated)) return annotated;
                 if (releaseInspectorFor(node.Poco.GetType().Assembly) is { } own) return own;
                 if (releaseInspectorFor(rootOf(node).Poco.GetType().Assembly) is { } root) return root;
             }
@@ -209,8 +220,10 @@ namespace Hl7.FhirPath.Functions
 #pragma warning disable CS0618 // ForAssembly is obsolete, but there is no other way to get the inspector for an assembly
                 var inspector = ModelInspector.ForAssembly(a);
 #pragma warning restore CS0618
-                return inspector.FindClassMapping("Patient") is not null ? inspector : null;
+                return isReleaseModel(inspector) ? inspector : null;
             });
+
+        private static bool isReleaseModel(ModelInspector inspector) => inspector.FindClassMapping("Patient") is not null;
 
         private static readonly ConcurrentDictionary<Assembly, bool> _modelAssemblies = new();
 
