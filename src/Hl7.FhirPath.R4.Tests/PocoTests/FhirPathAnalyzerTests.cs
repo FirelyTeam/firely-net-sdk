@@ -146,6 +146,9 @@ namespace Hl7.FhirPath.R4.Tests
             valid("Observation.value > 5 'mg'", "Observation");
             valid("Patient.name.trace('names', given).family", "Patient");
 
+            valid("Patient.name.aggregate($total | $this.given, Patient.name.family)", "Patient");  // init is evaluated once
+
+            invalid("Patient.name.aggregate($total | $this.birthDate)", "Patient", FhirPathDiagnosticCode.UnknownElement);
             invalid("Patient.unknownFunction()", "Patient", FhirPathDiagnosticCode.UnknownFunction);
             invalid("Patient.name.first(1)", "Patient", FhirPathDiagnosticCode.WrongArgumentCount);
             invalid("Patient.name.startsWith('a')", "Patient", FhirPathDiagnosticCode.InvalidFocusType);
@@ -166,6 +169,14 @@ namespace Hl7.FhirPath.R4.Tests
             analyzer.Analyze("'a'.shout().length()").ResultTypes.Should().BeEquivalentTo("System.Integer");
             analyzer.Analyze("1.shout()").Diagnostics.Single().Code.Should().Be(FhirPathDiagnosticCode.InvalidFocusType);
             _analyzer.Analyze("'a'.shout()").Diagnostics.Single().Code.Should().Be(FhirPathDiagnosticCode.UnknownFunction);
+        }
+
+        [TestMethod]
+        public void DoesNotChangeTheDefaultSymbolTable()
+        {
+            var count = FhirPathCompiler.DefaultSymbolTable.Count();
+            _ = new FhirPathAnalyzer(ModelInfo.ModelInspector);
+            FhirPathCompiler.DefaultSymbolTable.Count().Should().Be(count);
         }
 
         [TestMethod]

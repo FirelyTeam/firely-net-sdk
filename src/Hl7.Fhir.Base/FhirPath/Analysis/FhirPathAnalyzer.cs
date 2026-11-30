@@ -10,6 +10,7 @@
 
 using Hl7.Fhir.Introspection;
 using Hl7.Fhir.Language;
+using Hl7.Fhir.FhirPath;
 using Hl7.Fhir.Model;
 using Hl7.FhirPath.Expressions;
 using System;
@@ -54,13 +55,8 @@ public sealed class FhirPathAnalyzer
     {
         _inspector = inspector ?? throw new ArgumentNullException(nameof(inspector));
 
-        if (symbols is null)
-        {
-            Hl7.Fhir.FhirPath.ElementNavFhirExtensions.PrepareFhirSymbolTableFunctions();
-            symbols = FhirPathCompiler.DefaultSymbolTable;
-        }
-
-        _symbols = symbols;
+        // A private scope on top of the default table, so the shared table itself is left unchanged.
+        _symbols = symbols ?? new SymbolTable(FhirPathCompiler.DefaultSymbolTable).AddFhirExtensions();
     }
 
     /// <summary>

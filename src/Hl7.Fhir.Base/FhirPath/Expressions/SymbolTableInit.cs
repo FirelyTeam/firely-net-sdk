@@ -231,7 +231,8 @@ public static class SymbolTableInit
         t.Add("unary.desc", (object f, PocoNode a) => OrderedNode.FromPrimitiveNode(a, true), doNullProp: true);
 
         t.Add(new CallSignature("aggregate", typeof(IEnumerable<PocoNode>), typeof(object), typeof(Invokee)), runAggregate);
-        t.Add(new CallSignature("aggregate", typeof(IEnumerable<PocoNode>), typeof(object), typeof(Invokee), typeof(Invokee)), runAggregate);
+        // The initial value (the last argument) is evaluated once, not for each item of the focus.
+        t.Add(new CallSignature("aggregate", typeof(IEnumerable<PocoNode>), typeof(object), typeof(Invokee), typeof(object)), runAggregate);
 
         t.AddVar("sct", "http://snomed.info/sct");
         t.AddVar("loinc", "http://loinc.org");
