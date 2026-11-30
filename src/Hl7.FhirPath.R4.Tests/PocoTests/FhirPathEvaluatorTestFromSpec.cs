@@ -442,10 +442,9 @@ namespace Hl7.FhirPath.R4.Tests
                     if (!isGap)
                         Assert.Fail("Expected the static analysis to report a semantic error, but it reported none");
                 }
-
                 // An expression that fails at runtime should not have semantic errors, except the type errors that the
                 // static analysis can find before evaluation.
-                if (invalid != "syntax" && !STATICALLY_DETECTED_EXECUTION_ERRORS.Contains(testLine.Attribute("name")?.Value))
+                else if (invalid != "syntax" && !STATICALLY_DETECTED_EXECUTION_ERRORS.Contains(testLine.Attribute("name")?.Value))
                     assertNoSemanticErrors(testLine, input, context, expression.Value);
                 else if (invalid == "execution" && !analyze(testLine, input, context, expression.Value).HasErrors)
                     Assert.Fail("Expected the static analysis to report the type error (listed in STATICALLY_DETECTED_EXECUTION_ERRORS)");

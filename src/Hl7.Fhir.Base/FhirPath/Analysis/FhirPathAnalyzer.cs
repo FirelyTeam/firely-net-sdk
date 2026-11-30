@@ -764,17 +764,18 @@ public sealed class FhirPathAnalyzer
             const int MAX_ROUNDS = 20;
             var @this = focus.AsUnordered(false);
 
-            for (var round = 0; round < MAX_ROUNDS && @this.IsKnown; round++)
+            var settled = false;
+
+            // One more pass than MAX_ROUNDS, to see whether the types of the last round have settled.
+            for (var round = 0; round <= MAX_ROUNDS && @this.IsKnown && !settled; round++)
             {
-                var result = inScopeQuietly(projection, @this);
-                var grown = TypeSet.Union(@this, result).AsUnordered(false);
-                if (grown.IsKnown && grown.Types!.SetEquals(@this.Types!)) break;
+                var grown = TypeSet.Union(@this, inScopeQuietly(projection, @this)).AsUnordered(false);
+                settled = grown.IsKnown && grown.Types!.SetEquals(@this.Types!);
                 @this = grown;
             }
 
             // If the types did not settle, $this is left unknown, which never leads to errors.
-            if (@this.IsKnown && !TypeSet.Union(@this, inScopeQuietly(projection, @this)).Types!.SetEquals(@this.Types!))
-                @this = TypeSet.Unknown;
+            if (!settled) @this = TypeSet.Unknown;
 
             var projected = visitInScope(projection, @this);
             call(expression, focus, [projected]);
