@@ -52,13 +52,17 @@ public partial class Quantity : ICoded, P.IToSystemPrimitive
 
     private (P.Quantity? v, Exception? e) tryConvertToSystemTypeInternal()
     {
-        if (Value is null)
+        // Not the Value getter, which rejects a value outside the range of a .NET decimal (kept as a string), and loses
+        // the precision of a value with an exponent (see FhirDecimal.ExponentLiteral).
+        var value = ValueElement?.TryConvertToSystemTypeInternal() as P.Decimal;
+
+        if (value is null)
             return (null, new InvalidOperationException("Cannot convert a Quantity without a value to a FhirPath Quantity."));
 
         if (Comparator is not null)
             return (null, new InvalidOperationException("Cannot convert a Quantity with a comparator to a FhirPath Quantity."));
 
-        return (new P.Quantity(Value.Value, Code), null);
+        return (new P.Quantity(value, Code, P.QuantityUnitSystem.UCUM), null);
     }
 
     bool P.IToSystemPrimitive.TryConvertToSystemType([NotNullWhen(true)] out P.Any? result)

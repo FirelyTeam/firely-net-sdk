@@ -123,10 +123,16 @@ public class BaseFhirXmlSerializer(ModelInspector inspector)
         }
 
         // Make sure that elements with attributes are serialized first.
-        // Add the special "value" attribute if this is a FhirPrimitive.
+        // Add the special "value" attribute if this is a FhirPrimitive. A decimal read with an exponent (9.5e2) is written
+        // back as read, since 950 would claim more precision.
         var orderedMembers = element
             .EnumerateElements()
-            .Concat(element is PrimitiveType { JsonValue: {} ptValue } ? [KeyValuePair.Create("value", ptValue)] : [])
+            .Concat(element switch
+            {
+                FhirDecimal { ExponentLiteral: { } exponentLiteral } => [KeyValuePair.Create("value", (object)exponentLiteral)],
+                PrimitiveType { JsonValue: { } ptValue } => [KeyValuePair.Create("value", ptValue)],
+                _ => (KeyValuePair<string, object>[])[]
+            })
             .Select(m => (m, mapping: mapping?.FindMappedElementByName(m.Key)))
             .OrderBy(p => attributeSorter(p.mapping, p.m.Value as Base));
 

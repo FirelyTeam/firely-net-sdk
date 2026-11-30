@@ -33,6 +33,7 @@
 using Hl7.Fhir.Validation;
 using System;
 using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.CodeAnalysis;
 using P = Hl7.Fhir.ElementModel.Types;
 using COVE=Hl7.Fhir.Validation.CodedValidationException;
 
@@ -47,6 +48,8 @@ public partial class FhirDecimal
         JsonValue switch
         {
             null or decimal => null,
+            // A valid decimal outside the range of a .NET decimal (e.g. 1e999999999) is kept as a string.
+            string s when P.Decimal.IsOutOfRangeLiteral(s) => null,
             _ => COVE.INCORRECT_LITERAL_VALUE_TYPE(context, JsonValue, this.TypeName)
         };
 
@@ -59,5 +62,62 @@ public partial class FhirDecimal
         (P.Decimal?)TryConvertToSystemTypeInternal() ?? throw new InvalidOperationException("Value is null.");
 
     protected internal override P.Any? TryConvertToSystemTypeInternal() =>
-        Value is not null ? new P.Decimal(Value.Value) : null;
+        ExponentLiteral is { } literal && P.Decimal.TryParse(literal, out var precise) ? precise :
+        TryGetSystemDecimal(JsonValue, out var result) ? result : Value is not null ? new P.Decimal(Value.Value) : null;
+
+    /// <inheritdoc />
+    public override object? JsonValue
+    {
+        get => base.JsonValue;
+        set
+        {
+            base.JsonValue = value;
+            ExponentLiteral = null;
+        }
+    }
+
+    /// <summary>
+    /// The literal this decimal was parsed from, when it has an exponent that makes it precise to fewer digits than
+    /// its value shows: 9.5e2 has two significant digits, but its value 950 shows three. The lowBoundary() and
+    /// highBoundary() functions of FHIRPath need it, and the serializers write it back as it was read. Cleared whenever
+    /// the value changes.
+    /// </summary>
+    internal string? ExponentLiteral { get; private set; }
+
+    /// <summary>
+    /// Remembers the literal the current value was parsed from, when it is precise to fewer digits than the value shows
+    /// (see <see cref="ExponentLiteral"/>). Called by the parsers after setting the value.
+    /// </summary>
+    internal void KeepParsedLiteral(string literal)
+    {
+        // Most literals have no exponent: check that cheaply before parsing.
+        // The serializers write the literal back as it is, so it must be valid FHIR (and JSON) syntax. A literal that is
+        // not (e.g. 09.5e2, which the XML parser accepts) loses its precision, as invalid input.
+        if (JsonValue is decimal value && P.Decimal.NegativeScaleOf(literal) is not null &&
+            P.Decimal.IsFhirDecimalLiteral(literal) && P.Decimal.TryParse(literal, out var parsed) && parsed.Value == value)
+            ExponentLiteral = literal;
+    }
+
+    /// <inheritdoc />
+    protected internal override void CopyToInternal(Base other)
+    {
+        base.CopyToInternal(other);
+        if (other is FhirDecimal dest) dest.ExponentLiteral = ExponentLiteral;
+    }
+
+    /// <summary>
+    /// Gets the System decimal for the JsonValue of a decimal, including a literal that is outside the
+    /// range of a .NET decimal (which the parsers keep as a string), see <see cref="P.Decimal.IsOutOfRange"/>.
+    /// </summary>
+    internal static bool TryGetSystemDecimal(object? jsonValue, [NotNullWhen(true)] out P.Decimal? result)
+    {
+        result = jsonValue switch
+        {
+            decimal d => new P.Decimal(d),
+            string s when P.Decimal.TryParseExtended(s, out var parsed) && parsed.IsOutOfRange => parsed,
+            _ => null
+        };
+
+        return result is not null;
+    }
 }

@@ -50,16 +50,13 @@ namespace Hl7.Fhir.FhirPath
             t.Add("htmlchecks", (IEnumerable<PocoNode> f) => f.HtmlChecks(), doNullProp: false);
             t.Add("htmlChecks", (IEnumerable<PocoNode> f) => f.HtmlChecks(), doNullProp: false);
 
-            // An integer input is converted to a decimal, so its boundaries are those of the decimal (1 gives 0.5 and 1.5).
-            t.Add("lowBoundary", (decimal d, long precision) => BoundaryDecimal(d, precision, high: false), doNullProp: false);
-            t.Add("lowBoundary", (decimal d) => BoundaryDecimal(d, null, high: false), doNullProp: false);
-            t.Add("lowBoundary", (P.Any a, long precision) => LowBoundary(a, precision), doNullProp: false);
-            t.Add("lowBoundary", (P.Any a) => LowBoundary(a, null), doNullProp: false);
+            // These take the node rather than its value, since the value of a decimal with an exponent (9.5e2 gives 950)
+            // loses its precision, see boundaryInput().
+            t.Add("lowBoundary", (PocoNode f, long precision) => LowBoundary(boundaryInput(f), precision), doNullProp: true);
+            t.Add("lowBoundary", (PocoNode f) => LowBoundary(boundaryInput(f), null), doNullProp: true);
 
-            t.Add("highBoundary", (decimal d, long precision) => BoundaryDecimal(d, precision, high: true), doNullProp: false);
-            t.Add("highBoundary", (decimal d) => BoundaryDecimal(d, null, high: true), doNullProp: false);
-            t.Add("highBoundary", (P.Any a, long precision) => HighBoundary(a, precision), doNullProp: false);
-            t.Add("highBoundary", (P.Any a) => HighBoundary(a, null), doNullProp: false);
+            t.Add("highBoundary", (PocoNode f, long precision) => HighBoundary(boundaryInput(f), precision), doNullProp: true);
+            t.Add("highBoundary", (PocoNode f) => HighBoundary(boundaryInput(f), null), doNullProp: true);
 
             //https://github.com/hapifhir/org.hl7.fhir.core/blob/master/org.hl7.fhir.r5/src/main/java/org/hl7/fhir/r5/utils/FHIRPathEngine.java
             t.Add("comparable", (P.Quantity l, P.Quantity r) => Comparable(l, r), doNullProp: false);
@@ -104,10 +101,32 @@ namespace Hl7.Fhir.FhirPath
             return results.Select(r => r.Poco);
         }
 
-        internal static P.Any? LowBoundary(P.Any input, long? precision)
+        /// <summary>
+        /// The System value of the focus of lowBoundary() and highBoundary(). A decimal parsed from a literal with an
+        /// exponent keeps the precision of that literal (see <see cref="FhirDecimal.ExponentLiteral"/>). That precision
+        /// lives on the FhirDecimal, so it reaches the boundary functions through navigation and functions that return
+        /// the same node (first(), iif()), and through toQuantity() (a quantity keeps its <see cref="P.Decimal"/>), but not
+        /// through toDecimal(), which builds a new value from the .NET decimal.
+        /// </summary>
+        /// <exception cref="ArgumentException">The focus is a complex value that has no System value.</exception>
+        private static P.Any? boundaryInput(PocoNode focus) => focus switch
+        {
+            PrimitiveNode => SymbolTableInit.ToSystemValue(focus),
+            _ => SymbolTableInit.ToSystemValue(focus) ??
+                 throw new ArgumentException($"lowBoundary() and highBoundary() cannot be used on this {focus.Poco.TypeName}: " +
+                                             (focus.Poco is Quantity
+                                                 ? "a Quantity needs a value and no comparator."
+                                                 : "it is not a decimal, date, time or quantity."))
+        };
+
+        internal static P.Any? LowBoundary(P.Any? input, long? precision)
         {
             return input switch
             {
+                P.Decimal dec => BoundaryDecimal(dec, precision, high: false),
+                // An integer is converted to a decimal, so its boundaries are those of the decimal (1 gives 0.5 and 1.5).
+                P.Integer i => BoundaryDecimal(new P.Decimal(i.Value), precision, high: false),
+                P.Long l => BoundaryDecimal(new P.Decimal(l.Value), precision, high: false),
                 P.Quantity q => BoundaryQuantity(q, precision, high: false),
                 P.Date d => BoundaryDateTime(d, precision, 1, 1, 0, 0, 0, 0),
                 P.DateTime dt => BoundaryDateTime(dt, precision, 1, 1, 0, 0, 0, 0),
@@ -116,10 +135,14 @@ namespace Hl7.Fhir.FhirPath
             };
         }
 
-        internal static P.Any? HighBoundary(P.Any input, long? precision)
+        internal static P.Any? HighBoundary(P.Any? input, long? precision)
         {
             return input switch
             {
+                P.Decimal dec => BoundaryDecimal(dec, precision, high: true),
+                // An integer is converted to a decimal, so its boundaries are those of the decimal (1 gives 0.5 and 1.5).
+                P.Integer i => BoundaryDecimal(new P.Decimal(i.Value), precision, high: true),
+                P.Long l => BoundaryDecimal(new P.Decimal(l.Value), precision, high: true),
                 P.Quantity q => BoundaryQuantity(q, precision, high: true),
                 P.Date d => BoundaryDateTime(d, precision, 12, 31, 23, 59, 59, 999),
                 P.DateTime dt => BoundaryDateTime(dt, precision, 12, 31, 23, 59, 59, 999),
@@ -132,11 +155,13 @@ namespace Hl7.Fhir.FhirPath
         private static int? boundaryPrecision(long? precision) =>
             precision is { } p && !P.Decimal.IsSupportedBoundaryPrecision(p) ? -1 : (int?)precision;
 
-        internal static decimal? BoundaryDecimal(decimal input, long? precision, bool high)
+        internal static decimal? BoundaryDecimal(decimal input, long? precision, bool high) =>
+            BoundaryDecimal(new P.Decimal(input), precision, high)?.Value;
+
+        internal static P.Decimal? BoundaryDecimal(P.Decimal input, long? precision, bool high)
         {
-            var d = new P.Decimal(input);
             var p = boundaryPrecision(precision);
-            return (high ? d.HighBoundary(p) : d.LowBoundary(p))?.Value;
+            return high ? input.HighBoundary(p) : input.LowBoundary(p);
         }
 
         internal static P.Quantity? BoundaryQuantity(P.Quantity input, long? precision, bool high)

@@ -206,12 +206,6 @@ namespace Hl7.FhirPath.R4.Tests
             // (-0.0034).lowBoundary(1) is expected to be -0.0, a negative zero, which System.Decimal does not print
             "LowBoundaryDecimal15",
 
-            // Decimals with an exponent lose their significance when parsed: 9.5e2 becomes 950 rather than a value with
-            // two significant digits, so its boundaries come out as 949.5/950.5 instead of 945/955
-            "LowBoundaryDecimalExponent1", "LowBoundaryDecimalExponent3", "LowBoundaryDecimalExponent4",
-            "HighBoundaryDecimalExponent1", "HighBoundaryDecimalExponent2", "HighBoundaryDecimalExponent4",
-            "HighBoundaryDecimalExponent5",
-
             // round() with a precision out of range (negative, or beyond what the engine supports) should give an empty
             // result, not an error
             "testHugeRoundPrecision", "testNegativeRoundPrecision",
@@ -267,15 +261,6 @@ namespace Hl7.FhirPath.R4.Tests
             // Comparing a quantity with a unit to one without a unit should give empty (=) / false (~)
             "testQuantityUnitVsNoUnitEqual", "testQuantityNoUnitVsUnitEqual", "testQuantityUnitVsNoUnitEquivalent",
             "testQuantityNoUnitVsUnitEquivalent",
-
-            // Decimals with exponents outside the System.Decimal range (e.g. 1e999999999) are not supported
-            "testLargeExponentQtyEqualOtherUnit", "testLargeExponentQtyEqualSameUnit", "testLargeExponentQtyEquivalentOtherUnit",
-            "testLargeExponentQtyEquivalentSameUnit", "testLargeExponentQtyLessOtherUnit", "testLargeExponentQtyGreaterSameUnit",
-            "testLargeExponentQtyToString", "testLargeExponentQtyTimes", "testLargeExponentQtyDivide",
-            "testLargeExponentQtyLowBoundary", "testLargeExponentQtyEqualOtherUnitElement", "testLargeExponentQtyToStringElement",
-            "testSmallExponentQtyToString", "testLargeExponentDecPlus", "testLargeExponentDecMinus", "testLargeExponentDecTimes",
-            "testLargeExponentDecDivide", "testLargeExponentDecDiv", "testLargeExponentDecMod", "testLargeExponentDecRound",
-            "testLargeExponentDecGreater", "testSmallExponentDecPlus", "testLargeExponentDateAdd",
 
             // Time literals with a timezone (@T14:34:28Z) should be an execution error, not a syntax error
             "testLiteralTimeUTC", "testLiteralTimeTimezoneOffset",
