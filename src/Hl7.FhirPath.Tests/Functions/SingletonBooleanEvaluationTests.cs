@@ -28,6 +28,7 @@ namespace HL7.FhirPath.Tests
         [DataRow("(1 | 2).where((true | false))")]
         [DataRow("(1 | 2).where($this | 3)")]
         [DataRow("(1 | 2).exists((true | false))")]
+        [DataRow("(1 | 2).any((true | false))")]
         [DataRow("(1 | 2).all((1 | 2))")]
         [DataRow("(1 | 2).all(true | 1)")]
         [DataRow("iif((true | false), 1, 2)")]
@@ -67,12 +68,18 @@ namespace HL7.FhirPath.Tests
         [DataRow("'a' and true", true)]
         [DataRow("1.not()", false)]
         // An empty criteria result is not an error.
+        [DataRow("{}.not().empty()", true)]
         [DataRow("(1 | 2).where({}).empty()", true)]
         [DataRow("iif({}, true, false)", false)]
         // Multi-item collections are fine wherever no single boolean is expected.
         [DataRow("(1 | 2).select($this | 3).count() = 4", true)]
         [DataRow("(true | false).allTrue()", false)]
         [DataRow("(true | false).anyTrue()", true)]
+        // Known, accepted differences from the Java engine, where both of these raise an error:
+        // 'or' also short-cuts on a truthy single non-boolean left operand (Java only on boolean true),
+        // and exists(criteria) stops at the first item whose criteria is true (Java evaluates every item).
+        [DataRow("'a' or (true | false)", true)]
+        [DataRow("(1 | 2).exists(iif($this = 1, true, (true | false)))", true)]
         public void SingleItemOrNoItemsWhereBooleanExpectedIsFine(string expression, bool expected)
         {
             var result = evaluate(expression);
