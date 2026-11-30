@@ -283,17 +283,17 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
     /// <param name="left">The value of this quantity.</param>
     /// <param name="right">The value of the other quantity, in the same unit as <paramref name="left"/>.</param>
     /// <remarks>This follows the reference (Java) engine: quantities with the same unit are compared as-is, where a
-    /// FHIR Quantity without a code is matched on its unit text. Otherwise, UCUM quantities that the UCUM library can convert into each other
+    /// FHIR Quantity without a code is matched on its unit text. Otherwise, UCUM quantities with the same canonical unit
     /// (e.g. 'g' and 'mg') are converted to the smaller of the two units. Durations are first normalized to UCUM
     /// (taking <paramref name="comparisonType"/> into account), and calendar durations are only comparable to
     /// durations with the same unit after normalization.</remarks>
-    /// <param name="converted">True when the values had different units, and one of them was converted.</param>
+    /// <param name="leftIsLarger">When the values had different units and one of them was converted: whether this quantity had the larger unit; otherwise null.</param>
     private bool tryGetComparableValues(Quantity other, QuantityComparison comparisonType, bool forOrdering,
-        out decimal left, out decimal right, out bool converted)
+        out decimal left, out decimal right, out bool? leftIsLarger)
     {
         left = Value;
         right = other.Value;
-        converted = false;
+        leftIsLarger = null;
 
         // A FHIR quantity with only unit text can only be compared with a quantity with the same unit text.
         if (!HasCode || !other.HasCode)
@@ -316,24 +316,24 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
         // Comparing calendar durations with UCUM durations follows its own rules, see normalizeDurationToUcum().
         if (IsCalendarDuration || other.IsCalendarDuration) return false;
 
-        if (!isUcumCoded(l) || !isUcumCoded(r) || !tryGetLargerUcumUnit(l.Unit, r.Unit, out var leftIsLarger))
+        if (!isUcumCoded(l) || !isUcumCoded(r) || !tryGetLargerUcumUnit(l.Unit, r.Unit, out var lIsLarger))
             return false;
 
         // Express the operand with the larger unit in the smaller unit, so no precision is lost. If that
         // does not fit in a decimal, express the other operand in the larger unit instead.
-        converted = true;
-        var (large, small) = leftIsLarger ? (l, r) : (r, l);
+        leftIsLarger = lIsLarger;
+        var (large, small) = lIsLarger ? (l, r) : (r, l);
 
         if (tryConvertUcum(large.Value, large.Unit, small.Unit, out var largeInSmallUnit))
         {
-            if (leftIsLarger) left = largeInSmallUnit;
+            if (lIsLarger) left = largeInSmallUnit;
             else right = largeInSmallUnit;
             return true;
         }
 
         if (tryConvertUcum(small.Value, small.Unit, large.Unit, out var smallInLargeUnit))
         {
-            if (leftIsLarger) right = smallInLargeUnit;
+            if (lIsLarger) right = smallInLargeUnit;
             else left = smallInLargeUnit;
             return true;
         }
@@ -415,6 +415,14 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
     /// </summary>
     private static bool tryGetLargerUcumUnit(string leftUnit, string rightUnit, out bool leftIsLarger)
     {
+        leftIsLarger = false;
+
+        // The UCUM library's TryConvertTo() does not check that the units have the same dimension: it happily converts
+        // 'm' to 'm2', or 's' to 'Hz'. So first check that both units have the same canonical unit.
+        if (!tryGetCanonicalUcumUnit(leftUnit, out var leftCanonical) || !tryGetCanonicalUcumUnit(rightUnit, out var rightCanonical)
+            || leftCanonical != rightCanonical)
+            return false;
+
         // When 1 of the larger unit does not fit in a decimal when expressed in the smaller one (e.g. 'Ym' in 'ym'),
         // the conversion the other way round still works.
         if (tryConvertUcum(1m, leftUnit, rightUnit, out var leftInRightUnit))
@@ -429,7 +437,28 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
             return true;
         }
 
-        leftIsLarger = false;
+        return false;
+    }
+
+    private static bool tryGetCanonicalUcumUnit(string unit, [NotNullWhen(true)] out string? canonicalUnit)
+    {
+        canonicalUnit = null;
+
+        try
+        {
+            if (global::Fhir.Metrics.MetricServiceExtensions.TryCanonicalize(global::Fhir.Metrics.FhirMetricService.Instance.Value,
+                    (1m, unit, UCUM), out var canonical) && canonical is { } c)
+            {
+                // The library represents a dimensionless canonical unit both as '1' and as no unit.
+                canonicalUnit = string.IsNullOrEmpty(c.Item2) ? UCUM_UNIT : c.Item2;
+                return true;
+            }
+        }
+        catch (Exception)
+        {
+            // The UCUM library throws a variety of exceptions for units it cannot parse. Such units cannot be converted.
+        }
+
         return false;
     }
 
@@ -478,20 +507,19 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
     {
         if (HasCode != other.HasCode) return false;
 
-        if (!tryGetComparableValues(other, CQL_EQUIVALENCE_COMPARISON, forOrdering: false, out var left, out var right, out var converted))
+        if (!tryGetComparableValues(other, CQL_EQUIVALENCE_COMPARISON, forOrdering: false, out var left, out var right, out var leftIsCoarse))
             return false;
 
         // The same unit (possibly after normalizing durations): plain Decimal equivalence.
-        if (!converted)
+        if (leftIsCoarse is null)
             return new Decimal(left).Equals(new Decimal(right), Decimal.CQL_EQUIVALENCE_COMPARISON);
 
         // Different UCUM units: one value was expressed in the smaller unit of the two.
         // The ratio is the number of fine units in one coarse unit.
-        if (!tryGetLargerUcumUnit(Unit, other.Unit, out var leftIsCoarse)) return false;
-        var (coarseUnit, fineUnit) = leftIsCoarse ? (Unit, other.Unit) : (other.Unit, Unit);
+        var (coarseUnit, fineUnit) = leftIsCoarse.Value ? (Unit, other.Unit) : (other.Unit, Unit);
         if (!tryConvertUcum(1m, coarseUnit, fineUnit, out var ratio)) return false;
 
-        var (coarse, fine) = leftIsCoarse ? (Value, other.Value) : (other.Value, Value);
+        var (coarse, fine) = leftIsCoarse.Value ? (Value, other.Value) : (other.Value, Value);
         var coarseScale = Decimal.Scale(coarse, ignoreTrailingZeroes: true);
         var fineScale = Decimal.Scale(fine, ignoreTrailingZeroes: true);
 

@@ -162,6 +162,13 @@ namespace Hl7.Fhir.ElementModel.Tests
             new Quantity(37m, "Cel").TryCompareTo(new Quantity(310m, "K"), out _).Should().BeFalse();
             new Quantity(1m, "g").TryCompareTo(new Quantity(1m, "[s]"), out _).Should().BeFalse();
 
+            // Units with a different dimension cannot be compared, even though the UCUM library's TryConvertTo() converts them
+            new Quantity(1m, "m").TryCompareTo(new Quantity(1m, "m2"), out _).Should().BeFalse();
+            new Quantity(1m, "s").TryCompareTo(new Quantity(1m, "Hz"), out _).Should().BeFalse();
+            new Quantity(1m, "mg/dL").TryCompareTo(new Quantity(4m, "kg/m2"), out _).Should().BeFalse();
+            new Quantity(0.001m, "m").TryEquals(new Quantity(1m, "L"), Hl7.Fhir.ElementModel.Types.QuantityComparison.None, out _).Should().BeFalse();
+            ((ICqlEquatable)new Quantity(1m, "cm")).IsEquivalentTo(new Quantity(1m, "cm3")).Should().BeFalse();
+
             // Calendar durations are not converted to UCUM durations with a different unit
             Quantity.ForCalendarDuration(7m, "day").TryCompareTo(new Quantity(1m, "wk"), out _).Should().BeFalse();
             Quantity.ForCalendarDuration(1m, "day").TryCompareTo(new Quantity(1m, "d"), out var r).Should().BeTrue();
