@@ -8,9 +8,12 @@
 
 #nullable enable
 
+using Fhir.Metrics;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace Hl7.Fhir.ElementModel.Types;
@@ -393,13 +396,8 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
             "year" => "year",
             "month" when comparisonType == QuantityComparison.CompareCalendarUnits => "mo",
             "month" => "month",
-            "week" => "wk",
-            "day" => "d",
-            "hour" => "h",
-            "minute" => "min",
-            "second" => "s",
-            "millisecond" => "ms",
-            _ => throw new InvalidOperationException($"Unit '{orig.Unit}' is not a known calendar duration.")
+            _ => definiteCalendarUnitToUcum(orig.Unit)
+                 ?? throw new InvalidOperationException($"Unit '{orig.Unit}' is not a known calendar duration.")
         };
 
         return new Quantity(orig.Value, ucumUnit, QuantityUnitSystem.UCUM);
@@ -600,6 +598,190 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
         other is not null && TryCompareTo(other, out var result)
             ? result
             : null;
+
+    // Maps the calendar durations that have a definite length to their UCUM equivalent.
+    private static string? definiteCalendarUnitToUcum(string calendarUnit) => calendarUnit switch
+    {
+        "week" => "wk",
+        "day" => "d",
+        "hour" => "h",
+        "minute" => "min",
+        "second" => "s",
+        "millisecond" => "ms",
+        _ => null
+    };
+
+    /// <summary>
+    /// Multiplies two quantities, as defined by the FHIRPath <c>*</c> operator.
+    /// </summary>
+    /// <remarks>
+    /// <para>The multiplication is done by the UCUM <see cref="IMetricService"/>, which gives the result in canonical
+    /// UCUM units, as the FHIRPath reference engine does: <c>2.0 'cm' * 2.0 'm'</c> gives <c>0.040000 'm2'</c>, which equals
+    /// <c>400 'cm2'</c>. A dimensionless result has the unit '1'.
+    /// When one of the operands has the unity unit '1', its value just scales the other operand, which keeps its unit
+    /// (e.g. <c>5 'mg' * 2 '1'</c> gives <c>10 'mg'</c>).</para>
+    /// <para>The multiplication is not possible, and <c>false</c> is returned, when a unit is not a UCUM unit that can be
+    /// converted. This includes non-UCUM units, the calendar durations 'year' and 'month', units with an offset or other
+    /// special units (like 'Cel' or '[pH]'), arbitrary units (like '[IU]'), malformed units (like 'm/'), units with
+    /// parentheses (like 'mg/(kg.d)') or a numeric factor other than 1 (like 'mg/100.mL'), which the UCUM library does not
+    /// support, and results that do not fit in a decimal. Annotations (like '{tbl}') carry no meaning in UCUM and are not
+    /// part of the result.</para>
+    /// </remarks>
+    internal static bool TryMultiply(Quantity left, Quantity right, [NotNullWhen(true)] out Quantity? result) =>
+        tryCalculate(left, right, multiply: true, out result);
+
+    /// <summary>
+    /// Divides two quantities, as defined by the FHIRPath <c>/</c> operator.
+    /// </summary>
+    /// <remarks>
+    /// <para>The division is done by the UCUM <see cref="IMetricService"/>, which gives the result in canonical UCUM units,
+    /// as the FHIRPath reference engine does: <c>4.0 'g' / 2.0 'm'</c> gives <c>2 'g.m-1'</c> (which equals <c>2 'g/m'</c>)
+    /// and <c>1.0 'm' / 1.0 'm'</c> gives <c>1 '1'</c>.
+    /// When the divisor has the unity unit '1', the dividend keeps its unit (e.g. <c>6 'kg' / 3 '1'</c> gives <c>2 'kg'</c>);
+    /// a unity dividend gives the inverse canonical unit (e.g. <c>6 '1' / 3 'kg'</c> gives <c>0.002 'g-1'</c>).</para>
+    /// <para>Division by zero is not possible, and neither are the cases listed for
+    /// <see cref="TryMultiply(Quantity, Quantity, out Quantity?)"/>: in these cases <c>false</c> is returned.</para>
+    /// </remarks>
+    internal static bool TryDivide(Quantity left, Quantity right, [NotNullWhen(true)] out Quantity? result) =>
+        tryCalculate(left, right, multiply: false, out result);
+
+    private static IMetricService MetricService => FhirMetricService.Instance.Value;
+
+    private static readonly Regex UNITY_COMPONENT_REGEX = new(@"^1(-?[0-9]+)?$", RegexOptions.Compiled);
+
+    /// <summary>
+    /// Normalizes a canonical unit from the <see cref="IMetricService"/>. The service keeps the unity unit as a component
+    /// when a unit contains it, also as an annotation like '{tbl}' (which UCUM reads as '1'): '1/min' gives '1.s-1' (while
+    /// '/min' gives 's-1'), 2 '{tbl}' * 3 'g' gives '1.g' and 2 '{tbl}' * 3 '{tbl}' gives '12' (1 squared). Unity components
+    /// (with any exponent) do not change the unit, so they are dropped. The service represents a dimensionless unit as an
+    /// empty string, FHIRPath uses '1'.
+    /// </summary>
+    private static string normalizeCanonicalUnit(string? unit)
+    {
+        var components = (unit ?? "").Split('.').Where(c => c.Length > 0 && !UNITY_COMPONENT_REGEX.IsMatch(c)).ToArray();
+        return components.Length == 0 ? UCUM_UNIT : string.Join(".", components);
+    }
+
+    private static bool tryCalculate(Quantity left, Quantity right, bool multiply, [NotNullWhen(true)] out Quantity? result)
+    {
+        if (left is null) throw new ArgumentNullException(nameof(left));
+        if (right is null) throw new ArgumentNullException(nameof(right));
+
+        result = null;
+
+        if (!multiply && right.Value == 0) return false;
+
+        try
+        {
+            // Scaling by a unity quantity keeps the unit (and system) of the other operand.
+            if (isUnity(right))
+            {
+                result = left.WithValue(multiply ? left.Value * right.Value : left.Value / right.Value);
+                return true;
+            }
+
+            if (multiply && isUnity(left))
+            {
+                result = right.WithValue(left.Value * right.Value);
+                return true;
+            }
+
+            if (toUcumUnit(left) is not { } leftUnit || toUcumUnit(right) is not { } rightUnit) return false;
+
+            (decimal, string, string?) l = (left.Value, leftUnit, UCUM), r = (right.Value, rightUnit, UCUM);
+            var success = multiply
+                ? MetricService.TryMultiply(l, r, out var calculated)
+                : MetricService.TryDivide(l, r, out calculated);
+            if (!success || calculated is not { } c) return false;
+
+            // The service converts to canonical units, so a non-zero result can become zero when it is too small for
+            // a decimal (as for 1 'ym' * 1 'ym'); that is not the right answer. Only this complete loss is detected: very
+            // small canonical values keep fewer significant digits (as for 'u' or 'eV').
+            if (c.Item1 == 0 && left.Value != 0 && right.Value != 0) return false;
+
+            result = new Quantity(c.Item1, normalizeCanonicalUnit(c.Item2), QuantityUnitSystem.UCUM);
+            return true;
+        }
+        catch (Exception)
+        {
+            // Results that do not fit in a decimal (or units the UCUM library cannot handle) make the calculation impossible.
+            result = null;
+            return false;
+        }
+
+        static bool isUnity(Quantity q) => isUcumCode(q) && q.Unit == UCUM_UNIT;
+
+        // As for comparisons, only a UCUM code (from a quantity literal, or a FHIR Quantity with the UCUM system and a code)
+        // is a UCUM unit. A FHIR Quantity with only unit text, a code from another system or no system is not.
+        static bool isUcumCode(Quantity q) => q.System == QuantityUnitSystem.UCUM && q.HasCode && q.UnitSystem == UCUM;
+
+        // Returns the UCUM unit of the quantity, but only if it is a well-formed UCUM unit and not an arbitrary unit
+        // (like '[IU]'). The service accepts both, but treats empty components as absent ('m/' as 'm') and arbitrary
+        // units as dimensionless, although UCUM says they are not commensurable with any other unit.
+        static string? toUcumUnit(Quantity q)
+        {
+            var unit = q.System switch
+            {
+                QuantityUnitSystem.UCUM when !isUcumCode(q) => null,
+                QuantityUnitSystem.UCUM => q.Unit,
+                // Calendar years and months have no definite UCUM equivalent.
+                QuantityUnitSystem.CalendarDuration => definiteCalendarUnitToUcum(q.Unit),
+                _ => null
+            };
+
+            if (unit is null || unit == UCUM_UNIT) return unit;
+
+            return isWellFormedUcumUnit(unit) && !containsArbitraryUnit(unit) ? unit : null;
+        }
+    }
+
+    // UCUM arbitrary units (UCUM §4.5, marked isArbitrary="yes" in ucum-essence.xml) are not commensurable with
+    // any other unit, so they cannot be converted to canonical units. The list is read from the ucum-essence.xml that
+    // Fhir.Metrics embeds, so it matches the units Fhir.Metrics knows; the fallback is the list from UCUM 1.9.
+    internal static IReadOnlyCollection<string> ArbitraryUnits => ARBITRARY_UNITS.Value;
+
+    internal const string UCUM_ESSENCE_RESOURCE = "Fhir.Metrics.Data.ucum-essence.xml";
+
+    internal static readonly string[] ARBITRARY_UNITS_FALLBACK =
+    [
+        "[hp_X]", "[hp_C]", "[hp_M]", "[hp_Q]", "[kp_X]", "[kp_C]", "[kp_M]", "[kp_Q]",
+        "[iU]", "[IU]", "[arb'U]", "[USP'U]", "[GPL'U]", "[MPL'U]", "[APL'U]", "[beth'U]", "[anti'Xa'U]",
+        "[todd'U]", "[dye'U]", "[smgy'U]", "[bdsk'U]", "[ka'U]", "[knk'U]", "[mclg'U]", "[tb'U]",
+        "[CCID_50]", "[TCID_50]", "[EID_50]", "[PFU]", "[FFU]", "[CFU]", "[BAU]", "[AU]",
+        "[Amb'a'1'U]", "[PNU]", "[Lf]", "[D'ag'U]", "[FEU]", "[ELU]", "[EU]"
+    ];
+
+    private static readonly Lazy<string[]> ARBITRARY_UNITS = new(() => ReadArbitraryUnits() ?? ARBITRARY_UNITS_FALLBACK);
+
+    internal static string[]? ReadArbitraryUnits()
+    {
+        try
+        {
+            using var stream = typeof(FhirMetricService).Assembly.GetManifestResourceStream(UCUM_ESSENCE_RESOURCE);
+            if (stream is null) return null;
+
+            var units = global::System.Xml.Linq.XDocument.Load(stream).Root?.Elements()
+                .Where(e => e.Name.LocalName == "unit" && (string?)e.Attribute("isArbitrary") == "yes")
+                .Select(e => (string?)e.Attribute("Code"))
+                .OfType<string>()
+                .ToArray();
+
+            return units is { Length: > 0 } ? units : null;
+        }
+        catch (Exception e) when (e is global::System.Xml.XmlException or global::System.IO.IOException)
+        {
+            return null;
+        }
+    }
+
+    private static bool containsArbitraryUnit(string unit) =>
+        unit.IndexOf('[') >= 0 && ARBITRARY_UNITS.Value.Any(au => unit.Contains(au));
+
+    // Fhir.Metrics is lenient and accepts units with empty components (e.g. 'm/' as 'm', 'kg.' as 'kg', '//' as unity),
+    // which are not valid UCUM. A leading '/' (e.g. '/min') is valid.
+    private static bool isWellFormedUcumUnit(string unit) =>
+        unit.Length > 0 && unit[0] != '.' && unit[unit.Length - 1] is not ('.' or '/') &&
+        !unit.Contains("..") && !unit.Contains("//") && !unit.Contains("./") && !unit.Contains("/.");
 
     public static explicit operator String(Quantity q) => RunCast<String>(q);
 
