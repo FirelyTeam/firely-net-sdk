@@ -206,11 +206,9 @@ namespace Hl7.FhirPath.R4.Tests
             // (-0.0034).lowBoundary(1) is expected to be -0.0, a negative zero, which System.Decimal does not print
             "LowBoundaryDecimal15",
 
-            // Precision arguments out of range (negative, or beyond what the engine supports) should give an empty result,
-            // not an error or a clamped value. LowBoundaryDecimal3, LowBoundaryNegDecimal3, HighBoundaryDecimal3 and
-            // LowBoundaryNegDecimal5 have the same problem, but pass today only because of the empty-focus bug above
-            "LowBoundaryDecimal5", "LowBoundaryDecimal6", "HighBoundaryDecimal7", "testHugeRoundPrecision",
-            "testNegativeRoundPrecision", "testHugeQtyLowBoundaryPrecision", "testNegativeQtyHighBoundaryPrecision",
+            // round() with a precision out of range (negative, or beyond what the engine supports) should give an empty
+            // result, not an error
+            "testHugeRoundPrecision", "testNegativeRoundPrecision",
 
             // lowBoundary()/highBoundary() on dateTime/time: millisecond precision and timezone boundaries (+14:00/-12:00)
             "LowBoundaryDateTimeMillisecond1", "LowBoundaryDateTimeMillisecond2", "LowBoundaryTimeMillisecond",

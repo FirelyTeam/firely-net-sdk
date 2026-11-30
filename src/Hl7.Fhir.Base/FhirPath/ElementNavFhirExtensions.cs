@@ -132,10 +132,10 @@ namespace Hl7.Fhir.FhirPath
         /// any value from 945 up to 955, as in the reference implementation, although its value is 950 (see
         /// <see cref="P.Decimal.PrecisionScale"/>).</para>
         /// </remarks>
-        /// <returns>The boundary, or <c>null</c> (an empty result) when it does not fit in a decimal at the requested
-        /// precision, such as a value above about 7.9e20 at the default precision of 8. The spec gives an empty result when
-        /// the precision is beyond what the implementation supports.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">The precision is negative or larger than 16.</exception>
+        /// <returns>The boundary, or <c>null</c> (an empty result) when the precision is negative or above 16 (as in the
+        /// reference implementation), or when the result does not fit in a decimal at the requested precision, such as a
+        /// value above about 7.9e20 at the default precision of 8. The spec gives an empty result when the precision is
+        /// beyond what the implementation supports.</returns>
         internal static decimal? BoundaryDecimal(decimal input, long? precision, bool high) =>
             BoundaryDecimal(new P.Decimal(input), precision, high);
 
@@ -143,16 +143,15 @@ namespace Hl7.Fhir.FhirPath
         internal static decimal? BoundaryDecimal(P.Decimal input, long? precision, bool high)
         {
             var resultScale = precision ?? DEFAULT_DECIMAL_BOUNDARY_PRECISION;
-            if (resultScale is < 0 or > MAX_DECIMAL_BOUNDARY_PRECISION)
-                throw new ArgumentOutOfRangeException(nameof(precision), precision,
-                    $"The precision of a decimal boundary must be between 0 and {MAX_DECIMAL_BOUNDARY_PRECISION}.");
+            // A precision beyond what the implementation supports gives an empty result.
+            if (resultScale is < 0 or > MAX_DECIMAL_BOUNDARY_PRECISION) return null;
 
             // Split the input into its digits (as an integer) and its scale, so 1.587 becomes 1587 and 3, and 120 becomes
             // 120 and 0. Trailing zeroes count: 12.500 is 12500 and 3.
             var bits = decimal.GetBits(input.Value);
             var scale = (bits[3] >> 16) & 0xFF;
             var isNegative = input.Value < 0;
-            var digits = (new BigInteger((uint)bits[2]) << 64) | (new BigInteger((uint)bits[1]) << 32) | (uint)bits[0];
+            var digits = new BigInteger(new decimal(bits[0], bits[1], bits[2], isNegative: false, scale: 0));
 
             // A decimal precise to fewer decimal places than its value shows, such as 9.5e2 (950, precise to tens), loses
             // the digits beyond its precision, which are zeroes: 950 and 0 become 95 and -1.
