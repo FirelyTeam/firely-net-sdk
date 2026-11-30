@@ -93,7 +93,7 @@ public class ExponentDecimalPrecisionTests
         value.Value.Should().Be(950m);
         value.ExponentLiteral.Should().Be("9.5e2");
         value.ToSystemDecimal().PrecisionScale.Should().Be(-1);
-        ((Quantity)obs.Value!).ToSystemQuantity().DecimalValue.PrecisionScale.Should().Be(-1);
+        ((Quantity)obs.Value!).ToSystemQuantity().LowBoundary(0)!.Value.Should().Be(945m);
     }
 
     [TestMethod]
@@ -301,6 +301,7 @@ public class ExponentDecimalPrecisionTests
 
     [TestMethod]
     [DataRow("value.toQuantity().lowBoundary(0)", "945 'kg'")] // a quantity keeps the precise decimal
+    [DataRow("value.value.toQuantity().lowBoundary(0)", "945 '1'")] // so does a quantity made from the decimal
     [DataRow("value.value.toDecimal().lowBoundary(0)", "949")] // toDecimal() builds a new value from the .NET decimal
     public void ConversionFunctions(string expression, string expected)
     {
@@ -331,6 +332,74 @@ public class ExponentDecimalPrecisionTests
         var act = () => COMPILER.Compile("value.lowBoundary()")(obs.ToPocoNode(), new FhirEvaluationContext()).ToList();
 
         act.Should().Throw<System.Exception>().WithMessage("*a Quantity needs a value and no comparator*");
+    }
+
+    [TestMethod]
+    public void AComplexTypeWithoutASystemValueHasNoBoundary()
+    {
+        var obs = FhirXmlDeserializer.OSTRICH.Deserialize<Observation>(observationXml("9.5e2"));
+
+        var act = () => COMPILER.Compile("lowBoundary()")(obs.ToPocoNode(), new FhirEvaluationContext()).ToList();
+
+        act.Should().Throw<System.Exception>().WithMessage("*cannot be used on this Observation: it is not a decimal, date, time or quantity*");
+    }
+
+    [TestMethod]
+    [DataRow("value.value.lowBoundary(16)", "945.0000000000000000")]
+    [DataRow("value.value.highBoundary(16)", "955.0000000000000000")]
+    [DataRow("value.lowBoundary(16)", "945.0000000000000000 'kg'")]
+    [DataRow("value.value.lowBoundary(17)", null)]
+    [DataRow("value.value.highBoundary(-1)", null)]
+    [DataRow("value.lowBoundary(17)", null)]
+    public void PrecisionLimitsOfAnExponentDecimal(string expression, string? expected)
+    {
+        var obs = FhirXmlDeserializer.OSTRICH.Deserialize<Observation>(observationXml("9.5e2"));
+
+        var result = COMPILER.Compile(expression)(obs.ToPocoNode(), new FhirEvaluationContext()).ToList();
+        if (expected is null) result.Should().BeEmpty();
+        else show(result.Single()).Should().Be(expected);
+    }
+
+    [TestMethod]
+    [DataRow("9.5e02", "945.00000000", "955.00000000", "9.5e02")]
+    [DataRow("9.5E+2", "945.00000000", "955.00000000", "9.5E+2")]
+    [DataRow("0.0095e5", "945.00000000", "955.00000000", "0.0095e5")]
+    [DataRow("1e0", "0.50000000", "1.50000000", "1")] // no precision to add: written as the value
+    [DataRow("1.0e1", "9.50000000", "10.50000000", "10")]
+    [DataRow("10e-1", "0.95000000", "1.05000000", "1.0")]
+    public void LiteralForms(string literal, string low, string high, string written)
+    {
+        var obs = FhirXmlDeserializer.OSTRICH.Deserialize<Observation>(observationXml(literal));
+
+        show(COMPILER.Compile("value.value.lowBoundary()")(obs.ToPocoNode(), new FhirEvaluationContext()).Single()).Should().Be(low);
+        show(COMPILER.Compile("value.value.highBoundary()")(obs.ToPocoNode(), new FhirEvaluationContext()).Single()).Should().Be(high);
+        new FhirJsonSerializer().SerializeToString(obs).Should().Contain($"\"value\":{written},");
+        new FhirXmlSerializer().SerializeToString(obs).Should().Contain($"<value value=\"{written}\" />");
+    }
+
+    [TestMethod]
+    public void SettingObjectValueClearsTheLiteral()
+    {
+        var value = ((Quantity)FhirXmlDeserializer.OSTRICH.Deserialize<Observation>(observationXml("9.5e2")).Value!).ValueElement!;
+
+#pragma warning disable CS0618 // ObjectValue is obsolete, but still public
+        value.ObjectValue = 950m;
+#pragma warning restore CS0618
+
+        value.ExponentLiteral.Should().BeNull();
+    }
+
+    [TestMethod]
+    public void SystemTextJsonConverterRoundTripsTheLiteral()
+    {
+        var options = new System.Text.Json.JsonSerializerOptions().ForFhir();
+        var obs = FhirXmlDeserializer.OSTRICH.Deserialize<Observation>(observationXml("9.5e2"));
+
+        var json = System.Text.Json.JsonSerializer.Serialize(obs, options);
+        json.Should().Contain("\"value\":9.5e2");
+
+        var back = System.Text.Json.JsonSerializer.Deserialize<Observation>(json, options)!;
+        ((Quantity)back.Value!).ValueElement!.ExponentLiteral.Should().Be("9.5e2");
     }
 
     /// <summary>

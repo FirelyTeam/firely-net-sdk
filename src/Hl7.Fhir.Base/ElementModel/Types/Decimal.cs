@@ -25,6 +25,11 @@ public class Decimal : Any, IComparable, ICqlEquatable, ICqlOrderable
     // Set when the value is outside the range of System.Decimal (e.g. 1e999999999 or 1e-999999999).
     private readonly OutOfRangeValue? _outOfRange;
 
+    // Set when the decimal was parsed from a literal whose exponent makes it precise to fewer decimal places than
+    // its value shows, which happens when that number of decimal places is below zero: 9.5e2 is precise to tens
+    // (two significant digits, so -1 decimal places), but its value 950 shows units.
+    private readonly int? _negativeScale;
+
     public Decimal(decimal value = 0)
     {
         _value = value;
@@ -42,11 +47,6 @@ public class Decimal : Any, IComparable, ICqlEquatable, ICqlOrderable
         _value = value;
         _negativeScale = negativeScale;
     }
-
-    // Set when the decimal was parsed from a literal whose exponent makes it precise to fewer decimal places than
-    // its value shows, which happens when that number of decimal places is below zero: 9.5e2 is precise to tens
-    // (two significant digits, so -1 decimal places), but its value 950 shows units.
-    private readonly int? _negativeScale;
 
     /// <summary>
     /// The number of decimal places to which this decimal is precise: 2 for 1.50, 0 for 950 and -1 for 9.5e2 (which
@@ -388,6 +388,7 @@ public class Decimal : Any, IComparable, ICqlEquatable, ICqlOrderable
 
     /// <remarks>A value outside the range of System.Decimal is written in scientific notation, e.g. 1E+999999999.</remarks>
     public override string ToString() => _outOfRange?.ToString() ?? XmlConvert.ToString(_value);
+
     /// <summary>
     /// The default precision (number of decimal places) of <see cref="LowBoundary"/> and <see cref="HighBoundary"/>.
     /// </summary>

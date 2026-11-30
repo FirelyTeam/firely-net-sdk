@@ -111,11 +111,12 @@ namespace Hl7.Fhir.FhirPath
         /// <exception cref="ArgumentException">The focus is a complex value that has no System value.</exception>
         private static P.Any? boundaryInput(PocoNode focus) => focus switch
         {
-            { Poco: FhirDecimal { ExponentLiteral: not null } fhirDecimal } => fhirDecimal.ToSystemDecimal(),
             PrimitiveNode => SymbolTableInit.ToSystemValue(focus),
             _ => SymbolTableInit.ToSystemValue(focus) ??
                  throw new ArgumentException($"lowBoundary() and highBoundary() cannot be used on this {focus.Poco.TypeName}: " +
-                                             "it has no System value (a Quantity needs a value and no comparator).")
+                                             (focus.Poco is Quantity
+                                                 ? "a Quantity needs a value and no comparator."
+                                                 : "it is not a decimal, date, time or quantity."))
         };
 
         internal static P.Any? LowBoundary(P.Any? input, long? precision)

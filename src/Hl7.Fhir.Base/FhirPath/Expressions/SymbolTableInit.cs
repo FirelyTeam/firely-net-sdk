@@ -283,10 +283,12 @@ public static class SymbolTableInit
 
     /// <summary>
     /// The System type equivalent of an item, or null if it has none. A complex type only has one if it can be
-    /// represented as a System type (e.g. Quantity, Coding, CodeableConcept).
+    /// represented as a System type (e.g. Quantity, Coding, CodeableConcept). A decimal read from a literal with an
+    /// exponent (9.5e2) keeps the precision of that literal (see <see cref="FhirDecimal.ExponentLiteral"/>).
     /// </summary>
     internal static P.Any ToSystemValue(PocoNode item) => item switch
     {
+        { Poco: FhirDecimal { ExponentLiteral: not null } fhirDecimal } => fhirDecimal.ToSystemDecimal(),
         PrimitiveNode primitive => P.Any.Convert(primitive.Value),
         { Poco: P.IToSystemPrimitive tsp } when tsp.TryConvertToSystemType(out var value) => value,
         _ => null

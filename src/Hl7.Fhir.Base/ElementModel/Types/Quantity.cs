@@ -46,10 +46,6 @@ public class Quantity : Any, IComparable, ICqlEquatable, ICqlOrderable
     /// </summary>
     public bool IsOutOfRange => _value.IsOutOfRange;
 
-    /// <summary>
-    /// The value as a <see cref="Decimal"/>, which keeps the precision of a value written with an exponent (9.5e2).
-    /// </summary>
-    internal Decimal DecimalValue => _value;
 
     public string Unit { get; }
 
