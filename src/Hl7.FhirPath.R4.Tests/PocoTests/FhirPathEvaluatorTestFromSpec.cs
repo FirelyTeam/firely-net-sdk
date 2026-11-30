@@ -255,16 +255,13 @@ namespace Hl7.FhirPath.R4.Tests
             // pattern should return the input unchanged
             "testMatchesSingleLineMode1", "testReplaceMatches2",
 
-            // Quantity comparison/equality does not convert between UCUM units (e.g. 4 'g' = 4000 'mg')
-            "testQuantity1", "testQuantity2", "testQuantity3", "testQuantity4", "testNEquality24", "testLessThan31",
-            "testLessThan33", "testLessOrEqual29", "testLessOrEqual30", "testGreaterThan30", "Comparable1",
+            // The suite expects empty when comparing calendar years or months with other calendar durations, but FHIRPath 3.1
+            // and CQL convert them with the calendar factors: 1 year = 12 months = 365 days ("1 year = 12 months // true",
+            // "6 months > 1 year // false"). We follow the spec here.
+            "testLessThan29", "testGreaterThan29", "testLessOrEqual28",
 
             // Quantity multiplication and division (2.0 'cm' * 2.0 'm', 4.0 'g' / 2.0 'm')
             "testQuantity9", "testQuantity10", "testQuantity11",
-
-            // Comparing a quantity with a unit to one without a unit should give empty (=) / false (~)
-            "testQuantityUnitVsNoUnitEqual", "testQuantityNoUnitVsUnitEqual", "testQuantityUnitVsNoUnitEquivalent",
-            "testQuantityNoUnitVsUnitEquivalent",
 
             // Decimals with exponents outside the System.Decimal range (e.g. 1e999999999) are not supported
             "testLargeExponentQtyEqualOtherUnit", "testLargeExponentQtyEqualSameUnit", "testLargeExponentQtyEquivalentOtherUnit",
