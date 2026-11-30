@@ -216,6 +216,97 @@ public class ExponentDecimalPrecisionTests
         new FhirJsonSerializer().SerializeToString(obs).Should().Contain("\"value\":950,");
     }
 
+    [TestMethod]
+    [DataRow("9.5E+2")]
+    [DataRow("9.5e+02")]
+    public void XmlLiteralsAreWrittenAsJsonNumbers(string literal)
+    {
+        var obs = FhirXmlDeserializer.OSTRICH.Deserialize<Observation>(observationXml(literal));
+        var json = new FhirJsonSerializer().SerializeToString(obs);
+
+        json.Should().Contain($"\"value\":{literal},");
+        ((Quantity)FhirJsonDeserializer.OSTRICH.Deserialize<Observation>(json).Value!).Value.Should().Be(950m);
+    }
+
+    [TestMethod]
+    [DataRow("9.5e2", "1", 950, "9.5e2")] // the second value is a duplicate, and is ignored
+    [DataRow("1", "9.5e2", 1, null)]
+    public void JsonDuplicateValuesKeepTheFirst(string first, string second, int expectedValue, string? expectedLiteral)
+    {
+        var json = "{\"resourceType\":\"Observation\",\"status\":\"final\",\"code\":{\"text\":\"test\"}," +
+                   $"\"valueQuantity\":{{\"value\":{first},\"value\":{second}}}}}";
+
+        var value = ((Quantity)FhirJsonDeserializer.OSTRICH.Deserialize<Observation>(json).Value!).ValueElement!;
+
+        value.Value.Should().Be(expectedValue);
+        value.ExponentLiteral.Should().Be(expectedLiteral);
+    }
+
+    [TestMethod]
+    public void ExtensionValueDecimalKeepsTheLiteral()
+    {
+        const string xml = """
+            <Observation xmlns="http://hl7.org/fhir">
+              <extension url="http://example.org/x"><valueDecimal value="9.5e2"/></extension>
+              <status value="final"/>
+              <code><text value="test"/></code>
+            </Observation>
+            """;
+        const string json = """{"resourceType":"Observation","extension":[{"url":"http://example.org/x","valueDecimal":9.5e2}],"status":"final","code":{"text":"test"}}""";
+
+        foreach (var obs in new[] { FhirXmlDeserializer.OSTRICH.Deserialize<Observation>(xml), FhirJsonDeserializer.OSTRICH.Deserialize<Observation>(json) })
+        {
+            ((FhirDecimal)obs.Extension[0].Value!).ExponentLiteral.Should().Be("9.5e2");
+            show(COMPILER.Compile("extension.value.lowBoundary(0)")(obs.ToPocoNode(), new FhirEvaluationContext()).Single()).Should().Be("945");
+        }
+    }
+
+    [TestMethod]
+    public void CopyToReplacesTheLiteral()
+    {
+        var withLiteral = ((Quantity)FhirXmlDeserializer.OSTRICH.Deserialize<Observation>(observationXml("9.5e2")).Value!).ValueElement!;
+        var target = (FhirDecimal)withLiteral.DeepCopy();
+
+        new FhirDecimal(12m).CopyTo(target);
+
+        target.Value.Should().Be(12m);
+        target.ExponentLiteral.Should().BeNull();
+    }
+
+    [TestMethod]
+    [DataRow("value.toQuantity().lowBoundary(0)", "945 'kg'")] // a quantity keeps the precise decimal
+    [DataRow("value.value.toDecimal().lowBoundary(0)", "949")] // toDecimal() builds a new value from the .NET decimal
+    public void ConversionFunctions(string expression, string expected)
+    {
+        var obs = FhirXmlDeserializer.OSTRICH.Deserialize<Observation>(observationXml("9.5e2"));
+
+        show(COMPILER.Compile(expression)(obs.ToPocoNode(), new FhirEvaluationContext()).Single()).Should().Be(expected);
+    }
+
+    [TestMethod]
+    [DataRow("1e28", "5000000000000000000000000000", "15000000000000000000000000000")]
+    [DataRow("7.9e28", "78500000000000000000000000000", null)] // the high boundary does not fit a .NET decimal
+    public void BoundariesNearTheTopOfTheDecimalRange(string literal, string low, string? high)
+    {
+        var obs = FhirXmlDeserializer.OSTRICH.Deserialize<Observation>(observationXml(literal));
+
+        show(COMPILER.Compile("value.value.lowBoundary(0)")(obs.ToPocoNode(), new FhirEvaluationContext()).Single()).Should().Be(low);
+        var highResult = COMPILER.Compile("value.value.highBoundary(0)")(obs.ToPocoNode(), new FhirEvaluationContext()).ToList();
+        if (high is null) highResult.Should().BeEmpty();
+        else show(highResult.Single()).Should().Be(high);
+    }
+
+    [TestMethod]
+    public void AQuantityWithAComparatorHasNoBoundary()
+    {
+        var obs = FhirXmlDeserializer.OSTRICH.Deserialize<Observation>(observationXml("9.5e2"));
+        ((Quantity)obs.Value!).Comparator = Quantity.QuantityComparator.LessThan;
+
+        var act = () => COMPILER.Compile("value.lowBoundary()")(obs.ToPocoNode(), new FhirEvaluationContext()).ToList();
+
+        act.Should().Throw<System.Exception>().WithMessage("*a Quantity needs a value and no comparator*");
+    }
+
     /// <summary>
     /// The observation parsed by the XML and JSON parsers, and through the XML ISourceNode. (The JSON ISourceNode,
     /// FhirJsonNode, reads numbers as .NET decimals, so it loses the literal.)

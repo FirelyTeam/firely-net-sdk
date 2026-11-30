@@ -112,7 +112,7 @@ public class Decimal : Any, IComparable, ICqlEquatable, ICqlOrderable
         if (e == -1) return null;
 
         // The digits of the mantissa are all zeroes: zero, whatever its exponent (which may not even fit an int).
-        if (literal.Take(e).All(c => c is '0' or '.' or '-')) return null;
+        if (!HasNonZeroMantissaDigit(literal.AsSpan())) return null;
 
         // Any other exponent that does not fit an int gives a value outside the range of a .NET decimal, so never gets here.
         if (!int.TryParse(literal.Substring(e + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var exponent))
@@ -153,14 +153,14 @@ public class Decimal : Any, IComparable, ICqlEquatable, ICqlOrderable
     }
 
     /// <summary>
-    /// True when the literal is a valid FHIR decimal whose value is outside the range of a .NET <see cref="decimal"/>,
-    /// see <see cref="TryParseExtended"/> and <see cref="IsOutOfRange"/>.
-    /// </summary>
-    /// <summary>
     /// Whether a literal follows the FHIR (and JSON) decimal syntax, so it can be written out as it is.
     /// </summary>
     internal static bool IsFhirDecimalLiteral(string literal) => DECIMAL_LITERAL.IsMatch(literal);
 
+    /// <summary>
+    /// True when the literal is a valid FHIR decimal whose value is outside the range of a .NET <see cref="decimal"/>,
+    /// see <see cref="TryParseExtended"/> and <see cref="IsOutOfRange"/>.
+    /// </summary>
     internal static bool IsOutOfRangeLiteral(string literal) =>
         TryParseExtended(literal, out var parsed) && parsed.IsOutOfRange;
 

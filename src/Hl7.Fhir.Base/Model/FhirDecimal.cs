@@ -91,7 +91,8 @@ public partial class FhirDecimal
     internal void KeepParsedLiteral(string literal)
     {
         // Most literals have no exponent: check that cheaply before parsing.
-        // The serializers write the literal back as it is, so it must be valid FHIR (and JSON) syntax.
+        // The serializers write the literal back as it is, so it must be valid FHIR (and JSON) syntax. A literal that is
+        // not (e.g. 09.5e2, which the XML parser accepts) loses its precision, as invalid input.
         if (JsonValue is decimal value && P.Decimal.NegativeScaleOf(literal) is not null &&
             P.Decimal.IsFhirDecimalLiteral(literal) && P.Decimal.TryParse(literal, out var parsed) && parsed.Value == value)
             ExponentLiteral = literal;

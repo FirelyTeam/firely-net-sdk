@@ -205,7 +205,8 @@ namespace Hl7.Fhir.FhirPath
         /// The System value of the focus of lowBoundary() and highBoundary(). A decimal parsed from a literal with an
         /// exponent keeps the precision of that literal (see <see cref="FhirDecimal.ExponentLiteral"/>). That precision
         /// lives on the FhirDecimal, so it reaches the boundary functions through navigation and functions that return
-        /// the same node (first(), iif()), but not through functions that build a new value, such as toDecimal().
+        /// the same node (first(), iif()), and through toQuantity() (a quantity keeps its <see cref="P.Decimal"/>), but not
+        /// through toDecimal(), which builds a new value from the .NET decimal.
         /// </summary>
         /// <exception cref="ArgumentException">The focus is a complex value that has no System value.</exception>
         private static P.Any? boundaryInput(PocoNode focus) => focus switch
@@ -213,7 +214,8 @@ namespace Hl7.Fhir.FhirPath
             { Poco: FhirDecimal { ExponentLiteral: not null } fhirDecimal } => fhirDecimal.ToSystemDecimal(),
             PrimitiveNode => SymbolTableInit.ToSystemValue(focus),
             _ => SymbolTableInit.ToSystemValue(focus) ??
-                 throw new ArgumentException($"lowBoundary() and highBoundary() cannot be used on a {focus.Poco.TypeName}.")
+                 throw new ArgumentException($"lowBoundary() and highBoundary() cannot be used on this {focus.Poco.TypeName}: " +
+                                             "it has no System value (a Quantity needs a value and no comparator).")
         };
 
         internal static P.Any? LowBoundary(P.Any? input, long? precision)
