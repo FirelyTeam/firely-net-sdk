@@ -445,7 +445,7 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
         try
         {
             if (global::Fhir.Metrics.MetricServiceExtensions.TryCanonicalize(global::Fhir.Metrics.FhirMetricService.Instance.Value,
-                    (1m, unit, UCUM), out var canonical) && canonical is { } c)
+                    (1m, forUcumLibrary(unit), UCUM), out var canonical) && canonical is { } c)
             {
                 // The library represents a dimensionless canonical unit both as '1' and as no unit.
                 canonicalUnit = string.IsNullOrEmpty(c.Item2) ? UCUM_UNIT : c.Item2;
@@ -485,13 +485,34 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
 
         return false;
 
-        // The UCUM library represents the canonical unit of '1' and of annotations like '{tablet}' as '1', but that of
-        // other dimensionless units (like '%') as no unit, so it cannot convert between them. '10*0' is the same unit
-        // as '1', and has no unit as its canonical unit.
-        static string forUcumLibrary(string unit) =>
-            unit == UCUM_UNIT || (unit.Length > 1 && unit[0] == '{' && unit.IndexOf('}') == unit.Length - 1)
-                ? "10*0"
-                : unit;
+    }
+
+    // Annotations (like '{tablet}') and unity factors (like the '1' in '1/min') do not change a unit, but the UCUM
+    // library keeps them as a '1' in the canonical unit: '1/min' gives '1.s-1', '/min' gives 's-1', and '%' gives no unit.
+    // It then cannot convert between such units. So each term of the unit that is just '1' or an annotation is passed
+    // as '10*0' (the same unit, without a canonical unit of its own), and annotations attached to a unit are removed.
+    private static readonly Regex UCUM_ANNOTATION = new(@"\{[^{}]*\}", RegexOptions.Compiled);
+    private static readonly Regex UCUM_TERM_SEPARATOR = new(@"([./])", RegexOptions.Compiled);
+
+    private static string forUcumLibrary(string unit)
+    {
+        // Annotations can contain the separators, so they are replaced by a marker before splitting.
+        const string annotationMarker = "\u0001";
+        var marked = unit.IndexOf('{') >= 0 ? UCUM_ANNOTATION.Replace(unit, annotationMarker) : unit;
+
+        // Splitting on the separators keeps them, at the odd positions.
+        var parts = UCUM_TERM_SEPARATOR.Split(marked);
+        for (var i = 0; i < parts.Length; i += 2)
+        {
+            var term = parts[i];
+            if (term.Length > 0 && term.Replace(annotationMarker, "") is var withoutAnnotations
+                && (withoutAnnotations.Length == 0 || withoutAnnotations == UCUM_UNIT))
+                parts[i] = "10*0";
+            else
+                parts[i] = term.Replace(annotationMarker, "");
+        }
+
+        return string.Concat(parts);
     }
 
     /// <summary>
