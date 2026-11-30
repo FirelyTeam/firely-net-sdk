@@ -255,9 +255,10 @@ namespace Hl7.FhirPath.R4.Tests
             // pattern should return the input unchanged
             "testMatchesSingleLineMode1", "testReplaceMatches2",
 
-            // Calendar duration quantities vs UCUM: 7 days = 1 week, 1 year > 1 'a', and toString() of calendar quantities
-            "testQuantity5", "testQuantity6", "testQuantity7", "testQuantity8", "testGreaterThan28",
-            "testQuantityLiteralWeekToString",
+            // The suite expects empty when comparing calendar years or months with other calendar durations, but FHIRPath 3.1
+            // and CQL convert them with the calendar factors: 1 year = 12 months = 365 days ("1 year = 12 months // true",
+            // "6 months > 1 year // false"). We follow the spec here.
+            "testLessThan29", "testGreaterThan29", "testLessOrEqual28",
 
             // Quantity multiplication and division (2.0 'cm' * 2.0 'm', 4.0 'g' / 2.0 'm')
             "testQuantity9", "testQuantity10", "testQuantity11",
