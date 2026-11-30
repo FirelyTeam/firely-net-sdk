@@ -434,6 +434,22 @@ namespace HL7.FhirPath.Tests
                     ("1.5.round(0) = 2", true, false),
                     ("1.5.round() = 2", true, false),
                     ("3.14159.round(3) = 3.142", true, false),
+                    // midpoints round half away from zero (not banker's rounding)
+                    ("0.5.round() = 1", true, false),
+                    ("2.5.round() = 3", true, false),
+                    ("3.5.round() = 4", true, false),
+                    ("(-0.5).round() = -1", true, false),
+                    ("(-2.5).round() = -3", true, false),
+                    ("(-1.5).round() = -2", true, false),
+                    ("2.4.round() = 2", true, false),
+                    ("2.6.round() = 3", true, false),
+                    ("(-2.6).round() = -3", true, false),
+                    ("1.25.round(1) = 1.3", true, false),
+                    ("1.35.round(1) = 1.4", true, false),
+                    ("1.45.round(1) = 1.5", true, false),
+                    ("(-1.25).round(1) = -1.3", true, false),
+                    ("(-1.45).round(1) = -1.5", true, false),
+                    ("2.5.round(0) = 3", true, false),
                     ("1.0.round(-1)", true, true), // should throw an error
                     ("(1 | 2).round(2)", true, true), // should throw an error
                     ("'a'.round(2)", true, true), // should throw an error
