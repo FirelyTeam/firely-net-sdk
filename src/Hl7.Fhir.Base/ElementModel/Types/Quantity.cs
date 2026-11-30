@@ -10,7 +10,6 @@
 
 using Fhir.Metrics;
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
@@ -291,13 +290,13 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
     /// (e.g. 'g' and 'mg') are converted to the smaller of the two units. Durations are first normalized to UCUM
     /// (taking <paramref name="comparisonType"/> into account), and calendar durations are only comparable to
     /// durations with the same unit after normalization.</remarks>
-    /// <param name="converted">True when the values had different units, and one of them was converted.</param>
+    /// <param name="leftIsLarger">When the values had different units and one of them was converted: whether this quantity had the larger unit; otherwise null.</param>
     private bool tryGetComparableValues(Quantity other, QuantityComparison comparisonType, bool forOrdering,
-        out decimal left, out decimal right, out bool converted)
+        out decimal left, out decimal right, out bool? leftIsLarger)
     {
         left = Value;
         right = other.Value;
-        converted = false;
+        leftIsLarger = null;
 
         // A FHIR quantity with only unit text can only be compared with a quantity with the same unit text.
         if (!HasCode || !other.HasCode)
@@ -320,32 +319,29 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
         // Comparing calendar durations with UCUM durations follows its own rules, see normalizeDurationToUcum().
         if (IsCalendarDuration || other.IsCalendarDuration) return false;
 
-        if (!tryGetUcumConversion(l, out var lc) || !tryGetUcumConversion(r, out var rc) || lc.CanonicalUnit != rc.CanonicalUnit)
+        if (!isUcumCoded(l) || !isUcumCoded(r) || !tryGetLargerUcumUnit(l.Unit, r.Unit, out var lIsLarger))
             return false;
 
         // Express the operand with the larger unit in the smaller unit, so no precision is lost. If that
         // does not fit in a decimal, express the other operand in the larger unit instead.
-        converted = true;
-        var convertLeft = lc.Factor > rc.Factor;
-        try
+        leftIsLarger = lIsLarger;
+        var (large, small) = lIsLarger ? (l, r) : (r, l);
+
+        if (tryConvertUcum(large.Value, large.Unit, small.Unit, out var largeInSmallUnit))
         {
-            if (convertLeft) left = l.Value * lc.Factor / rc.Factor;
-            else right = r.Value * rc.Factor / lc.Factor;
-        }
-        catch (OverflowException)
-        {
-            try
-            {
-                if (convertLeft) right = r.Value * rc.Factor / lc.Factor;
-                else left = l.Value * lc.Factor / rc.Factor;
-            }
-            catch (OverflowException)
-            {
-                return false;
-            }
+            if (lIsLarger) left = largeInSmallUnit;
+            else right = largeInSmallUnit;
+            return true;
         }
 
-        return true;
+        if (tryConvertUcum(small.Value, small.Unit, large.Unit, out var smallInLargeUnit))
+        {
+            if (lIsLarger) right = smallInLargeUnit;
+            else left = smallInLargeUnit;
+            return true;
+        }
+
+        return false;
     }
 
     // Like the reference engine, the plural calendar words are the same unit text as the singular ones.
@@ -366,8 +362,7 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
         if (ls is null || rs is null || ls != rs) return false;
         if (lu == ru) return true;
 
-        return ls == UCUM && tryGetUcumConversion(lu, out var lc) && tryGetUcumConversion(ru, out var rc)
-               && lc.CanonicalUnit == rc.CanonicalUnit;
+        return ls == UCUM && tryGetLargerUcumUnit(lu, ru, out _);
 
         static (string? system, string unit) unitCode(Quantity q)
         {
@@ -408,54 +403,95 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
         return new Quantity(orig.Value, ucumUnit, QuantityUnitSystem.UCUM);
     }
 
-    private sealed record UcumConversion(decimal Factor, string CanonicalUnit);
-
-    // Converting a unit with the UCUM library is relatively expensive, so the conversion of each unit is cached
-    // (including units that cannot be converted).
-    private static readonly ConcurrentDictionary<string, UcumConversion?> UCUM_CONVERSIONS = new();
-
-    private const int MAX_CACHED_UCUM_CONVERSIONS = 10_000;
+    // Only quantities with a UCUM code are converted between units.
+    private static bool isUcumCoded(Quantity q) =>
+        q.System == QuantityUnitSystem.UCUM && q.UnitSystem == UCUM && q.HasCode;
 
     /// <summary>
-    /// Gets the factor to convert the UCUM unit of a quantity to its canonical unit (e.g. 0.001 to convert 'mg' to 'g').
+    /// Determines which of two UCUM units is the larger one, by converting 1 of the one unit into the other.
+    /// Fails when the units cannot be converted into each other.
     /// </summary>
-    private static bool tryGetUcumConversion(Quantity q, [NotNullWhen(true)] out UcumConversion? conversion)
+    private static bool tryGetLargerUcumUnit(string leftUnit, string rightUnit, out bool leftIsLarger)
     {
-        conversion = null;
-        return q.System == QuantityUnitSystem.UCUM && q.UnitSystem == UCUM && q.HasCode
-               && tryGetUcumConversion(q.Unit, out conversion);
+        leftIsLarger = false;
+
+        // The UCUM library's TryConvertTo() does not check that the units have the same dimension: it happily converts
+        // 'm' to 'm2', or 's' to 'Hz'. So first check that both units have the same canonical unit.
+        if (!tryGetCanonicalUcumUnit(leftUnit, out var leftCanonical) || !tryGetCanonicalUcumUnit(rightUnit, out var rightCanonical)
+            || leftCanonical != rightCanonical)
+            return false;
+
+        // When 1 of the larger unit does not fit in a decimal when expressed in the smaller one (e.g. 'Ym' in 'ym'),
+        // the conversion the other way round still works.
+        if (tryConvertUcum(1m, leftUnit, rightUnit, out var leftInRightUnit))
+        {
+            leftIsLarger = leftInRightUnit >= 1;
+            return true;
+        }
+
+        if (tryConvertUcum(1m, rightUnit, leftUnit, out var rightInLeftUnit))
+        {
+            leftIsLarger = rightInLeftUnit < 1;
+            return true;
+        }
+
+        return false;
     }
 
-    private static bool tryGetUcumConversion(string unit, [NotNullWhen(true)] out UcumConversion? conversion)
+    private static bool tryGetCanonicalUcumUnit(string unit, [NotNullWhen(true)] out string? canonicalUnit)
     {
-        if (!UCUM_CONVERSIONS.TryGetValue(unit, out conversion))
-        {
-            conversion = getUcumConversion(unit);
+        canonicalUnit = null;
 
-            // Units can come from data, so don't let the cache grow without bounds.
-            if (UCUM_CONVERSIONS.Count >= MAX_CACHED_UCUM_CONVERSIONS) UCUM_CONVERSIONS.Clear();
-            UCUM_CONVERSIONS.TryAdd(unit, conversion);
+        try
+        {
+            if (global::Fhir.Metrics.MetricServiceExtensions.TryCanonicalize(global::Fhir.Metrics.FhirMetricService.Instance.Value,
+                    (1m, unit, UCUM), out var canonical) && canonical is { } c)
+            {
+                // The library represents a dimensionless canonical unit both as '1' and as no unit.
+                canonicalUnit = string.IsNullOrEmpty(c.Item2) ? UCUM_UNIT : c.Item2;
+                return true;
+            }
+        }
+        catch (Exception)
+        {
+            // The UCUM library throws a variety of exceptions for units it cannot parse. Such units cannot be converted.
         }
 
-        return conversion is not null;
+        return false;
+    }
 
-        static UcumConversion? getUcumConversion(string unit)
+    /// <summary>
+    /// Converts a value from one UCUM unit to another, using the UCUM library.
+    /// </summary>
+    private static bool tryConvertUcum(decimal value, string fromUnit, string toUnit, out decimal result)
+    {
+        result = default;
+
+        try
         {
-            try
+            if (global::Fhir.Metrics.MetricServiceExtensions.TryConvertTo(global::Fhir.Metrics.FhirMetricService.Instance.Value,
+                    (value, forUcumLibrary(fromUnit), UCUM), forUcumLibrary(toUnit), out var converted)
+                && converted is { } c)
             {
-                // Units that do not convert linearly (like 'Cel') cannot be canonicalized by the library, so
-                // converting 1 unit gives the factor for any value.
-                if (MetricService.TryCanonicalize((1m, unit, UCUM), out var result) && result is { } c && c.Item1 != 0)
-                    return new UcumConversion(c.Item1, normalizeCanonicalUnit(c.Item2));
+                result = c.Item1;
+                return true;
             }
-            catch (Exception)
-            {
-                // The UCUM library throws a variety of exceptions for units it cannot parse or convert. Such units
-                // are treated as not convertible.
-            }
-
-            return null;
         }
+        catch (Exception)
+        {
+            // The UCUM library throws a variety of exceptions, e.g. for units it cannot parse, or results that
+            // do not fit in a decimal. Such conversions are treated as not possible.
+        }
+
+        return false;
+
+        // The UCUM library represents the canonical unit of '1' and of annotations like '{tablet}' as '1', but that of
+        // other dimensionless units (like '%') as no unit, so it cannot convert between them. '10*0' is the same unit
+        // as '1', and has no unit as its canonical unit.
+        static string forUcumLibrary(string unit) =>
+            unit == UCUM_UNIT || (unit.Length > 1 && unit[0] == '{' && unit.IndexOf('}') == unit.Length - 1)
+                ? "10*0"
+                : unit;
     }
 
     /// <summary>
@@ -469,20 +505,19 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
     {
         if (HasCode != other.HasCode) return false;
 
-        if (!tryGetComparableValues(other, CQL_EQUIVALENCE_COMPARISON, forOrdering: false, out var left, out var right, out var converted))
+        if (!tryGetComparableValues(other, CQL_EQUIVALENCE_COMPARISON, forOrdering: false, out var left, out var right, out var leftIsCoarse))
             return false;
 
         // The same unit (possibly after normalizing durations): plain Decimal equivalence.
-        if (!converted)
+        if (leftIsCoarse is null)
             return new Decimal(left).Equals(new Decimal(right), Decimal.CQL_EQUIVALENCE_COMPARISON);
 
         // Different UCUM units: one value was expressed in the smaller unit of the two.
-        if (!tryGetUcumConversion(this, out var lc) || !tryGetUcumConversion(other, out var rc))
-            return false;
+        // The ratio is the number of fine units in one coarse unit.
+        var (coarseUnit, fineUnit) = leftIsCoarse.Value ? (Unit, other.Unit) : (other.Unit, Unit);
+        if (!tryConvertUcum(1m, coarseUnit, fineUnit, out var ratio)) return false;
 
-        var leftIsCoarse = lc.Factor > rc.Factor;
-        var (coarse, fine) = leftIsCoarse ? (Value, other.Value) : (other.Value, Value);
-        var ratio = leftIsCoarse ? lc.Factor / rc.Factor : rc.Factor / lc.Factor;
+        var (coarse, fine) = leftIsCoarse.Value ? (Value, other.Value) : (other.Value, Value);
         var coarseScale = Decimal.Scale(coarse, ignoreTrailingZeroes: true);
         var fineScale = Decimal.Scale(fine, ignoreTrailingZeroes: true);
 
