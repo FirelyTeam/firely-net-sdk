@@ -116,9 +116,12 @@ Open points:
   this: once every canonical resource implements `IConformanceResource`, `IsCanonicalResource`
   returns the same as `IsConformanceResource` and can be dropped in favour of the existing
   method, with corrected documentation. `HasCanonicalUrl` and `HasVersion` stay.
-- A `true` from `HasVersion` does not mean the type implements an interface with `Version`
-  (STU3 DataElement). Callers can set the element through the class mapping; step 2 fixes the
-  interface.
+- Temporary, STU3 DataElement only: it has a `version` element but is declared as
+  `IConformanceResource`, so `HasVersion` is true while no implemented interface exposes
+  `Version`. Until step 2 lands, callers can set the element through the class mapping. After
+  step 2 every canonical resource with a `version` element implements
+  `IVersionableConformanceResource`, so a `true` from `HasVersion` always means `Version` can be
+  set through that interface. No other type in STU3, R4, R4B or R5 has this gap.
 
 ### 2. Generate the interface declarations in fhir-codegen
 
