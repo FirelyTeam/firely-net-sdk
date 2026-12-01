@@ -153,31 +153,45 @@ Two things differ from today's hand-written STU3/R4 stubs:
   change that the API compatibility check will report and that needs a suppression entry.
 - **Interface source.** For R5/R6 the generator reads the members from the CanonicalResource
   and MetadataResource interface definitions in the spec. For STU3/R4 the `codegen-super`
-  value points to `http://hl7.org/fhir/StructureDefinition/MetadataResource`, which is in
-  `profiles-resources.xml` as a logical model (`kind = logical`, not `interface`). Its
-  differential lists the members: url, version, name, title, status, experimental, date,
-  publisher, contact, useContext, jurisdiction, description (STU3 and R4 list the same members).
-  The generator can read that definition the same way, but it must accept a logical model as
-  an interface source.
+  extension only decides *which* types are canonical resources.
 
-  That member set is not the same as `IConformanceResource` in Base: MetadataResource adds
-  `title` and `jurisdiction` and has no `purpose`. Either the generator maps MetadataResource
-  onto the existing Base interfaces (`purpose` then stays a stub where missing; `title` and
-  `jurisdiction` are not exposed), or it generates a release-specific `IMetadataResource` for
-  STU3/R4, like the one R5 already has. Measured against MetadataResource, the marked types
-  that lack members are:
+  **Decision: STU3/R4 map onto the Base interfaces only.** The members come from
+  `IConformanceResource` / `IVersionableConformanceResource` themselves: url, version, name,
+  status, experimental, date, publisher, contact, useContext, description and purpose. For
+  each marked type the generator checks these members and emits a stub for each one that is
+  missing; the stubs needed are those in finding 1. Because Base defines these interfaces
+  outside the spec, the generator holds this fixed member list itself. `title` and
+  `jurisdiction` remain ordinary properties on the classes but are not exposed through an
+  interface in STU3/R4.
 
-  | Release | Type | Missing |
-  |---|---|---|
-  | STU3 | CompartmentDefinition | version |
-  | STU3 | DataElement | description |
-  | STU3 | ExpansionProfile, GraphDefinition, ImplementationGuide, OperationDefinition, SearchParameter | title |
-  | STU3, R4 | NamingSystem | url, version, title, experimental |
-  | R4 | ChargeItemDefinition | name |
-  | R4 | CompartmentDefinition | title, jurisdiction |
-  | R4 | EffectEvidenceSynthesis, Evidence, EvidenceVariable, RiskEvidenceSynthesis | experimental |
-  | R4 | ExampleScenario | title, description |
-  | R4 | GraphDefinition, SearchParameter | title |
+  The member sets compare as follows:
+
+  | Member | Base `IConformanceResource` (+ Version) | STU3/R4 `MetadataResource` | R5/R6 `ICanonicalResource` |
+  |---|---|---|---|
+  | url, version, name, status, experimental, date, publisher, contact, useContext, description | ✓ | ✓ | ✓ |
+  | purpose | ✓ | – | ✓ |
+  | title, jurisdiction | – | ✓ | ✓ |
+  | identifier, versionAlgorithm, copyright, copyrightLabel | – | – | ✓ |
+
+  R5/R6 `ICanonicalResource` contains every Base member, so it can extend
+  `IVersionableConformanceResource` (step 3) without conflicts.
+
+  **Rejected alternative: generate a STU3/R4 interface from the `MetadataResource` definition**
+  (`kind = logical` in `profiles-resources.xml`), extending `IVersionableConformanceResource`.
+  It would expose `title` and `jurisdiction` through an interface, but:
+  - The names shifted between releases. STU3/R4 `MetadataResource` has the members of R5/R6
+    `CanonicalResource`, while R5/R6 `MetadataResource` is a different set (approval date,
+    topic, authors, related artifacts, ...). The generator's default name, `IMetadataResource`,
+    would therefore mean something else in STU3/R4 than in R5/R6; it would have to be renamed
+    to `ICanonicalResource`.
+  - The generator would have to accept a logical model as an interface definition.
+  - It needs more stubs. Measured against `MetadataResource`, `title` is missing on 11 types
+    (STU3 ExpansionProfile, GraphDefinition, ImplementationGuide, OperationDefinition,
+    SearchParameter, NamingSystem; R4 CompartmentDefinition, ExampleScenario, GraphDefinition,
+    SearchParameter, NamingSystem) and `jurisdiction` on R4 CompartmentDefinition.
+  - It is new public API in STU3 and R4 that does not serve the goal of this issue, because
+    release-agnostic code uses the Base interfaces. It can be added later without breaking
+    changes if there is demand.
 
 The type lists in the hand-written `IConformanceResource.cs` files then move into generated
 code for STU3, R4, R5 and R6. R4B keeps its hand-written file.
