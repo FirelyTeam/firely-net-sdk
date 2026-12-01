@@ -1,7 +1,7 @@
 # Identifying canonical resources and their `url`/`version` across FHIR releases
 
 - Issue: [#3761](https://github.com/FirelyTeam/firely-net-sdk/issues/3761)
-- Status: proposal, with a prototype of part 1 in this branch
+- Status: proposal
 
 ## Problem
 
@@ -109,7 +109,7 @@ public bool HasVersion(Type type);            // + string overload
 These are additive members on a public class; `IModelInfo` is deliberately not changed,
 because adding members to it would break implementers.
 
-Results on the current code (from the tests in this branch):
+Applied to the current model, the methods report:
 
 | Release | `IsCanonicalResource` | Reported without `url` / `version` |
 |---|---|---|
@@ -254,7 +254,6 @@ become the single interface for canonical resources in every release. No new int
 
 ## Testing
 
-`src/Hl7.Fhir.Shared.Tests/Model/CanonicalResourceTests.cs` (also linked into the STU3 test
-project) checks known canonical and non-canonical types, the R5 gaps, and that setting
-`Url`/`Version` through every implemented interface does not throw whenever
-`HasCanonicalUrl`/`HasVersion` is true.
+Tests in the shared test project (and the STU3 test project) should check known canonical
+and non-canonical types, the R5 gaps, and that setting `Url`/`Version` through every
+implemented interface does not throw whenever `HasCanonicalUrl`/`HasVersion` is true.
