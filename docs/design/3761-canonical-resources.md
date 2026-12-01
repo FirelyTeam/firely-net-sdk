@@ -57,15 +57,20 @@ for code generation:
 2. **Having a `url` element is not a substitute for the marker.** Contract, Device and
    DeviceDefinition (R4) and Device (STU3) have `url` and `version` elements but are not
    canonical resources (`Device.url` is a network address, `DeviceDefinition.version` is a
-   list of available versions). This matters for R4B, where no marker exists.
+   list of available versions).
 
 Also: STU3 DataElement has a `version` element but only implements `IConformanceResource`.
 
 ### R4B
 
-No machine-readable marker was found. The issue derives the set (13 types missing from the
-hand list) from `url` element definitions plus MessageDefinition. Per finding 2 above, that
-derivation must exclude Contract, Device and DeviceDefinition. Not re-verified for this document.
+**Out of scope.** No machine-readable marker was found, so R4B cannot be generated from the
+spec. R4B keeps its current hand-written `IConformanceResource.cs` unchanged, including the 13
+canonical resources the issue reports as missing from it. The `ModelInspector` methods from
+step 1 still work on R4B; they only report what its hand list declares.
+
+If R4B is picked up later, finding 2 applies: the issue derived its set from `url` element
+definitions plus MessageDefinition, and such a derivation must exclude Contract, Device and
+DeviceDefinition.
 
 ### R5 and R6: `structuredefinition-implements`
 
@@ -118,7 +123,7 @@ Generated files may not be edited by hand (see `claude.md`), so this is a change
 
 - STU3, R4: read `structuredefinition-codegen-super = MetadataResource`.
 - R5, R6: keep using `structuredefinition-implements`.
-- R4B: a hand-maintained list in the generator.
+- R4B: out of scope; it keeps its hand-written list (see Findings).
 - For each type, choose the interface from the elements that actually exist:
   `IVersionableConformanceResource` if `url` and `version` exist, `IConformanceResource` if
   only `url` exists, otherwise neither (plus a marker, see step 3).
@@ -168,7 +173,7 @@ Two things differ from today's hand-written STU3/R4 stubs:
   | R4 | GraphDefinition, SearchParameter | title |
 
 The type lists in the hand-written `IConformanceResource.cs` files then move into generated
-code; R4B keeps a hand-maintained list, but in the generator.
+code for STU3, R4, R5 and R6. R4B keeps its hand-written file.
 
 ### 3. One interface across releases (follow-up)
 
