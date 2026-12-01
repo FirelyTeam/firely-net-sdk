@@ -82,7 +82,7 @@ interfaces. The spec itself declares EvidenceReport (no `version`) and Medicatio
 
 ## Proposal
 
-### 1. Non-throwing introspection in `ModelInspector` (prototyped in this branch)
+### 1. Non-throwing introspection in `ModelInspector`
 
 ```csharp
 public bool IsCanonicalResource(Type type);   // + string overload
