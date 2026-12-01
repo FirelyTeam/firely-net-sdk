@@ -11,6 +11,14 @@ changes.
   and `EndOrMaxValue` give the bounds with `DateTimeOffset.MinValue`/`MaxValue` for an unbounded side,
   for code that compares instants, and `LastInstant` is the last instant the range covers, one tick
   before `End`. See issue [#3657](https://github.com/FirelyTeam/firely-net-sdk/issues/3657).
+- `DateTimeRange` has a `StartPrecision` and an `EndPrecision`, so a range built from two values of different
+  precision, such as a `Period` from `2024-01-01` to `2024-12-31T23:59:59.999Z`, keeps the precision of each bound.
+  A side precision is `null` when no value was given for that side. `Precision` of a range created by `Between` or
+  `TryBetween` is now the coarser of these two, where it was the coarser `Precision` of both arguments. This only
+  changes the result when an argument is itself a range created by `Between` or `TryBetween`:
+  for `a = Between(year, fraction)`, `Between(null, a).Precision` was `Year` and is now `Fraction`. Ranges of a
+  single value and `Period.TryGetRange` are not affected. See issue
+  [#3639](https://github.com/FirelyTeam/firely-net-sdk/issues/3639).
 
 **Terminology**
 - `ValueSetExpander.ExpandAsync(ValueSet, ExpandParameters)` and a public `SupportedParameters`. `excludeNested=true`
