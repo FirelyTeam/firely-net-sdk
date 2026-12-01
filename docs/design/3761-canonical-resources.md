@@ -140,9 +140,32 @@ Two things differ from today's hand-written STU3/R4 stubs:
   compile against them today (the `Obsolete` is an error), but removing them is a binary
   change that the API compatibility check will report and that needs a suppression entry.
 - **Interface source.** For R5/R6 the generator reads the members from the CanonicalResource
-  and MetadataResource interface definitions in the spec. STU3/R4 have no such definition, so
-  the generator needs the member list of `IConformanceResource` / `IVersionableConformanceResource`
-  (both in Base) from another source, for example a synthetic interface definition.
+  and MetadataResource interface definitions in the spec. For STU3/R4 the `codegen-super`
+  value points to `http://hl7.org/fhir/StructureDefinition/MetadataResource`, which is in
+  `profiles-resources.xml` as a logical model (`kind = logical`, not `interface`). Its
+  differential lists the members: url, version, name, title, status, experimental, date,
+  publisher, contact, useContext, jurisdiction, description (STU3 and R4 list the same members).
+  The generator can read that definition the same way, but it must accept a logical model as
+  an interface source.
+
+  That member set is not the same as `IConformanceResource` in Base: MetadataResource adds
+  `title` and `jurisdiction` and has no `purpose`. Either the generator maps MetadataResource
+  onto the existing Base interfaces (`purpose` then stays a stub where missing; `title` and
+  `jurisdiction` are not exposed), or it generates a release-specific `IMetadataResource` for
+  STU3/R4, like the one R5 already has. Measured against MetadataResource, the marked types
+  that lack members are:
+
+  | Release | Type | Missing |
+  |---|---|---|
+  | STU3 | CompartmentDefinition | version |
+  | STU3 | DataElement | description |
+  | STU3 | ExpansionProfile, GraphDefinition, ImplementationGuide, OperationDefinition, SearchParameter | title |
+  | STU3, R4 | NamingSystem | url, version, title, experimental |
+  | R4 | ChargeItemDefinition | name |
+  | R4 | CompartmentDefinition | title, jurisdiction |
+  | R4 | EffectEvidenceSynthesis, Evidence, EvidenceVariable, RiskEvidenceSynthesis | experimental |
+  | R4 | ExampleScenario | title, description |
+  | R4 | GraphDefinition, SearchParameter | title |
 
 The type lists in the hand-written `IConformanceResource.cs` files then move into generated
 code; R4B keeps a hand-maintained list, but in the generator.
