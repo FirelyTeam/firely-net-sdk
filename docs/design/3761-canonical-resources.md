@@ -1,0 +1,159 @@
+# Identifying canonical resources and their `url`/`version` across FHIR releases
+
+- Issue: [#3761](https://github.com/FirelyTeam/firely-net-sdk/issues/3761)
+- Status: proposal, with a prototype of part 1 in this branch
+
+## Problem
+
+There is no single, reliable way in the SDK to ask "is this a canonical resource?" and then
+get or set its `url` and business `version`, independent of the FHIR release. Tools that
+build packages need this, for example to fill the package version into unversioned
+canonical resources or to pin canonical references. Today they keep their own lists.
+
+The SDK has three partial answers:
+
+| Mechanism | Releases | Source | Problem |
+|---|---|---|---|
+| `IConformanceResource` / `IVersionableConformanceResource` | all | hand-written `Model/IConformanceResource.cs` per release, plus `Hl7.Fhir.Conformance` for 4 shared types | incomplete; patched type by type (#1391, #1902, #2576, #3515) |
+| `ICanonicalResource` / `IMetadataResource` | R5, R6 | generated from `structuredefinition-implements` | does not exist before R5; misses the 4 types in `Hl7.Fhir.Conformance` |
+| `ModelInspector.IsConformanceResource` | all | "implements `IConformanceResource`" | returns the hand list, not the canonical resources |
+
+Interface members for elements a type does not have are hand-written `[Obsolete]` stubs whose
+setter throws `NotImplementedException`. A caller cannot see in advance which members are safe.
+
+## Findings
+
+The spec marks canonical resources in a machine-readable way for STU3, R4 and R5.
+The sets below are taken from the `profiles-resources.xml` bundled in
+`Hl7.Fhir.Specification.Data.{STU3,R4,R5}`.
+
+### STU3 and R4: `structuredefinition-codegen-super = MetadataResource`
+
+The extension is on `StructureDefinition.baseDefinition`. fhir-codegen does not read it today.
+
+| | STU3 | R4 |
+|---|---|---|
+| Types with the marker | 22 | 29 |
+| Current hand list (incl. `Hl7.Fhir.Conformance`) | 18 | 17 |
+| Marker but not hand list | ActivityDefinition, Measure, PlanDefinition, ServiceDefinition | ActivityDefinition, ChargeItemDefinition, EffectEvidenceSynthesis, EventDefinition, Evidence, EvidenceVariable, ExampleScenario, Measure, PlanDefinition, ResearchDefinition, ResearchElementDefinition, RiskEvidenceSynthesis |
+| Hand list but not marker | none | none |
+
+So the marker is a complete, correct source for the *set of types*. Two observations matter
+for code generation:
+
+1. **The marker does not guarantee the elements.** Marked types that lack `IConformanceResource` members:
+
+   | Release | Type | Missing elements |
+   |---|---|---|
+   | STU3 | CompartmentDefinition | version |
+   | STU3 | DataElement | description, purpose |
+   | STU3 | ExpansionProfile, ImplementationGuide | purpose |
+   | STU3, R4 | NamingSystem | url, version, purpose, experimental |
+   | R4 | ChargeItemDefinition | name, purpose |
+   | R4 | EffectEvidenceSynthesis, Evidence, EvidenceVariable, RiskEvidenceSynthesis | purpose, experimental |
+   | R4 | ExampleScenario | description |
+   | R4 | ImplementationGuide | purpose |
+
+2. **Having a `url` element is not a substitute for the marker.** Contract, Device and
+   DeviceDefinition (R4) and Device (STU3) have `url` and `version` elements but are not
+   canonical resources (`Device.url` is a network address, `DeviceDefinition.version` is a
+   list of available versions). This matters for R4B, where no marker exists.
+
+Also: STU3 DataElement has a `version` element but only implements `IConformanceResource`.
+
+### R4B
+
+No machine-readable marker was found. The issue derives the set (13 types missing from the
+hand list) from `url` element definitions plus MessageDefinition. Per finding 2 above, that
+derivation must exclude Contract, Device and DeviceDefinition. Not re-verified for this document.
+
+### R5 and R6: `structuredefinition-implements`
+
+Already used by fhir-codegen. All 35 R5 canonical resources are covered, but split over two
+interfaces. The spec itself declares EvidenceReport (no `version`) and MedicationKnowledge
+(no `url`, no `version`) as implementing MetadataResource. R6 NamingSystem lacks the
+`IVersionableConformanceResource` declaration that #3515 added to the other releases.
+
+## Proposal
+
+### 1. Non-throwing introspection in `ModelInspector` (prototyped in this branch)
+
+```csharp
+public bool IsCanonicalResource(Type type);   // + string overload
+public bool HasCanonicalUrl(Type type);       // + string overload
+public bool HasVersion(Type type);            // + string overload
+```
+
+- `IsCanonicalResource`: the type is a resource implementing `IConformanceResource` or the
+  release's `ICanonicalResource`.
+- `HasCanonicalUrl` / `HasVersion`: the type is a canonical resource and its class mapping
+  has a single `url` (`uri`) / `version` (`string`) element. The `[Obsolete]` stubs are not
+  part of the class mapping, so they are never reported.
+
+These are additive members on a public class; `IModelInfo` is deliberately not changed,
+because adding members to it would break implementers.
+
+Results on the current code (from the tests in this branch):
+
+| Release | `IsCanonicalResource` | Reported without `url` / `version` |
+|---|---|---|
+| STU3 | 18 | NamingSystem (neither), CompartmentDefinition (no version) |
+| R4 | 17 | NamingSystem (neither) |
+| R4B | 17 | NamingSystem (neither) |
+| R5 | 35 | EvidenceReport (no version), MedicationKnowledge (neither) |
+
+`HasCanonicalUrl`/`HasVersion` are already correct. `IsCanonicalResource` inherits the gaps in
+the hand lists until step 2 is done.
+
+Open points:
+- `ICanonicalResource` is defined per release, so Base matches it by full name. Step 3 removes this.
+- A `true` from `HasVersion` does not mean the type implements an interface with `Version`
+  (STU3 DataElement). Callers can set the element through the class mapping; step 2 fixes the
+  interface.
+
+### 2. Generate the interface declarations in fhir-codegen
+
+Generated files may not be edited by hand (see `claude.md`), so this is a change in
+`CSharpFirely2` in [FHIR/fhir-codegen](https://github.com/FHIR/fhir-codegen):
+
+- STU3, R4: read `structuredefinition-codegen-super = MetadataResource`.
+- R5, R6: keep using `structuredefinition-implements`.
+- R4B: a hand-maintained list in the generator.
+- For each type, choose the interface from the elements that actually exist:
+  `IVersionableConformanceResource` if `url` and `version` exist, `IConformanceResource` if
+  only `url` exists, otherwise neither (plus a marker, see step 3).
+- Open question: emit `[Obsolete]` throwing stubs for other missing members (name, purpose,
+  experimental, description) to keep today's interface shape, or narrow the interface.
+  Emitting stubs replaces the hand lists completely but adds throwing members for 6 new R4
+  types; step 1 is what keeps that safe for callers.
+
+The hand-written `IConformanceResource.cs` files then shrink to nothing, or to stubs only.
+
+### 3. One interface across releases (follow-up)
+
+Define a marker interface in Base (for example `ICanonicalResourceMarker`, name to be decided)
+that every canonical resource implements in every release, including the four types in
+`Hl7.Fhir.Conformance`. `IsCanonicalResource` then becomes a plain type check.
+Whether `IConformanceResource` itself can take this role is a breaking-change question.
+
+### 4. Smaller fixes
+
+- R6 NamingSystem: declare `IVersionableConformanceResource`, as #3515 did for the other releases.
+- STU3 DataElement: `IVersionableConformanceResource` (comes with step 2).
+- Raise the R5 EvidenceReport/MedicationKnowledge inconsistency with HL7.
+- Update the `IsConformanceResource` documentation to say what it actually returns.
+
+## Compatibility
+
+- Step 1 is additive.
+- Step 2 adds interfaces to existing types: source compatible, but `IsConformanceResource`
+  returns more types, which changes behaviour for callers such as the artifact summary
+  harvesters. This needs a release note.
+- Step 3 is additive if it is a new interface.
+
+## Testing
+
+`src/Hl7.Fhir.Shared.Tests/Model/CanonicalResourceTests.cs` (also linked into the STU3 test
+project) checks known canonical and non-canonical types, the R5 gaps, and that setting
+`Url`/`Version` through every implemented interface does not throw whenever
+`HasCanonicalUrl`/`HasVersion` is true.
