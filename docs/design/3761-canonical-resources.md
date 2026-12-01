@@ -122,12 +122,30 @@ Generated files may not be edited by hand (see `claude.md`), so this is a change
 - For each type, choose the interface from the elements that actually exist:
   `IVersionableConformanceResource` if `url` and `version` exist, `IConformanceResource` if
   only `url` exists, otherwise neither (plus a marker, see step 3).
-- Open question: emit `[Obsolete]` throwing stubs for other missing members (name, purpose,
-  experimental, description) to keep today's interface shape, or narrow the interface.
-  Emitting stubs replaces the hand lists completely but adds throwing members for 6 new R4
-  types; step 1 is what keeps that safe for callers.
+- **Decision: keep the interface shape and generate throwing stubs** for the other members a
+  type does not have (name, purpose, experimental, description). This replaces the hand lists
+  completely. It adds throwing members for 6 of the new R4 types (ChargeItemDefinition,
+  EffectEvidenceSynthesis, Evidence, EvidenceVariable, ExampleScenario,
+  RiskEvidenceSynthesis); step 1 is what lets callers avoid them.
 
-The hand-written `IConformanceResource.cs` files then shrink to nothing, or to stubs only.
+The generator already does this for R5/R6: `WriteInterfaceElementGettersAndSetters` in
+`CSharpFirely2.cs` calls `writeEmptyGetterAndSetter` when a resource lacks an interface
+element, which emits an explicit interface implementation whose getter returns `null` (or `[]`)
+and whose setter throws `NotImplementedException("Resource X does not implement I.element")`.
+Two things differ from today's hand-written STU3/R4 stubs:
+
+- **Explicit instead of public.** The hand-written stubs are public properties marked
+  `[Obsolete(..., true)]`, such as `ImplementationGuide.Purpose`. Generated stubs would be
+  explicit interface implementations, so these public properties disappear. Code cannot
+  compile against them today (the `Obsolete` is an error), but removing them is a binary
+  change that the API compatibility check will report and that needs a suppression entry.
+- **Interface source.** For R5/R6 the generator reads the members from the CanonicalResource
+  and MetadataResource interface definitions in the spec. STU3/R4 have no such definition, so
+  the generator needs the member list of `IConformanceResource` / `IVersionableConformanceResource`
+  (both in Base) from another source, for example a synthetic interface definition.
+
+The type lists in the hand-written `IConformanceResource.cs` files then move into generated
+code; R4B keeps a hand-maintained list, but in the generator.
 
 ### 3. One interface across releases (follow-up)
 
@@ -146,6 +164,8 @@ Whether `IConformanceResource` itself can take this role is a breaking-change qu
 ## Compatibility
 
 - Step 1 is additive.
+- Step 2 removes the public `[Obsolete(error: true)]` stub properties in favour of explicit
+  interface implementations (binary change, needs an API compatibility suppression).
 - Step 2 adds interfaces to existing types: source compatible, but `IsConformanceResource`
   returns more types, which changes behaviour for callers such as the artifact summary
   harvesters. This needs a release note.
