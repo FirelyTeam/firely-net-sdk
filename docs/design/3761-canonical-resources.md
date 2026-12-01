@@ -77,8 +77,18 @@ DeviceDefinition.
 
 Already used by fhir-codegen. All 35 R5 canonical resources are covered, but split over two
 interfaces. The spec itself declares EvidenceReport (no `version`) and MedicationKnowledge
-(no `url`, no `version`) as implementing MetadataResource. R6 NamingSystem lacks the
-`IVersionableConformanceResource` declaration that #3515 added to the other releases.
+(no `url`, no `version`) as implementing MetadataResource. R5 is published, so this will
+not change; the SDK has to live with it, and `HasCanonicalUrl`/`HasVersion` report both
+correctly.
+
+In R6 the inconsistency is going away. The SDK's R6 model (`6.0.0-ballot3`) no longer has
+EvidenceReport, but MedicationKnowledge is still declared canonical with stubbed `url` and
+`version`. The current R6 build on build.fhir.org (checked 2026-12-01) has neither resource
+in its resource list, so regenerating R6 from a newer build removes MedicationKnowledge and
+its stubs.
+
+R6 NamingSystem lacks the `IVersionableConformanceResource` declaration that #3515 added to
+the other releases.
 
 ## Proposal
 
@@ -227,7 +237,6 @@ become the single interface for canonical resources in every release. No new int
 
 - R6 NamingSystem: declare `IVersionableConformanceResource`, as #3515 did for the other releases.
 - STU3 DataElement: `IVersionableConformanceResource` (comes with step 2).
-- Raise the R5 EvidenceReport/MedicationKnowledge inconsistency with HL7.
 - Update the `IsConformanceResource` documentation to say what it returns (comes with step 3).
 
 ## Compatibility
