@@ -14,12 +14,12 @@
 		<PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
 		<PackageVersion Include="FluentAssertions" Version="7.2.2" />
 		<PackageVersion Include="NSubstitute" Version="6.2.0" />
-		<PackageVersion Include="Verify.MSTest" Version="33.7.2" />
+		<PackageVersion Include="Verify.MSTest" Version="33.8.0" />
 	</ItemGroup>
 
 	<!-- Main Dependencies (all frameworks) -->
 	<ItemGroup>
-		<PackageVersion Include="Fhir.Metrics" Version="1.4.1" />
+		<PackageVersion Include="Fhir.Metrics" Version="1.4.2" />
 		<PackageVersion Include="Microsoft.SourceLink.GitHub" Version="11.0.100" />
 		<PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
 		<PackageVersion Include="System.ComponentModel.Annotations" Version="5.0.0" />
