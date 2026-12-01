@@ -64,7 +64,8 @@ Also: STU3 DataElement has a `version` element but only implements `IConformance
 ### R4B
 
 **Out of scope.** No machine-readable marker was found, so R4B cannot be generated from the
-spec. R4B keeps its current hand-written `IConformanceResource.cs` unchanged, including the 13
+spec, and R4B support is planned to be dropped when the SDK adds support for the release
+version of R6, so a generator-side list would not be worth maintaining. R4B keeps its current hand-written `IConformanceResource.cs` unchanged, including the 13
 canonical resources the issue reports as missing from it. The `ModelInspector` methods from
 step 1 still work on R4B; they only report what its hand list declares.
 
