@@ -112,7 +112,10 @@ Results on the current code (from the tests in this branch):
 the hand lists until step 2 is done.
 
 Open points:
-- `ICanonicalResource` is defined per release, so Base matches it by full name. Step 3 removes this.
+- `ICanonicalResource` is defined per release, so Base matches it by full name. Step 3 removes
+  this: once every canonical resource implements `IConformanceResource`, `IsCanonicalResource`
+  returns the same as `IsConformanceResource` and can be dropped in favour of the existing
+  method, with corrected documentation. `HasCanonicalUrl` and `HasVersion` stay.
 - A `true` from `HasVersion` does not mean the type implements an interface with `Version`
   (STU3 DataElement). Callers can set the element through the class mapping; step 2 fixes the
   interface.
@@ -125,9 +128,9 @@ Generated files may not be edited by hand (see `claude.md`), so this is a change
 - STU3, R4: read `structuredefinition-codegen-super = MetadataResource`.
 - R5, R6: keep using `structuredefinition-implements`.
 - R4B: out of scope; it keeps its hand-written list (see Findings).
-- For each type, choose the interface from the elements that actually exist:
-  `IVersionableConformanceResource` if `url` and `version` exist, `IConformanceResource` if
-  only `url` exists, otherwise neither (plus a marker, see step 3).
+- Every canonical resource implements at least `IConformanceResource` (step 3). It implements
+  `IVersionableConformanceResource` when it has a `version` element; members it lacks,
+  including `url` (STU3/R4 NamingSystem), become stubs.
 - **Decision: keep the interface shape and generate throwing stubs** for the other members a
   type does not have (name, purpose, experimental, description). This replaces the hand lists
   completely. It adds throwing members for 6 of the new R4 types (ChargeItemDefinition,
@@ -176,19 +179,39 @@ Two things differ from today's hand-written STU3/R4 stubs:
 The type lists in the hand-written `IConformanceResource.cs` files then move into generated
 code for STU3, R4, R5 and R6. R4B keeps its hand-written file.
 
-### 3. One interface across releases (follow-up)
+### 3. One interface across releases: `IConformanceResource`
 
-Define a marker interface in Base (for example `ICanonicalResourceMarker`, name to be decided)
-that every canonical resource implements in every release, including the four types in
-`Hl7.Fhir.Conformance`. `IsCanonicalResource` then becomes a plain type check.
-Whether `IConformanceResource` itself can take this role is a breaking-change question.
+**Decision:** the existing `IConformanceResource` / `IVersionableConformanceResource` in Base
+become the single interface for canonical resources in every release. No new interface is added.
+
+- With step 2, every canonical resource in STU3, R4, R5 and R6 implements one of them. In R5
+  this adds them to the 18 types that today only implement `ICanonicalResource`. The four
+  types in `Hl7.Fhir.Conformance` already implement `IVersionableConformanceResource`.
+- The generated R5/R6 `ICanonicalResource` extends `IVersionableConformanceResource`, so the
+  two families line up. R5 EvidenceReport and MedicationKnowledge then get a throwing `Version`
+  stub through that interface, because the spec declares them as canonical resources;
+  `HasVersion` reports them correctly.
+- `IsConformanceResource` becomes a plain, compile-time checked type test that answers "is this
+  a canonical resource?". Its documentation is corrected to say so.
+- Callers get one interface to read and write `Url`/`Version` in every release, guarded by
+  `HasCanonicalUrl`/`HasVersion`.
+- R4B is not generated (see Findings), so there `IConformanceResource` keeps following the
+  hand-written list until R4B support is removed.
+
+**Rejected alternatives:**
+- *A new marker interface in Base* (for example `ICanonicalResourceMarker`): adds a type with
+  no members that callers cannot use to get or set anything.
+- *Class metadata* (for example an `IsCanonical` flag on the `FhirType` attribute, exposed as
+  `ClassMapping.IsCanonicalResource`): cheap and fits how `ModelInspector` answers `IsBindable`,
+  but it only answers "is it canonical?". Callers would still need an interface to set the
+  version.
 
 ### 4. Smaller fixes
 
 - R6 NamingSystem: declare `IVersionableConformanceResource`, as #3515 did for the other releases.
 - STU3 DataElement: `IVersionableConformanceResource` (comes with step 2).
 - Raise the R5 EvidenceReport/MedicationKnowledge inconsistency with HL7.
-- Update the `IsConformanceResource` documentation to say what it actually returns.
+- Update the `IsConformanceResource` documentation to say what it returns (comes with step 3).
 
 ## Compatibility
 
@@ -198,7 +221,10 @@ Whether `IConformanceResource` itself can take this role is a breaking-change qu
 - Step 2 adds interfaces to existing types: source compatible, but `IsConformanceResource`
   returns more types, which changes behaviour for callers such as the artifact summary
   harvesters. This needs a release note.
-- Step 3 is additive if it is a new interface.
+- Step 3 adds `IConformanceResource` to more types (source compatible, covered by the release
+  note for step 2). Making R5/R6 `ICanonicalResource` extend `IVersionableConformanceResource`
+  breaks code outside the SDK that implements `ICanonicalResource` itself; that is unlikely
+  but must be mentioned in the release notes.
 
 ## Testing
 
