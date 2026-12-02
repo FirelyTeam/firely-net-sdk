@@ -463,6 +463,9 @@ namespace HL7.FhirPath.Tests
                     ("101.truncate() = 101", true, false),
                     ("1.00000001.truncate() = 1", true, false),
                     ("(-1.56).truncate() = -1", true, false),
+                    ("12345678901234567.89.truncate() = 12345678901234567.0", true, false),
+                    ("(-12345678901234567.89).truncate() = -12345678901234567.0", true, false),
+                    ("0.999999999999999999999.truncate() = 0", true, false),
                     ("(1 | 2).truncate()", true, true), // should throw an error
                     ("'a'.truncate()", true, true) // should throw an error
                 }.Select(t => new object[] { t.expression, t.expected, t.invalid });
@@ -525,6 +528,24 @@ namespace HL7.FhirPath.Tests
             {
                 dummy.IsBoolean(expression, expected).Should().BeTrue();
             }
+        }
+
+        [TestMethod]
+        [DataRow("12345678901234567.89.truncate()", "12345678901234567")]
+        [DataRow("(-12345678901234567.89).truncate()", "-12345678901234567")]
+        [DataRow("0.999999999999999999999.truncate()", "0")]
+        [DataRow("(-0.999999999999999999999).truncate()", "0")]
+        [DataRow("79228162514264337593543950335.0.truncate()", "79228162514264337593543950335")]
+        [DataRow("(-79228162514264337593543950335.0).truncate()", "-79228162514264337593543950335")]
+        [DataRow("1.5.truncate()", "1")]
+        public void TruncateKeepsDecimalPrecision(string expression, string expected)
+        {
+            ITypedElement dummy = ElementNode.ForPrimitive(true);
+
+            var result = dummy.Scalar(expression);
+
+            Convert.ToDecimal(result, System.Globalization.CultureInfo.InvariantCulture)
+                .Should().Be(decimal.Parse(expected, System.Globalization.CultureInfo.InvariantCulture));
         }
 
         [TestMethod]
