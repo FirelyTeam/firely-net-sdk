@@ -21,6 +21,37 @@ namespace Hl7.FhirPath.Functions;
 
 internal static class StringOperators
 {
+    /// <summary>
+    /// Translates a FHIRPath regular expression into one that .NET's <see cref="Regex"/> accepts.
+    /// </summary>
+    /// <remarks>
+    /// FHIRPath uses PCRE-style regular expressions, in which a backslash before a character that is
+    /// not a letter or digit is a literal escape. .NET rejects a backslash before the word character
+    /// <c>_</c> ("Unrecognized escape sequence \_"), so <c>\_</c> is rewritten to <c>_</c>. This is
+    /// used, for example, by the R5 core constraint <c>exp-2</c>. Escape pairs are read left to right,
+    /// so an escaped backslash followed by an underscore (<c>\\_</c>) is left as it is.
+    /// </remarks>
+    internal static string ToDotNetRegex(string regex)
+    {
+        if (!regex.Contains(@"\_")) return regex;
+
+        var result = new StringBuilder(regex.Length);
+        for (var i = 0; i < regex.Length; i++)
+        {
+            var c = regex[i];
+            if (c == '\\' && i + 1 < regex.Length)
+            {
+                var next = regex[++i];
+                if (next != '_') result.Append(c);
+                result.Append(next);
+            }
+            else
+                result.Append(c);
+        }
+
+        return result.ToString();
+    }
+
     public static string? FpSubstring(this string me, long start, long? length)
     {
         var l = length switch

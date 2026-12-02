@@ -351,10 +351,22 @@ namespace HL7.FhirPath.Tests
                     ("'1055 RW'.matches('^[1-9][0-9]{3} ?(?!SA|SD|SS)[A-Z]{2}$')", true, false),
                     ("'1055 SS'.matches('^[1-9][0-9]{3} ?(?!SA|SD|SS)[A-Z]{2}$')", false, false),
                     ("'1055RW'.matches('^[1-9][0-9]{3} ?(?!SA|SD|SS)[A-Z]{2}$')", true, false),
+                    // PCRE-style escape \_ (as used by the R5 core constraint exp-2), which .NET does not accept as-is
+                    (@"'my_total'.matches('[A-Za-z][A-Za-z0-9\\_]{0,63}')", true, false),
+                    (@"'total'.matches('^[A-Za-z][A-Za-z0-9\\_]{0,63}$')", true, false),
+                    (@"'my-total'.matches('^[A-Za-z][A-Za-z0-9\\_]{0,63}$')", false, false),
+                    (@"'1bad'.matches('^[A-Za-z][A-Za-z0-9\\_]{0,63}$')", false, false),
+                    // matches() finds the pattern anywhere in the string, so the unanchored exp-2 pattern accepts '1bad'
+                    (@"'1bad'.matches('[A-Za-z][A-Za-z0-9\\_]{0,63}')", true, false),
+                    // an escaped backslash followed by an underscore stays a literal backslash and underscore
+                    (@"'a\\_'.matches('^a\\\\_$')", true, false),
+                    (@"'a_'.matches('^a\\\\_$')", false, false),
+                    (@"'a1_'.matches('^\\w\\d\\_$')", true, false),
 
                     // function replaceMatches(regex : String, substitution: String) : String
                     ("{}.replaceMatches({}, {}).empty()", true, false),
                     (@"'11/30/1972'.replaceMatches('\\b(?<month>\\d{1,2})/(?<day>\\d{1,2})/(?<year>\\d{2,4})\\b','${day}-${month}-${year}') = '30-11-1972'", true, false),
+                    (@"'a_b_c'.replaceMatches('\\_', '-') = 'a-b-c'", true, false),
 
                     // function length() : Integer
                     ("{}.length().empty()", true, false),
