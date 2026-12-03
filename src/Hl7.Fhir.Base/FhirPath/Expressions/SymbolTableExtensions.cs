@@ -66,11 +66,12 @@ public static class SymbolTableExtensions
 
     public static void AddVar(this SymbolTable table, string name, object value)
     {
-        table.AddVar(name, PocoNode.ForAnyPrimitive(value));
+        // The return type tells the static analyzer the type of the variable.
+        table.Add(new CallSignature(name, value.GetType()), InvokeeFactory.Return(PocoNode.ForAnyPrimitive(value)));
     }
 
     public static void AddVar(this SymbolTable table, string name, PocoNode value)
     {
-        table.Add(new CallSignature(name, typeof(string)), InvokeeFactory.Return(value));
+        table.Add(new CallSignature(name, typeof(PocoNode)), InvokeeFactory.Return(value));
     }
 }

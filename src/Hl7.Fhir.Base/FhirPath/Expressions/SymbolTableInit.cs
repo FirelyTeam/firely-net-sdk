@@ -9,6 +9,7 @@
 using Hl7.Fhir.ElementModel;
 using Hl7.Fhir.Model;
 using Hl7.Fhir.Utility;
+using Hl7.FhirPath.Analysis;
 using Hl7.FhirPath.FhirPath.Functions;
 using Hl7.FhirPath.Functions;
 using System;
@@ -218,19 +219,20 @@ public static class SymbolTableInit
         t.Add(new CallSignature("any", typeof(bool), typeof(object), typeof(Invokee)), runAny);
         t.Add(new CallSignature("exists", typeof(bool), typeof(object), typeof(Invokee)), runAny);
         t.Add(new CallSignature("repeat", typeof(IEnumerable<PocoNode>), typeof(object), typeof(Invokee)), runRepeat);
-        t.Add(new CallSignature("trace", typeof(IEnumerable<PocoNode>), typeof(string), typeof(object), typeof(Invokee)), Trace);
+        t.Add(new CallSignature("trace", typeof(IEnumerable<PocoNode>), typeof(object), typeof(string), typeof(Invokee)), Trace);
         t.Add(new CallSignature("defineVariable", typeof(IEnumerable<PocoNode>), typeof(object), typeof(string)), DefineVariable);
         t.Add(new CallSignature("defineVariable", typeof(IEnumerable<PocoNode>), typeof(object), typeof(string), typeof(Invokee)), DefineVariable);
 
         // Co-alesce and sort have variable number of arguments.
         t.Add(new UnknownArgCountCallSignature("coalesce", typeof(IEnumerable<PocoNode>)), runCoalesce);
-        t.Add(new UnknownArgCountCallSignature("sort", typeof(IEnumerable<PocoNode>)), runSort);
+        t.Add(new UnknownArgCountCallSignature("sort", typeof(IEnumerable<PocoNode>), typeof(Invokee)), runSort);
         // these unary operators just inject an ordering node that includes which direction the sort if processing
         t.Add("unary.asc", (object f, PocoNode a) => OrderedNode.FromPrimitiveNode(a), doNullProp: true);
         t.Add("unary.desc", (object f, PocoNode a) => OrderedNode.FromPrimitiveNode(a, true), doNullProp: true);
 
-        t.Add(new CallSignature("aggregate", typeof(IEnumerable<PocoNode>), typeof(Invokee), typeof(Invokee)), runAggregate);
-        t.Add(new CallSignature("aggregate", typeof(IEnumerable<PocoNode>), typeof(Invokee), typeof(Invokee), typeof(Invokee)), runAggregate);
+        t.Add(new CallSignature("aggregate", typeof(IEnumerable<PocoNode>), typeof(object), typeof(Invokee)), runAggregate);
+        // The initial value (the last argument) is evaluated once, not for each item of the focus.
+        t.Add(new CallSignature("aggregate", typeof(IEnumerable<PocoNode>), typeof(object), typeof(Invokee), typeof(object)), runAggregate);
 
         t.AddVar("sct", "http://snomed.info/sct");
         t.AddVar("loinc", "http://loinc.org");
@@ -239,7 +241,36 @@ public static class SymbolTableInit
         t.Add("builtin.coreexturl", (object f, string id) => getCoreExtensionUrl(id));
         t.Add("builtin.corevsurl", (object f, string id) => getCoreValueSetUrl(id));
 
+        t.addAnalysisInfo();
+
         return t;
+    }
+
+    /// <summary>
+    /// Tells the static analyzer (<see cref="Analysis.FhirPathAnalyzer"/>) what the signatures of the functions do not.
+    /// </summary>
+    private static void addAnalysisInfo(this SymbolTable t)
+    {
+        var focus = new FunctionAnalysisInfo { Result = FunctionResultKind.Focus };
+        foreach (var name in new[] { "where", "single", "distinct", "intersect", "exclude", "trace", "defineVariable" })
+            t.SetAnalysisInfo(name, focus);
+
+        var orderDependent = focus with { OrderDependent = true };
+        foreach (var name in new[] { "first", "last", "tail", "skip", "take", "builtin.item" })
+            t.SetAnalysisInfo(name, orderDependent);
+
+        t.SetAnalysisInfo("sort", focus with { OrderedResult = true });
+        t.SetAnalysisInfo("union", new FunctionAnalysisInfo { Result = FunctionResultKind.FocusAndArgument });
+        t.SetAnalysisInfo("combine", new FunctionAnalysisInfo { Result = FunctionResultKind.FocusAndArgument });
+        t.SetAnalysisInfo("select", new FunctionAnalysisInfo { Result = FunctionResultKind.Projection });
+        t.SetAnalysisInfo("repeat", new FunctionAnalysisInfo { Result = FunctionResultKind.RepeatedProjection });
+        t.SetAnalysisInfo("as", new FunctionAnalysisInfo { Result = FunctionResultKind.OfType });
+        t.SetAnalysisInfo("ofType", new FunctionAnalysisInfo { Result = FunctionResultKind.OfType });
+        t.SetAnalysisInfo("children", new FunctionAnalysisInfo { UnorderedResult = true });
+        t.SetAnalysisInfo("descendants", new FunctionAnalysisInfo { UnorderedResult = true });
+
+        // toString() accepts any node, but only converts primitive values.
+        t.SetAnalysisInfo("toString", new FunctionAnalysisInfo { FocusType = typeof(P.Any) });
     }
 
     /// <summary>
