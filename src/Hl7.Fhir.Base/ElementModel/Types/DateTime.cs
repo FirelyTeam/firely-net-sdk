@@ -134,6 +134,94 @@ public class DateTime : Any, IComparable, ICqlEquatable, ICqlOrderable
             : DateTimeRange.Create(ToString(), Precision, FractionDigits, _value, assumedOffset);
 
     /// <summary>
+    /// Gets the range of every instant this datetime can denote at its precision. A datetime with an offset covers its
+    /// own range. A datetime without an offset could be in any time zone, so its range starts at its start in the most
+    /// eastern zone (<see cref="DateTimeRange.EarliestZoneOffset"/>, +14:00) and ends at its end in the most western one
+    /// (<see cref="DateTimeRange.LatestZoneOffset"/>, -12:00).
+    /// </summary>
+    /// <remarks>
+    /// The <see cref="DateTimeRange.Start"/> of the range keeps the wall-clock time of the datetime, at +14:00 when it has
+    /// no offset, and its <see cref="DateTimeRange.End"/> is at -12:00. A side that falls outside what
+    /// <see cref="DateTimeOffset"/> can represent is unbounded.
+    /// </remarks>
+    public DateTimeRange GetRangeInAnyZone() =>
+        HasOffset
+            ? DateTimeRange.Create(ToString(), Precision, FractionDigits, _value, null)
+            : DateTimeRange.CreateInAnyZone(ToString(), Precision, FractionDigits, _value);
+
+    /// <summary>
+    /// The least possible value of this datetime, written at <paramref name="precision"/>: the first instant of
+    /// <see cref="GetRangeInAnyZone"/>. This is the FHIRPath <c>lowBoundary()</c> of a dateTime.
+    /// </summary>
+    /// <remarks>
+    /// <para>A datetime without an offset could be in any time zone, so when the result has a time part it gets +14:00,
+    /// the earliest zone; a datetime with an offset keeps it, and an offset written as <c>Z</c> stays <c>Z</c>.
+    /// A result at <see cref="DateTimePrecision.Day"/> precision or coarser has no offset.</para>
+    /// <para>A result at <see cref="DateTimePrecision.Fraction"/> precision is written with exactly three fraction digits
+    /// (milliseconds), so it spans exactly one millisecond; finer digits of the input are truncated. A
+    /// <paramref name="precision"/> coarser than that of this datetime truncates it.</para>
+    /// <para>A datetime with only an hour (<c>2014-01-01T08</c>) is not valid in FHIR, which requires at least minutes,
+    /// so it is read as <c>08:00</c>.</para>
+    /// <para>Where the boundary lies beyond what <see cref="DateTimeOffset"/> can represent (before year 1 at +14:00),
+    /// it is the earliest instant the offset of this datetime (UTC when it has none) can express, see
+    /// <see cref="DateTimeRange.StartOrEarliest"/>.</para>
+    /// </remarks>
+    /// <param name="precision">The precision of the result.</param>
+    public DateTime LowBoundary(DateTimePrecision precision) => boundary(precision, high: false);
+
+    /// <summary>
+    /// The greatest possible value of this datetime, written at <paramref name="precision"/>: the last instant of
+    /// <see cref="GetRangeInAnyZone"/>. This is the FHIRPath <c>highBoundary()</c> of a dateTime.
+    /// </summary>
+    /// <remarks>
+    /// <para>A datetime without an offset could be in any time zone, so when the result has a time part it gets -12:00,
+    /// the latest zone; a datetime with an offset keeps it, and an offset written as <c>Z</c> stays <c>Z</c>.
+    /// A result at <see cref="DateTimePrecision.Day"/> precision or coarser has no offset.</para>
+    /// <para>The range respects the fraction digits of the input, so the high boundary of <c>…:30.5</c> is
+    /// <c>…:30.599</c>. A result at <see cref="DateTimePrecision.Fraction"/> precision is written with exactly three
+    /// fraction digits (milliseconds), so it spans exactly one millisecond; finer digits are truncated. A
+    /// <paramref name="precision"/> coarser than that of this datetime truncates it.</para>
+    /// <para>A datetime with only an hour (<c>2014-01-01T08</c>) is not valid in FHIR, which requires at least minutes,
+    /// so it is read as <c>08:00</c>: its high boundary is <c>08:00:59.999</c>.</para>
+    /// <para>Where the boundary lies beyond what <see cref="DateTimeOffset"/> can represent (after year 9999 at -12:00),
+    /// it is the latest instant the offset of this datetime (UTC when it has none) can express, see
+    /// <see cref="DateTimeRange.LastInstantOrLatest"/>.</para>
+    /// </remarks>
+    /// <param name="precision">The precision of the result.</param>
+    public DateTime HighBoundary(DateTimePrecision precision) => boundary(precision, high: true);
+
+    private DateTime boundary(DateTimePrecision precision, bool high)
+    {
+        var format = precision switch
+        {
+            DateTimePrecision.Year => "yyyy",
+            DateTimePrecision.Month => "yyyy-MM",
+            DateTimePrecision.Day => "yyyy-MM-dd",
+            DateTimePrecision.Hour => "yyyy-MM-dd'T'HH",
+            DateTimePrecision.Minute => "yyyy-MM-dd'T'HH:mm",
+            DateTimePrecision.Second => "yyyy-MM-dd'T'HH:mm:ss",
+            DateTimePrecision.Fraction => "yyyy-MM-dd'T'HH:mm:ss.fff",
+            _ => throw new ArgumentOutOfRangeException(nameof(precision), precision, "Unsupported precision for a boundary.")
+        };
+
+        var input = Precision == DateTimePrecision.Hour
+            ? new DateTime(_value, DateTimePrecision.Minute, HasOffset)
+            : this;
+
+        var range = input.GetRangeInAnyZone();
+        var clampOffset = Offset ?? TimeSpan.Zero;
+        var instant = high ? range.LastInstantOrLatest(clampOffset) : range.StartOrEarliest(clampOffset);
+
+        // The wall-clock time of the instant is that of the boundary: the range keeps the offset of this datetime, or
+        // takes +14:00/-12:00 when it has none.
+        var result = instant.ToString(format, CultureInfo.InvariantCulture);
+        if (precision <= DateTimePrecision.Day) return Parse(result);
+
+        var zulu = HasOffset && ToString().EndsWith("Z", System.StringComparison.Ordinal);
+        return Parse(result + (zulu ? "Z" : instant.ToString("zzz", CultureInfo.InvariantCulture)));
+    }
+
+    /// <summary>
     /// Converts the datetime to a full DateTimeOffset instance.
     /// </summary>
     /// <param name="defaultOffset">Offset used when the datetime does not specify one.</param>
