@@ -207,14 +207,22 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
     /// </summary>
     /// <remarks>For time-valued quantities, the comparison of
     /// calendar durations and definite quantity durations above seconds is determined by the <paramref name="comparisonType"/></remarks>
-    public bool TryEquals(Any other, QuantityComparison comparisonType, [NotNullWhen(true)] out bool? result)
+    public bool TryEquals(Any other, QuantityComparison comparisonType, [NotNullWhen(true)] out bool? result) =>
+        TryEquals(other, comparisonType, DefaultMetricService, out result);
+
+    /// <inheritdoc cref="TryEquals(Any, QuantityComparison, out bool?)"/>
+    /// <param name="other">The value to compare with.</param>
+    /// <param name="comparisonType">How calendar durations are compared with definite durations.</param>
+    /// <param name="metricService">The UCUM service that converts between units.</param>
+    /// <param name="result">Whether the quantities are equal, or null when they cannot be compared.</param>
+    internal bool TryEquals(Any other, QuantityComparison comparisonType, IMetricService metricService, [NotNullWhen(true)] out bool? result)
     {
         result = other switch
         {
             // As in the reference engine, a FHIR Quantity without a code only equals another one without a code
             // (with the same unit text); only ordering also matches it to a coded quantity with that unit text.
             Quantity q when HasCode != q.HasCode => null,
-            Quantity q => tryCompare(q, comparisonType, forOrdering: false, out var comparison) ? comparison == 0 : null,
+            Quantity q => tryCompare(q, comparisonType, forOrdering: false, metricService, out var comparison) ? comparison == 0 : null,
             _ => false
         };
 
@@ -251,7 +259,15 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
     /// NOTE: in the current normative specification, there is a difference between comparing incompatible duration units (result: {})
     /// and performing the equals operator on incompatible units (result: false). This is going to be corrected
     /// (see https://jira.hl7.org/browse/FHIR-28144), and this code already reflects this decision.</remarks>
-    public bool TryCompareTo(Any? other, QuantityComparison comparisonType, [NotNullWhen(true)] out int? result)
+    public bool TryCompareTo(Any? other, QuantityComparison comparisonType, [NotNullWhen(true)] out int? result) =>
+        TryCompareTo(other, comparisonType, DefaultMetricService, out result);
+
+    /// <inheritdoc cref="TryCompareTo(Any?, QuantityComparison, out int?)"/>
+    /// <param name="other">The value to compare with.</param>
+    /// <param name="comparisonType">How calendar durations are compared with definite durations.</param>
+    /// <param name="metricService">The UCUM service that converts between units.</param>
+    /// <param name="result">The result of the comparison, or null when the quantities cannot be compared.</param>
+    internal bool TryCompareTo(Any? other, QuantityComparison comparisonType, IMetricService metricService, [NotNullWhen(true)] out int? result)
     {
         if (other is null)
         {
@@ -261,12 +277,13 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
 
         if (other is not Quantity otherQ) throw NotSameTypeComparison(this, other);
 
-        return tryCompare(otherQ, comparisonType, forOrdering: true, out result);
+        return tryCompare(otherQ, comparisonType, forOrdering: true, metricService, out result);
     }
 
-    private bool tryCompare(Quantity other, QuantityComparison comparisonType, bool forOrdering, [NotNullWhen(true)] out int? result)
+    private bool tryCompare(Quantity other, QuantityComparison comparisonType, bool forOrdering, IMetricService metricService,
+        [NotNullWhen(true)] out int? result)
     {
-        if (!tryGetComparableValues(other, comparisonType, forOrdering, out var left, out var right, out _))
+        if (!tryGetComparableValues(other, comparisonType, forOrdering, metricService, out var left, out var right, out _))
         {
             result = null;
             return false;
@@ -283,6 +300,7 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
     /// <param name="comparisonType">How calendar durations are normalized to UCUM.</param>
     /// <param name="forOrdering">True when ordering (rather than testing equality), where plural calendar words in the
     /// unit text of a quantity without a code match the singular ones.</param>
+    /// <param name="metricService">The UCUM service that converts between units.</param>
     /// <param name="left">The value of this quantity.</param>
     /// <param name="right">The value of the other quantity, in the same unit as <paramref name="left"/>.</param>
     /// <remarks>This follows the reference (Java) engine: quantities with the same unit are compared as-is, where a
@@ -292,7 +310,7 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
     /// durations with the same unit after normalization.</remarks>
     /// <param name="leftIsLarger">When the values had different units and one of them was converted: whether this quantity had the larger unit; otherwise null.</param>
     private bool tryGetComparableValues(Quantity other, QuantityComparison comparisonType, bool forOrdering,
-        out decimal left, out decimal right, out bool? leftIsLarger)
+        IMetricService metricService, out decimal left, out decimal right, out bool? leftIsLarger)
     {
         left = Value;
         right = other.Value;
@@ -319,7 +337,7 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
         // Comparing calendar durations with UCUM durations follows its own rules, see normalizeDurationToUcum().
         if (IsCalendarDuration || other.IsCalendarDuration) return false;
 
-        if (!isUcumCoded(l) || !isUcumCoded(r) || !tryGetLargerUcumUnit(l.Unit, r.Unit, out var lIsLarger))
+        if (!isUcumCoded(l) || !isUcumCoded(r) || !tryGetLargerUcumUnit(metricService, l.Unit, r.Unit, out var lIsLarger))
             return false;
 
         // Express the operand with the larger unit in the smaller unit, so no precision is lost. If that
@@ -327,14 +345,14 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
         leftIsLarger = lIsLarger;
         var (large, small) = lIsLarger ? (l, r) : (r, l);
 
-        if (tryConvertUcum(large.Value, large.Unit, small.Unit, out var largeInSmallUnit))
+        if (tryConvertUcum(metricService, large.Value, large.Unit, small.Unit, out var largeInSmallUnit))
         {
             if (lIsLarger) left = largeInSmallUnit;
             else right = largeInSmallUnit;
             return true;
         }
 
-        if (tryConvertUcum(small.Value, small.Unit, large.Unit, out var smallInLargeUnit))
+        if (tryConvertUcum(metricService, small.Value, small.Unit, large.Unit, out var smallInLargeUnit))
         {
             if (lIsLarger) right = smallInLargeUnit;
             else left = smallInLargeUnit;
@@ -354,7 +372,7 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
     /// Determines whether the units of two quantities are comparable, following the reference (Java) engine's comparable():
     /// both need a unit code from the same system, and the codes must be the same, or UCUM codes of the same dimension.
     /// </summary>
-    internal bool IsComparableTo(Quantity other)
+    internal bool IsComparableTo(Quantity other, IMetricService? metricService = null)
     {
         var (ls, lu) = unitCode(this);
         var (rs, ru) = unitCode(other);
@@ -362,7 +380,7 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
         if (ls is null || rs is null || ls != rs) return false;
         if (lu == ru) return true;
 
-        return ls == UCUM && tryGetLargerUcumUnit(lu, ru, out _);
+        return ls == UCUM && tryGetLargerUcumUnit(metricService ?? DefaultMetricService, lu, ru, out _);
 
         static (string? system, string unit) unitCode(Quantity q)
         {
@@ -411,25 +429,25 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
     /// Determines which of two UCUM units is the larger one, by converting 1 of the one unit into the other.
     /// Fails when the units cannot be converted into each other.
     /// </summary>
-    private static bool tryGetLargerUcumUnit(string leftUnit, string rightUnit, out bool leftIsLarger)
+    private static bool tryGetLargerUcumUnit(IMetricService metricService, string leftUnit, string rightUnit, out bool leftIsLarger)
     {
         leftIsLarger = false;
 
         // The UCUM library's TryConvertTo() does not check that the units have the same dimension: it happily converts
         // 'm' to 'm2', or 's' to 'Hz'. So first check that both units have the same canonical unit.
-        if (!tryGetCanonicalUcumUnit(leftUnit, out var leftCanonical) || !tryGetCanonicalUcumUnit(rightUnit, out var rightCanonical)
+        if (!tryGetCanonicalUcumUnit(metricService, leftUnit, out var leftCanonical) || !tryGetCanonicalUcumUnit(metricService, rightUnit, out var rightCanonical)
             || leftCanonical != rightCanonical)
             return false;
 
         // When 1 of the larger unit does not fit in a decimal when expressed in the smaller one (e.g. 'Ym' in 'ym'),
         // the conversion the other way round still works.
-        if (tryConvertUcum(1m, leftUnit, rightUnit, out var leftInRightUnit))
+        if (tryConvertUcum(metricService, 1m, leftUnit, rightUnit, out var leftInRightUnit))
         {
             leftIsLarger = leftInRightUnit >= 1;
             return true;
         }
 
-        if (tryConvertUcum(1m, rightUnit, leftUnit, out var rightInLeftUnit))
+        if (tryConvertUcum(metricService, 1m, rightUnit, leftUnit, out var rightInLeftUnit))
         {
             leftIsLarger = rightInLeftUnit < 1;
             return true;
@@ -438,14 +456,13 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
         return false;
     }
 
-    private static bool tryGetCanonicalUcumUnit(string unit, [NotNullWhen(true)] out string? canonicalUnit)
+    private static bool tryGetCanonicalUcumUnit(IMetricService metricService, string unit, [NotNullWhen(true)] out string? canonicalUnit)
     {
         canonicalUnit = null;
 
         try
         {
-            if (global::Fhir.Metrics.MetricServiceExtensions.TryCanonicalize(global::Fhir.Metrics.FhirMetricService.Instance.Value,
-                    (1m, forUcumLibrary(unit), UCUM), out var canonical) && canonical is { } c)
+            if (metricService.TryCanonicalize((1m, forUcumLibrary(unit), UCUM), out var canonical) && canonical is { } c)
             {
                 // The library represents a dimensionless canonical unit both as '1' and as no unit.
                 canonicalUnit = string.IsNullOrEmpty(c.Item2) ? UCUM_UNIT : c.Item2;
@@ -463,14 +480,13 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
     /// <summary>
     /// Converts a value from one UCUM unit to another, using the UCUM library.
     /// </summary>
-    private static bool tryConvertUcum(decimal value, string fromUnit, string toUnit, out decimal result)
+    private static bool tryConvertUcum(IMetricService metricService, decimal value, string fromUnit, string toUnit, out decimal result)
     {
         result = default;
 
         try
         {
-            if (global::Fhir.Metrics.MetricServiceExtensions.TryConvertTo(global::Fhir.Metrics.FhirMetricService.Instance.Value,
-                    (value, forUcumLibrary(fromUnit), UCUM), forUcumLibrary(toUnit), out var converted)
+            if (metricService.TryConvertTo((value, forUcumLibrary(fromUnit), UCUM), forUcumLibrary(toUnit), out var converted)
                 && converted is { } c)
             {
                 result = c.Item1;
@@ -522,11 +538,11 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
     /// <remarks>Quantities with the same unit are compared directly. Otherwise, UCUM quantities with the same dimension
     /// are compared in the unit of the least precise value, rounded to its precision: 4 'g' is precise to the gram, so
     /// 4 'g' ~ 4040 'mg' is true (4.04 g rounds to 4 g), while 4 'g' ~ 4600 'mg' is false.</remarks>
-    private bool isEquivalentTo(Quantity other)
+    private bool isEquivalentTo(Quantity other, IMetricService metricService)
     {
         if (HasCode != other.HasCode) return false;
 
-        if (!tryGetComparableValues(other, CQL_EQUIVALENCE_COMPARISON, forOrdering: false, out var left, out var right, out var leftIsCoarse))
+        if (!tryGetComparableValues(other, CQL_EQUIVALENCE_COMPARISON, forOrdering: false, metricService, out var left, out var right, out var leftIsCoarse))
             return false;
 
         // The same unit (possibly after normalizing durations): plain Decimal equivalence.
@@ -536,7 +552,7 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
         // Different UCUM units: one value was expressed in the smaller unit of the two.
         // The ratio is the number of fine units in one coarse unit.
         var (coarseUnit, fineUnit) = leftIsCoarse.Value ? (Unit, other.Unit) : (other.Unit, Unit);
-        if (!tryConvertUcum(1m, coarseUnit, fineUnit, out var ratio)) return false;
+        if (!tryConvertUcum(metricService, 1m, coarseUnit, fineUnit, out var ratio)) return false;
 
         var (coarse, fine) = leftIsCoarse.Value ? (Value, other.Value) : (other.Value, Value);
         var coarseScale = Decimal.Scale(coarse, ignoreTrailingZeroes: true);
@@ -587,15 +603,30 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
 
     public override string ToString() => $"{Value.ToString(CultureInfo.InvariantCulture)} '{Unit}'";
 
-    bool? ICqlEquatable.IsEqualTo(Any? other) =>
-        other is not null && TryEquals(other, CQL_EQUALS_COMPARISON, out var result) ? result: null;
+    bool? ICqlEquatable.IsEqualTo(Any? other) => IsEqualTo(other, DefaultMetricService);
 
+    bool ICqlEquatable.IsEquivalentTo(Any? other) => IsEquivalentTo(other, DefaultMetricService);
+
+    int? ICqlOrderable.CompareTo(Any? other) => CompareTo(other, DefaultMetricService);
+
+    /// <summary>
+    /// <see cref="ICqlEquatable.IsEqualTo(Any?)"/>, using the given UCUM service to convert between units.
+    /// </summary>
+    internal bool? IsEqualTo(Any? other, IMetricService metricService) =>
+        other is not null && TryEquals(other, CQL_EQUALS_COMPARISON, metricService, out var result) ? result : null;
+
+    /// <summary>
+    /// <see cref="ICqlEquatable.IsEquivalentTo(Any?)"/>, using the given UCUM service to convert between units.
+    /// </summary>
     // Note that, in contrast to equals, this will return false if operators cannot be compared (as described by the spec)
-    bool ICqlEquatable.IsEquivalentTo(Any? other) =>
-        other is Quantity q && isEquivalentTo(q);
+    internal bool IsEquivalentTo(Any? other, IMetricService metricService) =>
+        other is Quantity q && isEquivalentTo(q, metricService);
 
-    int? ICqlOrderable.CompareTo(Any? other) =>
-        other is not null && TryCompareTo(other, out var result)
+    /// <summary>
+    /// <see cref="ICqlOrderable.CompareTo(Any?)"/>, using the given UCUM service to convert between units.
+    /// </summary>
+    internal int? CompareTo(Any? other, IMetricService metricService) =>
+        other is not null && TryCompareTo(other, CQL_EQUIVALENCE_COMPARISON, metricService, out var result)
             ? result
             : null;
 
@@ -628,7 +659,11 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
     /// part of the result.</para>
     /// </remarks>
     internal static bool TryMultiply(Quantity left, Quantity right, [NotNullWhen(true)] out Quantity? result) =>
-        tryCalculate(left, right, multiply: true, out result);
+        TryMultiply(left, right, DefaultMetricService, out result);
+
+    /// <inheritdoc cref="TryMultiply(Quantity, Quantity, out Quantity?)"/>
+    internal static bool TryMultiply(Quantity left, Quantity right, IMetricService metricService, [NotNullWhen(true)] out Quantity? result) =>
+        tryCalculate(left, right, multiply: true, metricService, out result);
 
     /// <summary>
     /// Divides two quantities, as defined by the FHIRPath <c>/</c> operator.
@@ -643,9 +678,17 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
     /// <see cref="TryMultiply(Quantity, Quantity, out Quantity?)"/>: in these cases <c>false</c> is returned.</para>
     /// </remarks>
     internal static bool TryDivide(Quantity left, Quantity right, [NotNullWhen(true)] out Quantity? result) =>
-        tryCalculate(left, right, multiply: false, out result);
+        TryDivide(left, right, DefaultMetricService, out result);
 
-    private static IMetricService MetricService => FhirMetricService.Instance.Value;
+    /// <inheritdoc cref="TryDivide(Quantity, Quantity, out Quantity?)"/>
+    internal static bool TryDivide(Quantity left, Quantity right, IMetricService metricService, [NotNullWhen(true)] out Quantity? result) =>
+        tryCalculate(left, right, multiply: false, metricService, out result);
+
+    /// <summary>
+    /// The UCUM service that is used when none is given: the one from Fhir.Metrics. FHIRPath can use another one,
+    /// see <see cref="Hl7.FhirPath.EvaluationContext.MetricService"/>.
+    /// </summary>
+    internal static IMetricService DefaultMetricService => FhirMetricService.Instance.Value;
 
     private static readonly Regex UNITY_COMPONENT_REGEX = new(@"^1(-?[0-9]+)?$", RegexOptions.Compiled);
 
@@ -662,7 +705,8 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
         return components.Length == 0 ? UCUM_UNIT : string.Join(".", components);
     }
 
-    private static bool tryCalculate(Quantity left, Quantity right, bool multiply, [NotNullWhen(true)] out Quantity? result)
+    private static bool tryCalculate(Quantity left, Quantity right, bool multiply, IMetricService metricService,
+        [NotNullWhen(true)] out Quantity? result)
     {
         if (left is null) throw new ArgumentNullException(nameof(left));
         if (right is null) throw new ArgumentNullException(nameof(right));
@@ -690,8 +734,8 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
 
             (decimal, string, string?) l = (left.Value, leftUnit, UCUM), r = (right.Value, rightUnit, UCUM);
             var success = multiply
-                ? MetricService.TryMultiply(l, r, out var calculated)
-                : MetricService.TryDivide(l, r, out calculated);
+                ? metricService.TryMultiply(l, r, out var calculated)
+                : metricService.TryDivide(l, r, out calculated);
             if (!success || calculated is not { } c) return false;
 
             // The service converts to canonical units, so a non-zero result can become zero when it is too small for

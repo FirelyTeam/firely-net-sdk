@@ -1,4 +1,5 @@
-﻿using Hl7.Fhir.ElementModel;
+﻿using Fhir.Metrics;
+using Hl7.Fhir.ElementModel;
 using Hl7.Fhir.Model;
 using System;
 using System.Collections.Generic;
@@ -69,6 +70,21 @@ public class EvaluationContext
     /// Gets or sets the tracer used for capturing debug information during evaluation
     /// </summary>
     public IDebugTracer? DebugTracer { get; set; }
+
+    /// <summary>
+    /// The UCUM service that converts between units when quantities are compared, multiplied or divided. When this is
+    /// <c>null</c> (the default), the <see cref="FhirMetricService"/> from Fhir.Metrics is used.
+    /// </summary>
+    /// <remarks>
+    /// <para>The service must have exact value semantics: it must not round values to their significant figures. For
+    /// example, the default <c>FirelyMetricService.Instance</c> of Firely.UCUM uses significant figures, so it treats
+    /// 1 'kg' as equal to 999 'g', which breaks the FHIRPath <c>=</c> operator; use its
+    /// <c>FirelyMetricService.ExactInstance</c> instead.</para>
+    /// <para>The service is only used while evaluating a FHIRPath expression with this context. Other code, like the
+    /// operators of <see cref="Hl7.Fhir.ElementModel.Types.Quantity"/>, always uses the default service.</para>
+    /// </remarks>
+    [CLSCompliant(false)] // Fhir.Metrics is not marked as CLS-compliant
+    public IMetricService? MetricService { get; set; }
 }
 
 public static class EvaluationContextExtensions

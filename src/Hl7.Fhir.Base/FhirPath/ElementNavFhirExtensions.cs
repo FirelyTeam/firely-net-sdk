@@ -67,7 +67,7 @@ namespace Hl7.Fhir.FhirPath
             t.Add("highBoundary", (P.Any a) => HighBoundary(a, null), doNullProp: false);
 
             //https://github.com/hapifhir/org.hl7.fhir.core/blob/master/org.hl7.fhir.r5/src/main/java/org/hl7/fhir/r5/utils/FHIRPathEngine.java
-            t.Add("comparable", (P.Quantity l, P.Quantity r) => Comparable(l, r), doNullProp: false);
+            t.Add("comparable", (P.Quantity l, P.Quantity r, EvaluationContext ctx) => Comparable(l, r, ctx?.MetricService), doNullProp: false);
 
             return t;
 
@@ -236,9 +236,11 @@ namespace Hl7.Fhir.FhirPath
         /// </summary>
         /// <param name="l"></param>
         /// <param name="r"></param>
+        /// <param name="metricService">The UCUM service that determines whether units have the same dimension, or null for the default service.</param>
         /// <returns></returns>
         /// <remarks>Follows the reference (Java) engine: both need a unit code from the same system, see <see cref="P.Quantity.IsComparableTo"/>.</remarks>
-        internal static bool Comparable(P.Quantity? l, P.Quantity? r) => l is not null && r is not null && l.IsComparableTo(r);
+        internal static bool Comparable(P.Quantity? l, P.Quantity? r, global::Fhir.Metrics.IMetricService? metricService = null) =>
+            l is not null && r is not null && l.IsComparableTo(r, metricService);
 
         /// <summary>
         /// When invoked on a single code-valued element, returns true if the code is a member of the given valueset. 

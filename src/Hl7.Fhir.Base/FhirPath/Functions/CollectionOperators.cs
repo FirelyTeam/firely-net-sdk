@@ -6,6 +6,7 @@
  * available at https://raw.githubusercontent.com/FirelyTeam/firely-net-sdk/master/LICENSE
  */
 
+using Fhir.Metrics;
 using Hl7.Fhir.ElementModel;
 using Hl7.Fhir.Model;
 using Hl7.Fhir.Utility;
@@ -38,8 +39,13 @@ namespace Hl7.FhirPath.Functions
             ? throw Error.InvalidOperation($"Operator {nameof(Not)} is not applicable for collections with more than one item.")
             : !focus.BooleanEval().Value;
         
+        // The metricService is the UCUM service that is used to compare quantities (see EvaluationContext.MetricService),
+        // where null is the default service.
         public static IEnumerable<PocoNode> DistinctUnion(this IEnumerable<PocoNode> a, IEnumerable<PocoNode> b)
-            => a.Union<PocoNode>(b, EqualityOperators.TypedElementEqualityComparer);
+            => a.DistinctUnion(b, metricService: null);
+
+        public static IEnumerable<PocoNode> DistinctUnion(this IEnumerable<PocoNode> a, IEnumerable<PocoNode> b, IMetricService metricService)
+            => a.Union<PocoNode>(b, EqualityOperators.GetTypedElementEqualityComparer(metricService));
 
         public static IEnumerable<PocoNode> Item(this IEnumerable<PocoNode> focus, int index)
             => focus.Skip(index).Take(1);
@@ -51,29 +57,48 @@ namespace Hl7.FhirPath.Functions
             => focus.Skip(1);
 
         public static bool Contains(this IEnumerable<PocoNode> focus, PocoNode value)
-            => focus.Contains(value, EqualityOperators.TypedElementEqualityComparer);
+            => focus.Contains(value, metricService: null);
+
+        public static bool Contains(this IEnumerable<PocoNode> focus, PocoNode value, IMetricService metricService)
+            => focus.Contains(value, EqualityOperators.GetTypedElementEqualityComparer(metricService));
         
         public static IEnumerable<PocoNode> Distinct(this IEnumerable<PocoNode> focus)
-            => focus.Distinct<PocoNode>(EqualityOperators.TypedElementEqualityComparer);
+            => focus.Distinct(metricService: null);
+
+        public static IEnumerable<PocoNode> Distinct(this IEnumerable<PocoNode> focus, IMetricService metricService)
+            => focus.Distinct<PocoNode>(EqualityOperators.GetTypedElementEqualityComparer(metricService));
 
         public static bool IsDistinct(this IEnumerable<PocoNode> focus)
-            => focus.Distinct(EqualityOperators.TypedElementEqualityComparer).Count() == focus.Count();
+            => focus.IsDistinct(metricService: null);
+
+        public static bool IsDistinct(this IEnumerable<PocoNode> focus, IMetricService metricService)
+            => focus.Distinct(EqualityOperators.GetTypedElementEqualityComparer(metricService)).Count() == focus.Count();
 
         public static bool SubsetOf(this IEnumerable<PocoNode> focus, IEnumerable<PocoNode> other)
-            => focus.All(fitem => other.Contains(fitem));
+            => focus.SubsetOf(other, metricService: null);
+
+        public static bool SubsetOf(this IEnumerable<PocoNode> focus, IEnumerable<PocoNode> other, IMetricService metricService)
+            => focus.All(fitem => other.Contains(fitem, metricService));
         
         public static IEnumerable<PocoNode> Intersect(this IEnumerable<PocoNode> focus, IEnumerable<PocoNode> other)
-            => focus.Intersect<PocoNode>(other, EqualityOperators.TypedElementEqualityComparer);
+            => focus.Intersect(other, metricService: null);
+
+        public static IEnumerable<PocoNode> Intersect(this IEnumerable<PocoNode> focus, IEnumerable<PocoNode> other, IMetricService metricService)
+            => focus.Intersect<PocoNode>(other, EqualityOperators.GetTypedElementEqualityComparer(metricService));
 
         public static IEnumerable<PocoNode> Exclude(this IEnumerable<PocoNode> focus, IEnumerable<PocoNode> other)
-            => focus.Where(f => !other.Contains(f));
+            => focus.Exclude(other, metricService: null);
 
-        public static int IndexOf(this IEnumerable<PocoNode> focus, PocoNode item, int start = 0)
+        public static IEnumerable<PocoNode> Exclude(this IEnumerable<PocoNode> focus, IEnumerable<PocoNode> other, IMetricService metricService)
+            => focus.Where(f => !other.Contains(f, metricService));
+
+        public static int IndexOf(this IEnumerable<PocoNode> focus, PocoNode item, int start = 0, IMetricService metricService = null)
         {
+            var comparer = EqualityOperators.GetTypedElementEqualityComparer(metricService);
             var typedElements = focus as PocoNode[] ?? focus.ToArray();
             for (int i = start; i < typedElements.Length; i++)
             {
-                if (EqualityOperators.TypedElementEqualityComparer.Equals(typedElements[i], item))
+                if (comparer.Equals(typedElements[i], item))
                 {
                     return i;
                 }
@@ -81,13 +106,14 @@ namespace Hl7.FhirPath.Functions
             return -1;
         }
 
-        public static int LastIndexOf(this IEnumerable<PocoNode> focus, PocoNode item, int to = -1)
+        public static int LastIndexOf(this IEnumerable<PocoNode> focus, PocoNode item, int to = -1, IMetricService metricService = null)
         {
+            var comparer = EqualityOperators.GetTypedElementEqualityComparer(metricService);
             var typedElements = focus as PocoNode[] ?? focus.ToArray();
             to = to < 0 ? typedElements.Count() - 1 : to;
             for (int i = to; i >= 0; i--)
             {
-                if (EqualityOperators.TypedElementEqualityComparer.Equals(typedElements[i], item))
+                if (comparer.Equals(typedElements[i], item))
                 {
                     return i;
                 }
