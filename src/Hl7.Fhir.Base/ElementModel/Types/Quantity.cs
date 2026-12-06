@@ -433,8 +433,9 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
     {
         leftIsLarger = false;
 
-        // The UCUM library's TryConvertTo() does not check that the units have the same dimension: it happily converts
-        // 'm' to 'm2', or 's' to 'Hz'. So first check that both units have the same canonical unit.
+        // The TryConvertTo() of the default UCUM service (Fhir.Metrics) does not check that the units have the same
+        // dimension: it happily converts 'm' to 'm2', or 's' to 'Hz'. So first check that both units have the same
+        // canonical unit.
         if (!tryGetCanonicalUcumUnit(metricService, leftUnit, out var leftCanonical) || !tryGetCanonicalUcumUnit(metricService, rightUnit, out var rightCanonical)
             || leftCanonical != rightCanonical)
             return false;

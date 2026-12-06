@@ -94,6 +94,50 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
             (result.Value, result.Unit).Should().Be((expectedQuantity.Value, expectedQuantity.Unit));
         }
 
+        /// <summary>
+        /// A UCUM service that throws for every call.
+        /// </summary>
+        private sealed class ThrowingMetricService : IMetricService
+        {
+            private static System.InvalidOperationException failure() => new("UCUM service failure");
+
+            public bool TryCanonicalize((string, string, string?) quantity, [NotNullWhen(true)] out (string, string, string?)? canonicalized) => throw failure();
+            public bool TryDivide((string, string, string?) quantity, (string, string, string?) divisor, [NotNullWhen(true)] out (string, string, string?)? result) => throw failure();
+            public bool TryMultiply((string, string, string?) quantity, (string, string, string?) multiplier, [NotNullWhen(true)] out (string, string, string?)? result) => throw failure();
+            public bool TryCompare((string, string, string?) quantity, (string, string, string?) other, [NotNullWhen(true)] out int? result) => throw failure();
+            public bool TryConvertTo((string, string, string?) quantity, string targetUnit, [NotNullWhen(true)] out (string, string, string?)? converted) => throw failure();
+            public bool TrySubtract((string, string, string?) quantity, (string, string, string?) subtrahend, [NotNullWhen(true)] out (string, string, string?)? result) => throw failure();
+            public bool TryAdd((string, string, string?) quantity, (string, string, string?) addend, [NotNullWhen(true)] out (string, string, string?)? result) => throw failure();
+        }
+
+        [TestMethod]
+        public void ExceptionsOfTheServiceMakeTheOperationImpossible()
+        {
+            // As documented on EvaluationContext.MetricService: an exception means the units cannot be converted.
+            var service = new ThrowingMetricService();
+            eval("1 'mg' = 1 'g'", service).Should().BeNull();
+            eval("2 'mg' * 3 'm'", service).Should().BeNull();
+
+            // Quantities in the same unit are compared without the service.
+            eval("1 'mg' = 1 'mg'", service).Should().Be(true);
+        }
+
+        [TestMethod]
+        public void ConcurrentEvaluationsKeepTheirOwnService()
+        {
+            var service = new MilligramIsOtherUnitMetricService();
+            var mismatches = 0;
+
+            System.Threading.Tasks.Parallel.For(0, 2000, i =>
+            {
+                var withService = i % 2 == 0;
+                var result = eval("1 'mg' = 1 'kg'", withService ? service : null);
+                if (!Equals(result, withService)) Interlocked.Increment(ref mismatches);
+            });
+
+            mismatches.Should().Be(0);
+        }
+
         [TestMethod]
         public void MetricServiceIsNullByDefault()
         {
@@ -139,6 +183,7 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
         [DataRow("(1 'mg').all($this = 1 'kg')", false, true)]
         [DataRow("(1 'mg').select($this = 1 'kg')", false, true)]
         [DataRow("(1 'kg').aggregate($total and ($this = 1 'mg'), true)", false, true)]
+        [DataRow("defineVariable('x', 1 'mg').select(%x = 1 'kg')", false, true)]
         public void UsesMetricServiceOfContext(string expression, bool expectedByDefault, bool expectedWithService)
         {
             var service = new MilligramIsOtherUnitMetricService();

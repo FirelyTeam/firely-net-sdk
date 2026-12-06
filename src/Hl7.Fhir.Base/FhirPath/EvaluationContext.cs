@@ -76,10 +76,11 @@ public class EvaluationContext
     /// <c>null</c> (the default), the <see cref="FhirMetricService"/> from Fhir.Metrics is used.
     /// </summary>
     /// <remarks>
-    /// <para>The service must have exact value semantics: it must not round values to their significant figures. For
-    /// example, the default <c>FirelyMetricService.Instance</c> of Firely.UCUM uses significant figures, so it treats
-    /// 1 'kg' as equal to 999 'g', which breaks the FHIRPath <c>=</c> operator; use its
-    /// <c>FirelyMetricService.ExactInstance</c> instead.</para>
+    /// <para>The service must have exact value semantics: it must not round values to their significant figures. A
+    /// service that does (and so treats 1 'kg' as equal to 999 'g') breaks the FHIRPath <c>=</c> operator.</para>
+    /// <para>The results of <c>*</c> and <c>/</c> are in the canonical units of the service, so their spelling (like
+    /// 'g.m-1' or 'm-1.g') depends on the service. When the service throws an exception for a unit or a calculation, the
+    /// operation is treated as not possible: comparisons and arithmetic give an empty result.</para>
     /// <para>The service is only used while evaluating a FHIRPath expression with this context. Other code, like the
     /// operators of <see cref="Hl7.Fhir.ElementModel.Types.Quantity"/>, always uses the default service.</para>
     /// </remarks>

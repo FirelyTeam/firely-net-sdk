@@ -78,7 +78,10 @@ namespace Hl7.FhirPath.Functions
             => focus.SubsetOf(other, metricService: null);
 
         public static bool SubsetOf(this IEnumerable<PocoNode> focus, IEnumerable<PocoNode> other, IMetricService metricService)
-            => focus.All(fitem => other.Contains(fitem, metricService));
+        {
+            var comparer = EqualityOperators.GetTypedElementEqualityComparer(metricService);
+            return focus.All(fitem => other.Contains(fitem, comparer));
+        }
         
         public static IEnumerable<PocoNode> Intersect(this IEnumerable<PocoNode> focus, IEnumerable<PocoNode> other)
             => focus.Intersect(other, metricService: null);
@@ -90,7 +93,10 @@ namespace Hl7.FhirPath.Functions
             => focus.Exclude(other, metricService: null);
 
         public static IEnumerable<PocoNode> Exclude(this IEnumerable<PocoNode> focus, IEnumerable<PocoNode> other, IMetricService metricService)
-            => focus.Where(f => !other.Contains(f, metricService));
+        {
+            var comparer = EqualityOperators.GetTypedElementEqualityComparer(metricService);
+            return focus.Where(f => !other.Contains(f, comparer));
+        }
 
         public static int IndexOf(this IEnumerable<PocoNode> focus, PocoNode item, int start = 0, IMetricService metricService = null)
         {
