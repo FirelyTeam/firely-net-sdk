@@ -523,17 +523,52 @@ namespace HL7.FhirPath.Tests
         [DataRow("(-12345678901234567.89).truncate()", "-12345678901234567")]
         [DataRow("0.999999999999999999999.truncate()", "0")]
         [DataRow("(-0.999999999999999999999).truncate()", "0")]
+        [DataRow("(-2.9999999999999999999999999).truncate()", "-2")]
         [DataRow("79228162514264337593543950335.0.truncate()", "79228162514264337593543950335")]
         [DataRow("(-79228162514264337593543950335.0).truncate()", "-79228162514264337593543950335")]
         [DataRow("1.5.truncate()", "1")]
+        [DataRow("101.truncate()", "101")]
         public void TruncateKeepsDecimalPrecision(string expression, string expected)
         {
-            ITypedElement dummy = ElementNode.ForPrimitive(true);
+            PocoNode dummy = PocoNode.ForPrimitive<FhirBoolean>(true);
 
             var result = dummy.Scalar(expression);
 
-            Convert.ToDecimal(result, System.Globalization.CultureInfo.InvariantCulture)
-                .Should().Be(decimal.Parse(expected, System.Globalization.CultureInfo.InvariantCulture));
+            // truncate() currently returns System.Decimal; the spec says Integer, see #3778.
+            result.Should().BeOfType<decimal>()
+                .Which.Should().Be(decimal.Parse(expected, System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        [TestMethod]
+        [DataRow("(-0.999999999999999999999).truncate().toString() = '0'")]
+        [DataRow("(-0.5).truncate().toString() = '0'")]
+        [DataRow("12345678901234567.89.truncate().toString() = '12345678901234567'")]
+        public void TruncateResultText(string expression)
+        {
+            PocoNode dummy = PocoNode.ForPrimitive<FhirBoolean>(true);
+
+            dummy.IsBoolean(expression, true).Should().BeTrue();
+        }
+
+        public static IEnumerable<object[]> TruncateFhirTypedInputTestcases() =>
+            new (PrimitiveType input, decimal expected)[]
+            {
+                (new FhirDecimal(-12345678901234567.89m), -12345678901234567m),
+                (new FhirDecimal(0.999999999999999999999m), 0m),
+                (new Integer(-42), -42m),
+                (new PositiveInt(7), 7m),
+                (new Integer64(9007199254740993L), 9007199254740993m),
+            }.Select(t => new object[] { t.input, t.expected });
+
+        // Pins the current System.Decimal result; update when #3778 makes truncate() return Integer.
+        [TestMethod]
+        [DynamicData(nameof(TruncateFhirTypedInputTestcases))]
+        public void TruncateOnFhirTypedInput(PrimitiveType input, decimal expected)
+        {
+            var node = input.ToTypedElement(ModelInspector.Base);
+
+            node.Scalar("truncate()").Should().BeOfType<decimal>()
+                .Which.Should().Be(expected);
         }
 
         [TestMethod]
