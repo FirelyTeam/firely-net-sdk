@@ -279,6 +279,10 @@ namespace Hl7.Fhir.Support.Tests
         [DataRow("1.587.highBoundary(-1)")]
         [DataRow("1.587 'cm'.lowBoundary(29)")]
         [DataRow("1.lowBoundary(17)")]
+        // an integer or long with a long precision
+        [DataRow("12.lowBoundary((-1).toLong())")]
+        [DataRow("12.highBoundary(999.toLong())")]
+        [DataRow("12.toLong().lowBoundary(17)")]
         [DataRow("1.5 'kg'.highBoundary(-1)")]
         public void UnsupportedDecimalBoundaryIsEmpty(string expression)
         {
