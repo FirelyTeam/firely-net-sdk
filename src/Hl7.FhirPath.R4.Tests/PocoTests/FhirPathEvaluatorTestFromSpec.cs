@@ -212,6 +212,10 @@ namespace Hl7.FhirPath.R4.Tests
             "HighBoundaryDecimalExponent1", "HighBoundaryDecimalExponent2", "HighBoundaryDecimalExponent4",
             "HighBoundaryDecimalExponent5",
 
+            // Deliberate deviation: the FHIRPath spec (round()) says a negative precision is an error, while this test (in
+            // the R4 and R5 suites) and the Java reference engine expect an empty result. We follow the spec.
+            "testNegativeRoundPrecision",
+
             // lowBoundary()/highBoundary() on dateTime/time: millisecond precision and timezone boundaries (+14:00/-12:00)
             "LowBoundaryDateTimeMillisecond1", "LowBoundaryDateTimeMillisecond2", "LowBoundaryTimeMillisecond",
             "HighBoundaryDateTimeMillisecond1", "HighBoundaryDateTimeMillisecond3", "testPeriodInvariantNew",
