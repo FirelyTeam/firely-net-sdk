@@ -100,6 +100,20 @@ public class Decimal(decimal value = 0) : Any, IComparable, ICqlEquatable, ICqlO
 
 
     /// <summary>
+    /// The maximum precision (number of decimal places) supported by <c>round()</c>, which is the maximum scale of
+    /// <see cref="decimal"/>.
+    /// </summary>
+    internal const int MAX_ROUND_PRECISION = 28;
+
+    /// <summary>
+    /// Whether the given precision can be used for <c>round()</c>: from 0 up to <see cref="MAX_ROUND_PRECISION"/>.
+    /// A negative precision is an error (FHIRPath specification, <c>round()</c>); a precision beyond
+    /// <see cref="MAX_ROUND_PRECISION"/> gives an empty result, as the FHIRPath conformance tests expect. (The Java
+    /// reference engine's upper limit is 999, as it is not bound by the scale of <see cref="decimal"/>.)
+    /// </summary>
+    internal static bool IsSupportedRoundPrecision(long precision) => precision is >= 0 and <= MAX_ROUND_PRECISION;
+
+    /// <summary>
     /// Calculates the scale of a decimal, which is the number of digits after the decimal separator.
     /// </summary>
     /// <param name="d"></param>

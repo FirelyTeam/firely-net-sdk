@@ -186,7 +186,7 @@ public static class SymbolTableInit
         t.Add("ln", (decimal f) => Math.Log((double)f), doNullProp: true);
         t.Add("log", (decimal f, decimal @base) => Math.Log((double)f, (double)@base), doNullProp: true);
         t.Add("power", (decimal f, decimal exponent) => f.Power(exponent), doNullProp: true);
-        t.Add("round", (decimal f, long precision) => Math.Round(f, (int)precision), doNullProp: true);
+        t.Add("round", (decimal f, long precision) => round(f, precision), doNullProp: true);
         t.Add("round", (decimal f) => Math.Round(f), doNullProp: true);
         t.Add("sqrt", (decimal f) => f.Sqrt(), doNullProp: true);
         t.Add("truncate", (decimal f) => Math.Truncate((double)f), doNullProp: true);
@@ -240,6 +240,16 @@ public static class SymbolTableInit
         t.Add("builtin.corevsurl", (object f, string id) => getCoreValueSetUrl(id));
 
         return t;
+
+        // The spec requires a precision >= 0 ("or the evaluation will end and signal an error"). A precision beyond what
+        // a decimal can hold gives an empty result, as the conformance tests expect.
+        static decimal? round(decimal f, long precision)
+        {
+            if (precision < 0)
+                throw new InvalidOperationException($"The precision of round() must be 0 or more, but was {precision}.");
+
+            return P.Decimal.IsSupportedRoundPrecision(precision) ? Math.Round(f, (int)precision) : null;
+        }
     }
 
     /// <summary>
