@@ -182,7 +182,8 @@ namespace Hl7.FhirPath.R4.Tests
         /// <summary>
         /// Tests in the published suite that this engine currently does not pass, grouped by root cause.
         /// They are still run: a known failure that passes fails the test run, so the fix for a root cause
-        /// must remove its entries from this list.
+        /// must remove its entries from this list. A few entries are deliberate deviations, where the engine follows the
+        /// specification text over the test; their comments say so.
         /// </summary>
         private static readonly string[] IGNORE_TESTCASES =
         [
@@ -212,8 +213,8 @@ namespace Hl7.FhirPath.R4.Tests
             "HighBoundaryDecimalExponent1", "HighBoundaryDecimalExponent2", "HighBoundaryDecimalExponent4",
             "HighBoundaryDecimalExponent5",
 
-            // Deliberate deviation: the FHIRPath spec (round()) says a negative precision is an error, while this test (in
-            // the R4 and R5 suites) and the Java reference engine expect an empty result. We follow the spec.
+            // Deliberate deviation: the FHIRPath spec (round()) says a negative precision is an error, while this test
+            // (also in the upstream R5 suite) and the Java reference engine expect an empty result. We follow the spec.
             "testNegativeRoundPrecision",
 
             // lowBoundary()/highBoundary() on dateTime/time: millisecond precision and timezone boundaries (+14:00/-12:00)

@@ -524,6 +524,19 @@ namespace HL7.FhirPath.Tests
         }
 
         [TestMethod]
+        [DataRow("1.5.round(-1)")]
+        [DataRow("12.round(-1)")]
+        [DataRow("1.5.round((-1).toLong())")]
+        [DataRow("1.5.round('-4294967297'.toLong())")] // checked before the cast to int, so it cannot wrap around
+        public void RoundWithNegativePrecisionIsAnError(string expression)
+        {
+            PocoNode dummy = PocoNode.ForPrimitive<FhirBoolean>(true);
+
+            Action act = () => dummy.Select(expression).ToList();
+            act.Should().Throw<InvalidOperationException>().WithMessage("*precision of round() must be 0 or more*");
+        }
+
+        [TestMethod]
         public void TraceTest()
         {
             ITypedElement dummy = ElementNode.ForPrimitive(true);

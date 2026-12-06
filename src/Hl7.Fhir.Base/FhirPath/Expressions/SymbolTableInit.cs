@@ -243,10 +243,13 @@ public static class SymbolTableInit
 
         // The spec requires a precision >= 0 ("or the evaluation will end and signal an error"). A precision beyond what
         // a decimal can hold gives an empty result, as the conformance tests expect.
-        static decimal? round(decimal f, long precision) =>
-            precision < 0
-                ? throw new InvalidOperationException($"The precision of round() must be 0 or more, but was {precision}.")
-                : P.Decimal.IsSupportedRoundPrecision(precision) ? Math.Round(f, (int)precision) : null;
+        static decimal? round(decimal f, long precision)
+        {
+            if (precision < 0)
+                throw new InvalidOperationException($"The precision of round() must be 0 or more, but was {precision}.");
+
+            return P.Decimal.IsSupportedRoundPrecision(precision) ? Math.Round(f, (int)precision) : null;
+        }
     }
 
     /// <summary>
