@@ -307,7 +307,7 @@ public static class TerminologyServiceOperationExceptionExtensions
         /// </summary>
         /// <remarks>This is the $validate-code result counterpart of <see cref="SystemCannotBeInferred"/>.</remarks>
         public IssueComponent AddSystemCannotBeInferred(string details, params string[] expression) =>
-            result.addIssue(details, IssueSeverity.Error, IssueType.NotFound, TerminologyIssueType.CannotInfer, expression);
+            result.addIssue(details, IssueSeverity.Error, IssueType.CodeInvalid, TerminologyIssueType.CannotInfer, expression);
 
         /// <summary>
         /// Reports a remark about a display that does not make it invalid. This is a warning.

@@ -100,6 +100,7 @@ namespace Hl7.Fhir.Specification.Tests
         [DataRow("display-strict", OperationOutcome.IssueSeverity.Error, OperationOutcome.IssueType.Invalid, "invalid-display")]
         [DataRow("unprocessable", OperationOutcome.IssueSeverity.Error, OperationOutcome.IssueType.BusinessRule, "code-rule")]
         [DataRow("unresolvable", OperationOutcome.IssueSeverity.Error, OperationOutcome.IssueType.NotFound, "not-found")]
+        [DataRow("cannot-infer", OperationOutcome.IssueSeverity.Error, OperationOutcome.IssueType.CodeInvalid, "cannot-infer")]
         public void IssueHelpersUseTheIssueTypeOfTheirCause(string cause, OperationOutcome.IssueSeverity severity, OperationOutcome.IssueType issueType, string txIssueType)
         {
             var result = ValidateCodeResult.ForResult(false);
@@ -110,7 +111,9 @@ namespace Hl7.Fhir.Specification.Tests
                 "display" => result.AddInvalidDisplay("text", lenient: true),
                 "display-strict" => result.AddInvalidDisplay("text", lenient: false),
                 "unprocessable" => result.AddUnprocessableCodedParameter("text"),
-                _ => result.AddUnresolvable("text"),
+                "cannot-infer" => result.AddSystemCannotBeInferred("text"),
+                "unresolvable" => result.AddUnresolvable("text"),
+                _ => throw new System.ArgumentException(cause),
             };
 
             issue.Severity.Should().Be(severity);
