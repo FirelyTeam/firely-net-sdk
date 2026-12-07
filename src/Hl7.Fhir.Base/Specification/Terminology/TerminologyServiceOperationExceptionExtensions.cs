@@ -8,7 +8,9 @@
 
 #nullable enable
 using Hl7.Fhir.Model;
+using Hl7.Fhir.Model.Tools;
 using Hl7.Fhir.Rest;
+using Hl7.Fhir.Utility;
 using System;
 using System.Net;
 using static Hl7.Fhir.Model.OperationOutcome;
@@ -26,23 +28,6 @@ namespace Hl7.Fhir.Specification.Terminology;
 /// </remarks>
 public static class TerminologyServiceOperationExceptionExtensions
 {
-    /// <summary>
-    /// These are codes from the Terminology Issue Type code system
-    /// (http://hl7.org/fhir/tools/CodeSystem/tx-issue-type)
-    /// See https://hl7.org/fhir/tools/0.8.0/CodeSystem-tx-issue-type.html.
-    /// </summary>
-    private static readonly Code NOT_FOUND = new("not-found");
-    private static readonly Code INVALID_DATA = new("invalid-data");
-    private static readonly Code INVALID_CODE = new("invalid-code");
-    private static readonly Code INVALID_DISPLAY = new("invalid-display");
-    private static readonly Code CANNOT_INFER = new("cannot-infer");
-    private static readonly Code CODE_RULE = new("code-rule");
-    private static readonly Code VS_INVALID = new("vs-invalid");
-    private static readonly Code NOT_IN_VS = new("not-in-vs");
-    private static readonly Code CODE_COMMENT = new("code-comment");
-
-    private const string TX_ISSUE_TYPE_SYSTEM = "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type";
-
     extension(FhirOperationException)
     {
         /// <summary>
@@ -63,7 +48,7 @@ public static class TerminologyServiceOperationExceptionExtensions
         /// </summary>
         public static FhirOperationException IncompleteCodedParameter(string details)
         {
-            var oo = createOutcome(details, IssueSeverity.Error, IssueType.Invalid, INVALID_DATA);
+            var oo = createOutcome(details, IssueSeverity.Error, IssueType.Invalid, TerminologyIssueType.InvalidData);
 
             // The invocation itself is invalid, processing has not started, so return BadRequest
             return new(details, HttpStatusCode.BadRequest, oo);
@@ -75,7 +60,7 @@ public static class TerminologyServiceOperationExceptionExtensions
         /// </summary>
         public static FhirOperationException CodeNotInSystem(string details)
         {
-            var oo = createOutcome(details, IssueSeverity.Error, IssueType.CodeInvalid, INVALID_CODE);
+            var oo = createOutcome(details, IssueSeverity.Error, IssueType.CodeInvalid, TerminologyIssueType.InvalidCode);
 
             // The invocation itself is invalid, processing has not started, so return BadRequest
             return new(details, HttpStatusCode.BadRequest, oo);
@@ -87,7 +72,7 @@ public static class TerminologyServiceOperationExceptionExtensions
         /// </summary>
         public static FhirOperationException SystemCannotBeInferred(string details)
         {
-            var oo = createOutcome(details, IssueSeverity.Error, IssueType.CodeInvalid, CANNOT_INFER);
+            var oo = createOutcome(details, IssueSeverity.Error, IssueType.CodeInvalid, TerminologyIssueType.CannotInfer);
 
             // The invocation itself is invalid, processing has not started, so return BadRequest
             return new(details, HttpStatusCode.BadRequest, oo);
@@ -98,7 +83,7 @@ public static class TerminologyServiceOperationExceptionExtensions
         /// </summary>
         public static FhirOperationException InvalidDisplay(string details)
         {
-            var oo = createOutcome(details, IssueSeverity.Error, IssueType.CodeInvalid, INVALID_DISPLAY);
+            var oo = createOutcome(details, IssueSeverity.Error, IssueType.CodeInvalid, TerminologyIssueType.InvalidDisplay);
 
             // The invocation itself is invalid, processing has not started, so return BadRequest
             return new(details, HttpStatusCode.BadRequest, oo);
@@ -111,7 +96,7 @@ public static class TerminologyServiceOperationExceptionExtensions
         /// <remarks>This is the same kind of error as <see cref="UnprocessableParameter"/>, but for coded parameters.</remarks>
         public static FhirOperationException UnprocessableCodedParameter(string details)
         {
-            var oo = createOutcome(details, IssueSeverity.Error, IssueType.BusinessRule, CODE_RULE);
+            var oo = createOutcome(details, IssueSeverity.Error, IssueType.BusinessRule, TerminologyIssueType.CodeRule);
 
             // The invocation itself is invalid, processing has not started, so return BadRequest
             return new(details, HttpStatusCode.BadRequest, oo);
@@ -136,7 +121,7 @@ public static class TerminologyServiceOperationExceptionExtensions
         /// </summary>
         public static FhirOperationException Unresolvable(string details)
         {
-            var oo = createOutcome(details, IssueSeverity.Error, IssueType.NotFound, NOT_FOUND);
+            var oo = createOutcome(details, IssueSeverity.Error, IssueType.NotFound, TerminologyIssueType.NotFound);
 
             // Processing has started, but we encounter a problem, so return UnprocessableEntity
             return new(details, HttpStatusCode.UnprocessableContent, oo);
@@ -148,7 +133,7 @@ public static class TerminologyServiceOperationExceptionExtensions
         /// </summary>
         public static FhirOperationException InvalidValueSet(string details)
         {
-            var oo = createOutcome(details, IssueSeverity.Error, IssueType.BusinessRule, VS_INVALID);
+            var oo = createOutcome(details, IssueSeverity.Error, IssueType.BusinessRule, TerminologyIssueType.VsInvalid);
 
             // Processing has started, but we encounter a problem, so return UnprocessableEntity
             return new(details, HttpStatusCode.UnprocessableContent, oo);
@@ -159,7 +144,7 @@ public static class TerminologyServiceOperationExceptionExtensions
         /// </summary>
         public static FhirOperationException TooCostly(string details)
         {
-            var oo = createOutcome(details, IssueSeverity.Error, IssueType.TooCostly);
+            var oo = createOutcome(details, IssueSeverity.Error, IssueType.TooCostly, TerminologyIssueType.TooCostly);
 
             // Processing has started, but we encounter a problem, so return UnprocessableEntity
             return new(details, HttpStatusCode.UnprocessableContent, oo);
@@ -171,7 +156,7 @@ public static class TerminologyServiceOperationExceptionExtensions
         /// </summary>
         public static FhirOperationException NotSupported(string details)
         {
-            var oo = createOutcome(details, IssueSeverity.Error, IssueType.NotSupported);
+            var oo = createOutcome(details, IssueSeverity.Error, IssueType.NotSupported, TerminologyIssueType.NotSupported);
 
             // Processing has started, but we encounter a problem, so return UnprocessableEntity
             // Note, this is debatable, as one could also argue for NotImplemented (501), but
@@ -180,9 +165,56 @@ public static class TerminologyServiceOperationExceptionExtensions
             return new(details, HttpStatusCode.UnprocessableContent, oo);
         }
 
+        /// <summary>
+        /// The server cannot establish the answer and declines to give one, e.g. a $subsumes between
+        /// expressions it cannot classify. Clients must not read this as a negative answer.
+        /// </summary>
+        public static FhirOperationException CannotDetermine(string details)
+        {
+            var oo = createOutcome(details, IssueSeverity.Error, IssueType.Incomplete, TerminologyIssueType.CannotDetermine);
+            return new(details, HttpStatusCode.UnprocessableContent, oo);
+        }
+
+        /// <summary>
+        /// The versions in the request are the problem, e.g. an unknown version or one code system pinned to two versions.
+        /// </summary>
+        public static FhirOperationException VersionError(string details)
+        {
+            var oo = createOutcome(details, IssueSeverity.Error, IssueType.NotFound, TerminologyIssueType.VersionError);
+            return new(details, HttpStatusCode.UnprocessableContent, oo);
+        }
+
+        /// <summary>
+        /// The content may be valid, but this server refuses to process it because of a rule it enforces,
+        /// e.g. implicit rules or modifier extensions it cannot safely ignore.
+        /// </summary>
+        public static FhirOperationException RejectedByBusinessRule(string details)
+        {
+            var oo = createOutcome(details, IssueSeverity.Error, IssueType.BusinessRule, TerminologyIssueType.BusinessRule);
+            return new(details, HttpStatusCode.UnprocessableContent, oo);
+        }
+
+        /// <summary>
+        /// The request carried more than one cache-id.
+        /// </summary>
+        public static FhirOperationException CacheIdDuplicate(string details)
+        {
+            var oo = createOutcome(details, IssueSeverity.Error, IssueType.Invalid, TerminologyIssueType.CacheIdDuplicate);
+            return new(details, HttpStatusCode.BadRequest, oo);
+        }
+
+        /// <summary>
+        /// The cache-id is not known to the server (never created, expired or dropped).
+        /// </summary>
+        public static FhirOperationException CacheIdUnknown(string details)
+        {
+            var oo = createOutcome(details, IssueSeverity.Error, IssueType.NotFound, TerminologyIssueType.CacheIdUnknown);
+            return new(details, HttpStatusCode.UnprocessableContent, oo);
+        }
+
         private static OperationOutcome createOutcome(
             string details,
-            IssueSeverity severity, IssueType issueType, Code? txIssueType = null) =>
+            IssueSeverity severity, IssueType issueType, TerminologyIssueType? txIssueType = null) =>
             new()
             {
                 Issue =
@@ -194,10 +226,7 @@ public static class TerminologyServiceOperationExceptionExtensions
                         Details = txIssueType != null
                             ? new CodeableConcept
                             {
-                                Coding = [ new()
-                                {
-                                    Code = txIssueType.Literal, System = TX_ISSUE_TYPE_SYSTEM
-                                } ]
+                                Coding = [ new(txIssueType.Value.GetSystem(), txIssueType.Value.GetLiteral()) ]
                             }
                             : null,
                         Diagnostics = details,
@@ -214,20 +243,20 @@ public static class TerminologyServiceOperationExceptionExtensions
         /// </summary>
         /// <remarks>This is the $validate-code result counterpart of <see cref="IncompleteCodedParameter"/>.</remarks>
         public IssueComponent AddIncompleteCodedParameter(string details, params string[] expression) =>
-            result.addIssue(details, IssueSeverity.Error, IssueType.Invalid, INVALID_DATA, expression);
+            result.addIssue(details, IssueSeverity.Error, IssueType.Invalid, TerminologyIssueType.InvalidData, expression);
 
         /// <summary>
         /// Reports that a code is not part of the specified code system.
         /// </summary>
         /// <remarks>This is the $validate-code result counterpart of <see cref="CodeNotInSystem"/>.</remarks>
         public IssueComponent AddCodeNotInSystem(string details, params string[] expression) =>
-            result.addIssue(details, IssueSeverity.Error, IssueType.CodeInvalid, INVALID_CODE, expression);
+            result.addIssue(details, IssueSeverity.Error, IssueType.CodeInvalid, TerminologyIssueType.InvalidCode, expression);
 
         /// <summary>
         /// Reports that a code is not part of the value set it is validated against.
         /// </summary>
         public IssueComponent AddCodeNotInValueSet(string details, params string[] expression) =>
-            result.addIssue(details, IssueSeverity.Error, IssueType.CodeInvalid, NOT_IN_VS, expression);
+            result.addIssue(details, IssueSeverity.Error, IssueType.CodeInvalid, TerminologyIssueType.NotInVs, expression);
 
         /// <summary>
         /// Reports that a code is valid, but its display is not. This is a warning, the code is still valid.
@@ -245,35 +274,74 @@ public static class TerminologyServiceOperationExceptionExtensions
         /// <remarks>This is the $validate-code result counterpart of <see cref="InvalidDisplay"/>.
         /// It only adds the issue: the caller sets the result to false when <paramref name="lenient"/> is false.</remarks>
         public IssueComponent AddInvalidDisplay(string details, bool lenient, params string[] expression) =>
-            result.addIssue(details, lenient ? IssueSeverity.Warning : IssueSeverity.Error, IssueType.Invalid, INVALID_DISPLAY, expression);
+            result.addIssue(details, lenient ? IssueSeverity.Warning : IssueSeverity.Error, IssueType.Invalid, TerminologyIssueType.InvalidDisplay, expression);
 
         /// <summary>
         /// Reports that a code fails a business rule of the operation, e.g. it is abstract where that is not allowed.
         /// </summary>
         /// <remarks>This is the $validate-code result counterpart of <see cref="UnprocessableCodedParameter"/>.</remarks>
         public IssueComponent AddUnprocessableCodedParameter(string details, params string[] expression) =>
-            result.addIssue(details, IssueSeverity.Error, IssueType.BusinessRule, CODE_RULE, expression);
+            result.addIssue(details, IssueSeverity.Error, IssueType.BusinessRule, TerminologyIssueType.CodeRule, expression);
 
         /// <summary>
         /// Reports that a code system needed to validate the code cannot be resolved.
         /// </summary>
         /// <remarks>This is the $validate-code result counterpart of <see cref="Unresolvable"/>.</remarks>
         public IssueComponent AddUnresolvable(string details, params string[] expression) =>
-            result.addIssue(details, IssueSeverity.Error, IssueType.NotFound, NOT_FOUND, expression);
+            result.addIssue(details, IssueSeverity.Error, IssueType.NotFound, TerminologyIssueType.NotFound, expression);
 
         /// <summary>
         /// Reports a remark about a valid code, e.g. that the concept is inactive or deprecated. This is a warning.
         /// </summary>
         public IssueComponent AddCodeComment(string details, params string[] expression) =>
-            result.addIssue(details, IssueSeverity.Warning, IssueType.BusinessRule, CODE_COMMENT, expression);
+            result.addIssue(details, IssueSeverity.Warning, IssueType.BusinessRule, TerminologyIssueType.CodeComment, expression);
 
-        private IssueComponent addIssue(string details, IssueSeverity severity, IssueType issueType, Code txIssueType, string[] expression)
+        /// <summary>
+        /// Reports that one particular code is not in the value set, while others in the concept might be.
+        /// </summary>
+        public IssueComponent AddThisCodeNotInValueSet(string details, params string[] expression) =>
+            result.addIssue(details, IssueSeverity.Information, IssueType.CodeInvalid, TerminologyIssueType.ThisCodeNotInVs, expression);
+
+        /// <summary>
+        /// Reports that a missing system cannot be inferred from the value set.
+        /// </summary>
+        /// <remarks>This is the $validate-code result counterpart of <see cref="SystemCannotBeInferred"/>.</remarks>
+        public IssueComponent AddSystemCannotBeInferred(string details, params string[] expression) =>
+            result.addIssue(details, IssueSeverity.Error, IssueType.NotFound, TerminologyIssueType.CannotInfer, expression);
+
+        /// <summary>
+        /// Reports a remark about a display that does not make it invalid. This is a warning.
+        /// </summary>
+        public IssueComponent AddDisplayComment(string details, params string[] expression) =>
+            result.addIssue(details, IssueSeverity.Warning, IssueType.Invalid, TerminologyIssueType.DisplayComment, expression);
+
+        /// <summary>
+        /// Reports a problem processing the value set while validating.
+        /// </summary>
+        /// <remarks>This is the $validate-code result counterpart of <see cref="InvalidValueSet"/>.</remarks>
+        public IssueComponent AddInvalidValueSet(string details, params string[] expression) =>
+            result.addIssue(details, IssueSeverity.Error, IssueType.BusinessRule, TerminologyIssueType.VsInvalid, expression);
+
+        /// <summary>
+        /// Reports the status of an underlying resource, e.g. a draft, experimental or retired code system. This is a warning.
+        /// </summary>
+        public IssueComponent AddStatusCheck(string details, params string[] expression) =>
+            result.addIssue(details, IssueSeverity.Warning, IssueType.BusinessRule, TerminologyIssueType.StatusCheck, expression);
+
+        /// <summary>
+        /// Reports a version problem, e.g. the requested code system version is not available.
+        /// </summary>
+        /// <remarks>This is the $validate-code result counterpart of <see cref="VersionError"/>.</remarks>
+        public IssueComponent AddVersionError(string details, params string[] expression) =>
+            result.addIssue(details, IssueSeverity.Error, IssueType.NotFound, TerminologyIssueType.VersionError, expression);
+
+        private IssueComponent addIssue(string details, IssueSeverity severity, IssueType issueType, TerminologyIssueType txIssueType, string[] expression)
         {
             var issue = new IssueComponent
             {
                 Severity = severity,
                 Code = issueType,
-                Details = new CodeableConcept(TX_ISSUE_TYPE_SYSTEM, txIssueType.Literal!, details),
+                Details = new CodeableConcept(txIssueType.GetSystem(), txIssueType.GetLiteral(), details),
             };
 
             if (expression.Length > 0)
