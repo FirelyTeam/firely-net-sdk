@@ -1,8 +1,10 @@
 using FluentAssertions;
 using Hl7.Fhir.Model;
+using FhirOperationException = Hl7.Fhir.Rest.FhirOperationException;
 using Hl7.Fhir.Specification.Terminology;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Linq;
+using System.Net;
 
 namespace Hl7.Fhir.Specification.Tests
 {
@@ -101,6 +103,11 @@ namespace Hl7.Fhir.Specification.Tests
         [DataRow("unprocessable", OperationOutcome.IssueSeverity.Error, OperationOutcome.IssueType.BusinessRule, "code-rule")]
         [DataRow("unresolvable", OperationOutcome.IssueSeverity.Error, OperationOutcome.IssueType.NotFound, "not-found")]
         [DataRow("cannot-infer", OperationOutcome.IssueSeverity.Error, OperationOutcome.IssueType.CodeInvalid, "cannot-infer")]
+        [DataRow("this-code-not-in-vs", OperationOutcome.IssueSeverity.Information, OperationOutcome.IssueType.CodeInvalid, "this-code-not-in-vs")]
+        [DataRow("display-comment", OperationOutcome.IssueSeverity.Warning, OperationOutcome.IssueType.Invalid, "display-comment")]
+        [DataRow("vs-invalid", OperationOutcome.IssueSeverity.Error, OperationOutcome.IssueType.BusinessRule, "vs-invalid")]
+        [DataRow("status-check", OperationOutcome.IssueSeverity.Warning, OperationOutcome.IssueType.BusinessRule, "status-check")]
+        [DataRow("version-error", OperationOutcome.IssueSeverity.Error, OperationOutcome.IssueType.NotFound, "version-error")]
         public void IssueHelpersUseTheIssueTypeOfTheirCause(string cause, OperationOutcome.IssueSeverity severity, OperationOutcome.IssueType issueType, string txIssueType)
         {
             var result = ValidateCodeResult.ForResult(false);
@@ -113,12 +120,71 @@ namespace Hl7.Fhir.Specification.Tests
                 "unprocessable" => result.AddUnprocessableCodedParameter("text"),
                 "cannot-infer" => result.AddSystemCannotBeInferred("text"),
                 "unresolvable" => result.AddUnresolvable("text"),
+                "this-code-not-in-vs" => result.AddThisCodeNotInValueSet("text"),
+                "display-comment" => result.AddDisplayComment("text"),
+                "vs-invalid" => result.AddInvalidValueSet("text"),
+                "status-check" => result.AddStatusCheck("text"),
+                "version-error" => result.AddVersionError("text"),
                 _ => throw new System.ArgumentException(cause),
             };
 
             issue.Severity.Should().Be(severity);
             issue.Code.Should().Be(issueType);
-            issue.Details.Coding.Single().Code.Should().Be(txIssueType);
+            issue.Details.Coding.Should().ContainSingle().Which.Should().Match<Coding>(c =>
+                c.System == "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type" && c.Code == txIssueType);
+        }
+
+        [TestMethod]
+        [DataRow("invalid-invocation", OperationOutcome.IssueType.Invalid, null, HttpStatusCode.BadRequest)]
+        [DataRow("incomplete", OperationOutcome.IssueType.Invalid, "invalid-data", HttpStatusCode.BadRequest)]
+        [DataRow("not-in-system", OperationOutcome.IssueType.CodeInvalid, "invalid-code", HttpStatusCode.BadRequest)]
+        [DataRow("cannot-infer", OperationOutcome.IssueType.CodeInvalid, "cannot-infer", HttpStatusCode.BadRequest)]
+        [DataRow("display", OperationOutcome.IssueType.CodeInvalid, "invalid-display", HttpStatusCode.BadRequest)]
+        [DataRow("unprocessable-coded", OperationOutcome.IssueType.BusinessRule, "code-rule", HttpStatusCode.BadRequest)]
+        [DataRow("unprocessable", OperationOutcome.IssueType.BusinessRule, null, HttpStatusCode.BadRequest)]
+        [DataRow("unresolvable", OperationOutcome.IssueType.NotFound, "not-found", (HttpStatusCode)422)]
+        [DataRow("vs-invalid", OperationOutcome.IssueType.BusinessRule, "vs-invalid", (HttpStatusCode)422)]
+        [DataRow("too-costly", OperationOutcome.IssueType.TooCostly, "too-costly", (HttpStatusCode)422)]
+        [DataRow("not-supported", OperationOutcome.IssueType.NotSupported, "not-supported", (HttpStatusCode)422)]
+        [DataRow("cannot-determine", OperationOutcome.IssueType.Incomplete, "cannot-determine", (HttpStatusCode)422)]
+        [DataRow("version-error", OperationOutcome.IssueType.NotFound, "version-error", (HttpStatusCode)422)]
+        [DataRow("business-rule", OperationOutcome.IssueType.BusinessRule, "business-rule", (HttpStatusCode)422)]
+        [DataRow("cache-id-duplicate", OperationOutcome.IssueType.Invalid, "cache-id-duplicate", HttpStatusCode.BadRequest)]
+        [DataRow("cache-id-unknown", OperationOutcome.IssueType.NotFound, "cache-id-unknown", (HttpStatusCode)422)]
+        public void ExceptionHelpersUseTheIssueTypeAndStatusOfTheirCause(string cause, OperationOutcome.IssueType issueType, string txIssueType, HttpStatusCode status)
+        {
+            var ex = cause switch
+            {
+                "invalid-invocation" => FhirOperationException.InvalidOperationInvocation("text"),
+                "incomplete" => FhirOperationException.IncompleteCodedParameter("text"),
+                "not-in-system" => FhirOperationException.CodeNotInSystem("text"),
+                "cannot-infer" => FhirOperationException.SystemCannotBeInferred("text"),
+                "display" => FhirOperationException.InvalidDisplay("text"),
+                "unprocessable-coded" => FhirOperationException.UnprocessableCodedParameter("text"),
+                "unprocessable" => FhirOperationException.UnprocessableParameter("text"),
+                "unresolvable" => FhirOperationException.Unresolvable("text"),
+                "vs-invalid" => FhirOperationException.InvalidValueSet("text"),
+                "too-costly" => FhirOperationException.TooCostly("text"),
+                "not-supported" => FhirOperationException.NotSupported("text"),
+                "cannot-determine" => FhirOperationException.CannotDetermine("text"),
+                "version-error" => FhirOperationException.VersionError("text"),
+                "business-rule" => FhirOperationException.RejectedByBusinessRule("text"),
+                "cache-id-duplicate" => FhirOperationException.CacheIdDuplicate("text"),
+                "cache-id-unknown" => FhirOperationException.CacheIdUnknown("text"),
+                _ => throw new System.ArgumentException(cause),
+            };
+
+            ex.Status.Should().Be(status);
+            var issue = ex.Outcome!.Issue.Should().ContainSingle().Subject;
+            issue.Severity.Should().Be(OperationOutcome.IssueSeverity.Error);
+            issue.Code.Should().Be(issueType);
+            issue.Diagnostics.Should().Be("text");
+
+            if (txIssueType is null)
+                issue.Details.Should().BeNull();
+            else
+                issue.Details.Coding.Should().ContainSingle().Which.Should().Match<Coding>(c =>
+                    c.System == "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type" && c.Code == txIssueType);
         }
 
         [TestMethod]
