@@ -9,8 +9,8 @@ namespace Hl7.Fhir.Model.Tools;
 /// The degree of equivalence between concepts (R4).
 /// (system: http://hl7.org/fhir/tools/CodeSystem/r4-equivalence)
 /// </summary>
-[FhirEnumeration("R4ConceptMapEquivalence", null, "http://hl7.org/fhir/tools/CodeSystem/r4-equivalence")]
-public enum R4ConceptMapEquivalence
+[FhirEnumeration("ConceptMapEquivalence", null, "http://hl7.org/fhir/tools/CodeSystem/r4-equivalence")]
+public enum ConceptMapEquivalence
 {
   /// <summary>
   /// The concepts are related to each other, and have at least some overlap in meaning, but      the exact relationship is not known.
