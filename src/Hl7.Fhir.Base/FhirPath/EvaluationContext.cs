@@ -83,6 +83,8 @@ public class EvaluationContext
     /// operation is treated as not possible: comparisons and arithmetic give an empty result.</para>
     /// <para>The service is only used while evaluating a FHIRPath expression with this context. Other code, like the
     /// operators of <see cref="Hl7.Fhir.ElementModel.Types.Quantity"/>, always uses the default service.</para>
+    /// <para>The service may be called from several threads at the same time, for example when one context is shared
+    /// by evaluations that run in parallel, so it must be thread-safe.</para>
     /// </remarks>
     [CLSCompliant(false)] // Fhir.Metrics is not marked as CLS-compliant
     public IMetricService? MetricService { get; set; }
