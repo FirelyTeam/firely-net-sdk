@@ -345,6 +345,23 @@ namespace Hl7.FhirPath.Tests
         }
 
         [TestMethod]
+        public void FhirPath_Lex_Long()
+        {
+            var parser = Lexer.LongNumber.End();
+
+            AssertParser.SucceedsMatch(parser, "0L", 0L);
+            AssertParser.SucceedsMatch(parser, "45L", 45L);
+            AssertParser.SucceedsMatch(parser, "9223372036854775807L", long.MaxValue);
+
+            AssertParser.FailsMatch(parser, "");
+            AssertParser.FailsMatch(parser, "45");
+            AssertParser.FailsMatch(parser, "45l");     // the spec only allows an upper case 'L'
+            AssertParser.FailsMatch(parser, "45 L");
+            AssertParser.FailsMatch(parser, "4.5L");
+            AssertParser.FailsMatch(parser, "-5L");     // use unary '-' operator to make negative
+        }
+
+        [TestMethod]
         public void FhirPath_Lex_Decimal()
         {
             var parser = Lexer.DecimalNumber.End();

@@ -81,6 +81,22 @@ namespace Hl7.FhirPath.Tests
         }
 
         [TestMethod]
+        public void TestLongLiteral()
+        {
+            Assert.AreEqual(45L, scalar("45L"));
+            Assert.AreEqual(9223372036854775807L, scalar("9223372036854775807L"));
+            isB("45L is Long");
+            isB("-5L + 5L = 0L");
+            isB("2L + 3L = 5L");
+            isB("42L.toInteger() = 42");
+            isB("1L = 1");
+            isB("(1 + 1L) is Long");
+            isB("(1L + 1.5) is Decimal");
+            isB("1L + 1.5 = 2.5");
+            Assert.AreEqual("10", scalar("10L.toString()"));
+        }
+
+        [TestMethod]
         public void TestGreaterThan()
         {
             isB(@"4.5 > 0");
