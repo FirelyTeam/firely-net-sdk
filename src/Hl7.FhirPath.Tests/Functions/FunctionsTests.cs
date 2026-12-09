@@ -386,7 +386,13 @@ namespace HL7.FhirPath.Tests
                     // function abs() : Integer | Decimal | Quantity
                     ("{}.abs().empty()", true, false),
                     ("(-5).abs() = 5", true, false),
+                    ("(-5).abs() is Integer", true, false),
+                    ("(-5).toLong().abs() = 5", true, false),
+                    ("(-5).toLong().abs() is Long", true, false),
+                    ("(-2147483647 - 1).abs().empty()", true, false),
+                    ("'-9223372036854775808'.toLong().abs().empty()", true, false),
                     ("(-5.5).abs() = 5.5", true, false),
+                    ("(-5.5).abs() is Decimal", true, false),
                     ("(5.5 'mg').abs() = (5.5 'mg')", true, false),
                     ("(-5.5 'mg').abs() = (5.5 'mg')", true, false),
 
