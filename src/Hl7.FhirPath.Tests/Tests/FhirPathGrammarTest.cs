@@ -38,6 +38,12 @@ namespace Hl7.FhirPath.Tests
             AssertParser.FailsMatch(parser, "%constant");
             AssertParser.FailsMatch(parser, "`quotedstring`");
             AssertParser.FailsMatch(parser, "A23identifier");
+
+            // A long literal is digits directly followed by an upper case 'L'
+            AssertParser.SucceedsMatch(parser, "1 'L'", new ConstantExpression(new P.Quantity(1m, "L")));
+            AssertParser.FailsMatch(parser, "1Lx");
+            AssertParser.FailsMatch(parser, "4.5L");
+            AssertParser.FailsMatch(parser, "1 L");
         }
 
         [TestMethod]

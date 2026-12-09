@@ -89,6 +89,11 @@ namespace Hl7.FhirPath.Tests
             isB("-5L + 5L = 0L");
             isB("2L + 3L = 5L");
             isB("42L.toInteger() = 42");
+            isB("1L = 1");
+            isB("(1 + 1L) is Long");
+            isB("(1L + 1.5) is Decimal");
+            isB("1L + 1.5 = 2.5");
+            Assert.AreEqual("10", scalar("10L.toString()"));
         }
 
         [TestMethod]

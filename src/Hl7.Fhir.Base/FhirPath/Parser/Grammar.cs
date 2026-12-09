@@ -50,7 +50,7 @@ namespace Hl7.FhirPath.Parser
         // literal
         //  : ('true' | 'false')                                    #booleanLiteral
         //  | STRING                                                #stringLiteral
-        //  | NUMBER                                                #numberLiteral
+        //  | (INTEGER | DECIMAL)                                   #numberLiteral
         //  | LONGNUMBER                                            #longNumberLiteral
         //  | DATETIME                                              #dateTimeLiteral
         //  | DATE                                                  #dateLiteral - additional to the spec
