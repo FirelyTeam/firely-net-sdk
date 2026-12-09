@@ -28,6 +28,7 @@ namespace Hl7.FhirPath.Tests
             var m = new ConstantExpression(3);
             AssertParser.SucceedsMatch(parser, "3", m);
             AssertParser.SucceedsMatch(parser, "3.14", new ConstantExpression(3.14m));
+            AssertParser.SucceedsMatch(parser, "3L", new ConstantExpression(3L));
             AssertParser.SucceedsMatch(parser, "@2013-12", new ConstantExpression(P.Date.Parse("2013-12")));
             AssertParser.SucceedsMatch(parser, "@2013-12T", new ConstantExpression(P.DateTime.Parse("2013-12")));
             AssertParser.SucceedsMatch(parser, "@T12:23:34", new ConstantExpression(P.Time.Parse("12:23:34")));
