@@ -317,6 +317,31 @@ namespace Hl7.FhirPath.Tests
         }
 
         [TestMethod]
+        [DataRow("2147483647 + 1")]
+        [DataRow("-2147483647 - 2")]
+        [DataRow("2147483647 * 2")]
+        [DataRow("-(-2147483647 - 1)")]
+        [DataRow("'9223372036854775807'.toLong() + 1.toLong()")]
+        [DataRow("'-9223372036854775808'.toLong() - 1.toLong()")]
+        [DataRow("'9223372036854775807'.toLong() * 2.toLong()")]
+        [DataRow("-('-9223372036854775808'.toLong())")]
+        public void TestArithmeticOverflowIsEmpty(string expr)
+        {
+            isB($"({expr}).empty()");
+        }
+
+        [TestMethod]
+        public void TestArithmeticAtLimits()
+        {
+            isB("2147483646 + 1 = 2147483647");
+            isB("-2147483647 - 1 = -2147483647 - 1");
+            isB("2147483647 - 1 = 2147483646");
+            isB("-(-2147483647) = 2147483647");
+            isB("'9223372036854775806'.toLong() + 1.toLong() = '9223372036854775807'.toLong()");
+            isB("-('9223372036854775807'.toLong()) = '-9223372036854775807'.toLong()");
+        }
+
+        [TestMethod]
         public void TestStringJoin()
         {
             var dummy = PocoNode.FromList<FhirString>(["This ", "is ", "one ", "sentence", "."]);

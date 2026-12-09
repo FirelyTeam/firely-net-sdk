@@ -74,8 +74,8 @@ public static class SymbolTableInit
         t.Add("binary.~", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b) => a.IsEquivalentTo(b), doNullProp: false);
         t.Add("binary.!~", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b) => !a.IsEquivalentTo(b), doNullProp: false);
 
-        t.Add("unary.-", (object f, int a) => -a, doNullProp: true);
-        t.Add("unary.-", (object f, long a) => -a, doNullProp: true);
+        t.Add("unary.-", (object f, int a) => nullOnOverflow(() => checked(-a)), doNullProp: true);
+        t.Add("unary.-", (object f, long a) => nullOnOverflow(() => checked(-a)), doNullProp: true);
         t.Add("unary.-", (object f, decimal a) => -a, doNullProp: true);
         t.Add("unary.-", (object f, P.Quantity a) => new P.Quantity(-a.Value, a.Unit), doNullProp: true);
         t.Add("unary.+", (object f, int a) => a, doNullProp: true);
@@ -83,24 +83,24 @@ public static class SymbolTableInit
         t.Add("unary.+", (object f, decimal a) => a, doNullProp: true);
         t.Add("unary.+", (object f, P.Quantity a) => a, doNullProp: true);
 
-        t.Add("binary.*", (object f, int a, int b) => a * b, doNullProp: true);
-        t.Add("binary.*", (object f, long a, long b) => a * b, doNullProp: true);
+        t.Add("binary.*", (object f, int a, int b) => nullOnOverflow(() => checked(a * b)), doNullProp: true);
+        t.Add("binary.*", (object f, long a, long b) => nullOnOverflow(() => checked(a * b)), doNullProp: true);
         t.Add("binary.*", (object f, decimal a, decimal b) => a * b, doNullProp: true);
         // t.Add("binary.*", (object f, P.Quantity a, P.Quantity b) => a * b, doNullProp: true);
 
         t.Add("binary./", (object f, decimal a, decimal b) => b != 0 ? a / b : (decimal?)null, doNullProp: true);
         // t.Add("binary./", (object f, P.Quantity a, P.Quantity b) => a / b, doNullProp: true);
 
-        t.Add("binary.+", (object f, int a, int b) => a + b, doNullProp: true);
-        t.Add("binary.+", (object f, long a, long b) => a + b, doNullProp: true);
+        t.Add("binary.+", (object f, int a, int b) => nullOnOverflow(() => checked(a + b)), doNullProp: true);
+        t.Add("binary.+", (object f, long a, long b) => nullOnOverflow(() => checked(a + b)), doNullProp: true);
         t.Add("binary.+", (object f, decimal a, decimal b) => a + b, doNullProp: true);
         t.Add("binary.+", (object f, string a, string b) => a + b, doNullProp: true);
         t.Add("binary.+", (object f, P.DateTime a, P.Quantity b) => a + b, doNullProp: true);
         t.Add("binary.+", (object f, P.Date a, P.Quantity b) => a + b, doNullProp: true);
         // t.Add("binary.+", (object f, P.Quantity a, P.Quantity b) => a + b, doNullProp: true);
 
-        t.Add("binary.-", (object f, int a, int b) => a - b, doNullProp: true);
-        t.Add("binary.-", (object f, long a, long b) => a - b, doNullProp: true);
+        t.Add("binary.-", (object f, int a, int b) => nullOnOverflow(() => checked(a - b)), doNullProp: true);
+        t.Add("binary.-", (object f, long a, long b) => nullOnOverflow(() => checked(a - b)), doNullProp: true);
         t.Add("binary.-", (object f, decimal a, decimal b) => a - b, doNullProp: true);
         t.Add("binary.-", (object f, P.DateTime a, P.Quantity b) => a - b, doNullProp: true);
         t.Add("binary.-", (object f, P.Date a, P.Quantity b) => a - b, doNullProp: true);
@@ -264,6 +264,13 @@ public static class SymbolTableInit
 
             return result;
         });
+    }
+
+    // FHIRPath: operations that cause arithmetic overflow or underflow result in empty.
+    private static T? nullOnOverflow<T>(Func<T> op) where T : struct
+    {
+        try { return op(); }
+        catch (OverflowException) { return null; }
     }
 
     private static string getCoreExtensionUrl(string id)
