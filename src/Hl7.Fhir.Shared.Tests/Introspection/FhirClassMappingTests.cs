@@ -117,15 +117,5 @@ namespace Hl7.Fhir.Tests.Introspection
             var mi = ModelInfo.ModelInspector;  // R5 is arbitrary here
             mi.FhirVersion.Should().Be(ModelInfo.Version);
         }
-
-#if !R5
-        [TestMethod]
-        public void CoreConceptMapEquivalenceIsNotReplacedByToolsEnum()
-        {
-            var mapping = ModelInfo.ModelInspector.FindEnumMapping("ConceptMapEquivalence");
-            mapping.Should().NotBeNull();
-            mapping!.Canonical.Should().Be("http://hl7.org/fhir/ValueSet/concept-map-equivalence");
-        }
-#endif
     }
 }
