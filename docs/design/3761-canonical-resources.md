@@ -117,8 +117,10 @@ EvidenceReport, but MedicationKnowledge is still declared canonical with stubbed
 in its resource list, so regenerating R6 from a newer build removes MedicationKnowledge and
 its stubs.
 
-R6 NamingSystem lacks the `IVersionableConformanceResource` declaration that #3515 added to
-the other releases.
+NamingSystem has a `version` element from R5 on. #3515 declared R5 NamingSystem as
+`IVersionableConformanceResource`, but R6 NamingSystem still only implements
+`IConformanceResource`. In STU3, R4 and R4B NamingSystem has no `version`, so
+`IConformanceResource` is correct there.
 
 ## Proposal
 
@@ -286,7 +288,7 @@ rather than add a layer to it:
 
 ### 4. Smaller fixes
 
-- R6 NamingSystem: declare `IVersionableConformanceResource`, as #3515 did for the other releases.
+- R6 NamingSystem: declare `IVersionableConformanceResource`, as #3515 did for R5.
 - STU3 DataElement: declare `IVersionableConformanceResource`; it has a `version` element.
 - Update the `IsConformanceResource` documentation to say what it returns.
 
@@ -330,6 +332,9 @@ Tests in the shared test project (and the STU3 test project) should check, per r
   non-canonical types (Patient, Device, DeviceDefinition, Contract) do not;
 - every type that implements `IVersionableConformanceResource` has a real `version` element, and
   setting `Version` through the interface does not throw;
+- the reverse: every canonical resource with a single `version` element of type `string`
+  implements `IVersionableConformanceResource`. This is the direction package tools depend on,
+  and it catches gaps such as STU3 DataElement;
 - setting `Url` through `IConformanceResource` does not throw, except for the types under the
   open decision in step 1;
 - canonical resolution: a knowledge resource such as Measure added to `InMemoryResourceResolver`
