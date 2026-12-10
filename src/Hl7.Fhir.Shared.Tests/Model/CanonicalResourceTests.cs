@@ -1,0 +1,178 @@
+/*
+ * Copyright (c) 2026, Firely (info@fire.ly) and contributors
+ * See the file CONTRIBUTORS for details.
+ *
+ * This file is licensed under the BSD 3-Clause license
+ * available at https://raw.githubusercontent.com/FirelyTeam/firely-net-sdk/master/LICENSE
+ */
+
+using FluentAssertions;
+using Hl7.Fhir.Introspection;
+using Hl7.Fhir.Model;
+using Hl7.Fhir.Specification;
+using Hl7.Fhir.Specification.Source;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Hl7.Fhir.Tests.Model
+{
+    /// <summary>
+    /// Checks that every canonical resource implements <see cref="IConformanceResource"/>, and that
+    /// <see cref="IVersionableConformanceResource"/> is implemented exactly by the canonical resources that have
+    /// a business version (see #3761 and docs/design/3761-canonical-resources.md).
+    /// </summary>
+    /// <remarks>This file is shared with the STU3 test project, so it refers to resource types by name only.</remarks>
+    [TestClass]
+    public class CanonicalResourceTests
+    {
+        private static ModelInspector Inspector => ModelInfo.ModelInspector;
+
+        // STU3 and R4: resources with structuredefinition-codegen-super = MetadataResource.
+        private static readonly string[] STU3_CANONICAL =
+        [
+            "ActivityDefinition", "CapabilityStatement", "CodeSystem", "CompartmentDefinition", "ConceptMap",
+            "DataElement", "ExpansionProfile", "GraphDefinition", "ImplementationGuide", "Library", "Measure",
+            "MessageDefinition", "NamingSystem", "OperationDefinition", "PlanDefinition", "Questionnaire",
+            "SearchParameter", "ServiceDefinition", "StructureDefinition", "StructureMap", "TestScript", "ValueSet",
+        ];
+
+        private static readonly string[] R4_CANONICAL =
+        [
+            "ActivityDefinition", "CapabilityStatement", "ChargeItemDefinition", "CodeSystem", "CompartmentDefinition",
+            "ConceptMap", "EffectEvidenceSynthesis", "EventDefinition", "Evidence", "EvidenceVariable",
+            "ExampleScenario", "GraphDefinition", "ImplementationGuide", "Library", "Measure", "MessageDefinition",
+            "NamingSystem", "OperationDefinition", "PlanDefinition", "Questionnaire", "ResearchDefinition",
+            "ResearchElementDefinition", "RiskEvidenceSynthesis", "SearchParameter", "StructureDefinition",
+            "StructureMap", "TerminologyCapabilities", "TestScript", "ValueSet",
+        ];
+
+        // R4B has no machine-readable marker; derived from the url element definitions.
+        private static readonly string[] R4B_CANONICAL =
+        [
+            "ActivityDefinition", "CapabilityStatement", "ChargeItemDefinition", "Citation", "CodeSystem",
+            "CompartmentDefinition", "ConceptMap", "EventDefinition", "Evidence", "EvidenceReport", "EvidenceVariable",
+            "ExampleScenario", "GraphDefinition", "ImplementationGuide", "Library", "Measure", "MessageDefinition",
+            "NamingSystem", "OperationDefinition", "PlanDefinition", "Questionnaire", "ResearchDefinition",
+            "ResearchElementDefinition", "SearchParameter", "StructureDefinition", "StructureMap", "SubscriptionTopic",
+            "TerminologyCapabilities", "TestScript", "ValueSet",
+        ];
+
+        // R5: resources with structuredefinition-implements, except MedicationKnowledge, which has neither url
+        // nor version; whether it should implement IConformanceResource is an open decision in the design.
+        private static readonly string[] R5_CANONICAL =
+        [
+            "ActivityDefinition", "ActorDefinition", "CapabilityStatement", "ChargeItemDefinition", "Citation",
+            "CodeSystem", "CompartmentDefinition", "ConceptMap", "ConditionDefinition", "EventDefinition", "Evidence",
+            "EvidenceReport", "EvidenceVariable", "ExampleScenario", "GraphDefinition", "ImplementationGuide",
+            "Library", "Measure", "MessageDefinition", "NamingSystem", "ObservationDefinition", "OperationDefinition",
+            "PlanDefinition", "Questionnaire", "Requirements", "SearchParameter", "SpecimenDefinition",
+            "StructureDefinition", "StructureMap", "SubscriptionTopic", "TerminologyCapabilities", "TestPlan",
+            "TestScript", "ValueSet",
+        ];
+
+        private static string[] ExpectedCanonical => Inspector.FhirRelease switch
+        {
+            FhirRelease.STU3 => STU3_CANONICAL,
+            FhirRelease.R4 => R4_CANONICAL,
+            FhirRelease.R4B => R4B_CANONICAL,
+            FhirRelease.R5 => R5_CANONICAL,
+            var other => throw new NotSupportedException($"No expectations for release {other}."),
+        };
+
+        // Canonical resources without a url element: setting IConformanceResource.Url throws for these.
+        private static bool HasNoUrlElement(string name) =>
+            name == "NamingSystem" && Inspector.FhirRelease < FhirRelease.R5;
+
+        private static IEnumerable<Type> ResourceTypes =>
+            ModelInfo.FhirCsTypeToString.Keys.Where(t => typeof(Resource).IsAssignableFrom(t) && !t.IsAbstract);
+
+        private static string NameOf(Type type) => ModelInfo.GetFhirTypeNameForType(type)!;
+
+        private static bool HasSingleElement(Type type, string elementName, string fhirTypeName) =>
+            Inspector.FindOrImportClassMapping(type)?.FindMappedElementByName(elementName) is { IsCollection: false } element &&
+            element.PropertyTypeMapping.Name == fhirTypeName;
+
+        [TestMethod]
+        public void ExactlyTheCanonicalResourcesImplementIConformanceResource()
+        {
+            var actual = ResourceTypes.Where(t => typeof(IConformanceResource).IsAssignableFrom(t)).Select(NameOf);
+            actual.Should().BeEquivalentTo(ExpectedCanonical);
+
+            foreach (var name in ExpectedCanonical)
+                ModelInfo.IsConformanceResource(name).Should().BeTrue(name);
+        }
+
+        [TestMethod]
+        [DataRow("Patient")]
+        [DataRow("Device")]             // has 'url' and 'version' elements, but is not a canonical resource
+        [DataRow("DeviceDefinition")]
+        [DataRow("Contract")]
+        public void NonCanonicalResourcesDoNotImplementIConformanceResource(string name)
+        {
+            ModelInfo.IsConformanceResource(name).Should().BeFalse();
+        }
+
+        [TestMethod]
+        public void VersionableResourcesHaveAVersionElement()
+        {
+            foreach (var type in ResourceTypes.Where(t => typeof(IVersionableConformanceResource).IsAssignableFrom(t)))
+            {
+                HasSingleElement(type, "version", "string").Should().BeTrue($"{NameOf(type)} implements IVersionableConformanceResource");
+
+                var resource = (IVersionableConformanceResource)Activator.CreateInstance(type)!;
+                resource.Version = "1.2.3";
+                resource.Version.Should().Be("1.2.3", NameOf(type));
+                resource.VersionElement.Value.Should().Be("1.2.3", NameOf(type));
+            }
+        }
+
+        [TestMethod]
+        public void CanonicalResourcesWithAVersionElementAreVersionable()
+        {
+            // The direction package tools depend on: if a canonical resource has a business version, it can be
+            // set through IVersionableConformanceResource.
+            foreach (var type in ResourceTypes.Where(t => typeof(IConformanceResource).IsAssignableFrom(t)))
+            {
+                if (HasSingleElement(type, "version", "string"))
+                    typeof(IVersionableConformanceResource).IsAssignableFrom(type).Should().BeTrue(NameOf(type));
+            }
+        }
+
+        [TestMethod]
+        public void UrlCanBeSetOnCanonicalResources()
+        {
+            foreach (var type in ResourceTypes.Where(t => typeof(IConformanceResource).IsAssignableFrom(t)))
+            {
+                var name = NameOf(type);
+                var resource = (IConformanceResource)Activator.CreateInstance(type)!;
+                var set = () => resource.Url = "http://example.org/fhir/" + name;
+
+                if (HasNoUrlElement(name))
+                {
+                    HasSingleElement(type, "url", "uri").Should().BeFalse(name);
+                    set.Should().Throw<NotImplementedException>(name);
+                }
+                else
+                {
+                    HasSingleElement(type, "url", "uri").Should().BeTrue(name);
+                    set.Should().NotThrow(name);
+                    resource.Url.Should().Be("http://example.org/fhir/" + name);
+                }
+            }
+        }
+
+        [TestMethod]
+        public void KnowledgeResourcesResolveByCanonicalUrl()
+        {
+            // InMemoryResourceResolver only indexes resources that implement IConformanceResource.
+            var measure = new Measure { Id = "m1", Url = "http://example.org/fhir/Measure/m1", Version = "1.0.0" };
+            var resolver = new InMemoryResourceResolver(measure);
+
+            resolver.ResolveByCanonicalUri(measure.Url).Should().BeSameAs(measure);
+            resolver.ResolveByCanonicalUri(measure.Url + "|1.0.0").Should().BeSameAs(measure);
+            resolver.ResolveByCanonicalUri(measure.Url + "|2.0.0").Should().BeNull();
+        }
+    }
+}
