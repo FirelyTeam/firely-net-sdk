@@ -60,7 +60,7 @@ namespace Hl7.Fhir.Tests.Model
         ];
 
         // R5: resources with structuredefinition-implements, except MedicationKnowledge, which has neither url
-        // nor version; whether it should implement IConformanceResource is an open decision in the design.
+        // nor version; whether it gets IConformanceResource is decided with the fhir-codegen change.
         private static readonly string[] R5_CANONICAL =
         [
             "ActivityDefinition", "ActorDefinition", "CapabilityStatement", "ChargeItemDefinition", "Citation",
