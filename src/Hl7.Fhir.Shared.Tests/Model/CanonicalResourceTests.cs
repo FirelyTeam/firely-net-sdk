@@ -171,7 +171,9 @@ namespace Hl7.Fhir.Tests.Model
             // existing elements must round-trip through the interface, absent ones must read null and throw on set.
             var members = typeof(IConformanceResource).GetProperties()
                 .Concat(typeof(IVersionableConformanceResource).GetProperties())
-                .Where(p => !p.Name.EndsWith("Element") && !p.PropertyType.IsGenericType)   // skip lists (Contact, UseContext)
+                // skip lists (Contact, UseContext), but keep nullables (Status, Experimental)
+                .Where(p => !p.Name.EndsWith("Element") &&
+                    (!p.PropertyType.IsGenericType || Nullable.GetUnderlyingType(p.PropertyType) != null))
                 .ToList();
 
             foreach (var type in ResourceTypes.Where(t => typeof(IConformanceResource).IsAssignableFrom(t)))
