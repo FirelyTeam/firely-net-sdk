@@ -23,6 +23,7 @@ namespace Hl7.FhirPath.Tests
             AssertParser.SucceedsRoundTrip(parser, "/*A*/'hi there'/*B*/", "'hi there'");
             AssertParser.SucceedsRoundTrip(parser, " /*A*/ 3/*B*/", "3");
             AssertParser.SucceedsRoundTrip(parser, "/*A*/ 3.14/*B*/", "3.14");
+            AssertParser.SucceedsRoundTrip(parser, "/*A*/ 3L/*B*/", "3L");
             AssertParser.SucceedsRoundTrip(parser, " /*A*/true/*B*/", "true");
             AssertParser.SucceedsRoundTrip(parser, "/*A*/@2013-12/*B*/", "@2013-12");
             AssertParser.SucceedsRoundTrip(parser, "/*A*/@2013-12T/*B*/", "@2013-12T");
