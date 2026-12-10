@@ -308,6 +308,20 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
             ? result
             : null;
 
+    /// <summary>
+    /// Adds two quantities with the same unit. Returns <c>null</c> if the units or unit systems differ.
+    /// </summary>
+    // shortcut: quantities with different units (3 'm' + 3 'cm') are not converted, so the result is null.
+    // Upgrade once FHIRPath quantities can convert between UCUM units.
+    internal static Quantity? Add(Quantity a, Quantity b) =>
+        a.System == b.System && a.Unit == b.Unit ? new Quantity(a.Value + b.Value, a.Unit, a.System) : null;
+
+    /// <summary>
+    /// Subtracts two quantities with the same unit. Returns <c>null</c> if the units or unit systems differ.
+    /// </summary>
+    internal static Quantity? Subtract(Quantity a, Quantity b) =>
+        a.System == b.System && a.Unit == b.Unit ? new Quantity(a.Value - b.Value, a.Unit, a.System) : null;
+
     public static explicit operator String(Quantity q) => RunCast<String>(q);
 
     public override bool TryConvertTo(Type to, [NotNullWhen(true)] out Any? result)

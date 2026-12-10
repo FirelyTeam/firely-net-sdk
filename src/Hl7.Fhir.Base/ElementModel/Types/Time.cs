@@ -85,6 +85,38 @@ public class Time : Any, IComparable, ICqlEquatable, ICqlOrderable
     /// </summary>
     public TimeSpan ToTimeSpan() => new(_value.Hour, _value.Minute, _value.Second);
 
+    public static Time operator -(Time timeValue, Quantity subtractValue)
+    {
+        if (timeValue is null) throw new ArgumentNullException(nameof(timeValue));
+        if (subtractValue is null) throw new ArgumentNullException(nameof(subtractValue));
+
+        return add(timeValue, -subtractValue.Value, subtractValue.Unit);
+    }
+
+    public static Time operator +(Time timeValue, Quantity addValue)
+    {
+        if (timeValue is null) throw new ArgumentNullException(nameof(timeValue));
+        if (addValue is null) throw new ArgumentNullException(nameof(addValue));
+
+        return add(timeValue, addValue.Value, addValue.Unit);
+    }
+
+    private static Time add(Time timeValue, decimal value, string unit)
+    {
+        // The day part is not relevant, and is dropped again below, so the time wraps around midnight.
+        var dto = timeValue._value;
+        dto = unit switch
+        {
+            "hour" or "hours" or "h" => dto.AddHours((double)value),
+            "minute" or "minutes" or "min" => dto.AddMinutes((double)value),
+            "s" or "second" or "seconds" => dto.AddSeconds((double)value),
+            "ms" or "millisecond" or "milliseconds" => dto.AddMilliseconds((double)value),
+            _ => throw new ArgumentException($"'{unit}' is not a valid unit to add to a time, only hours, minutes, seconds and milliseconds are", nameof(unit)),
+        };
+
+        return FromDateTimeOffset(dto, timeValue.Precision, timeValue.HasOffset);
+    }
+
 
     // Our regex is pretty flexible, it does not bother to capture rules about semantics (12:64 would be legal here).
     // Additional semantic checks will be verified using the built-in DateTimeOffset .NET parser.

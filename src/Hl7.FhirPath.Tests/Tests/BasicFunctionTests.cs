@@ -97,6 +97,31 @@ namespace Hl7.FhirPath.Tests
         }
 
         [TestMethod]
+        public void TestQuantityAddAndSubtract()
+        {
+            isB("(1 'mg' + 2 'mg') = 3 'mg'");
+            isB("(5 'mg' - 2 'mg') = 3 'mg'");
+            isB("(1.5 'm' - 2 'm') = -0.5 'm'");
+            isB("(1 day + 2 days) = 3 days");
+            isB("(3 'm' + 3 'kg').empty()");
+            isB("(3 'm' - 3 'kg').empty()");
+        }
+
+        [TestMethod]
+        public void TestTimeAddAndSubtract()
+        {
+            isB("(@T01:00:00 + 2 hours) = @T03:00:00");
+            isB("(@T23:00:00 + 2 hours) = @T01:00:00");
+            isB("(@T23:30:00 + 1 hour) = @T00:30:00");
+            isB("(@T01:00:00 - 2 hours) = @T23:00:00");
+            isB("(@T10:00 + 30 minutes) = @T10:30");
+            isB("(@T10:00:00 + 90 'min') = @T11:30:00");
+            isB("(@T10:00:00 - 30 seconds) = @T09:59:30");
+            isB("(@T10:00:00.000 + 1500 'ms') = @T10:00:01.500");
+            Assert.Throws<InvalidOperationException>(() => isB("(@T10:00:00 + 1 day).empty()"));
+        }
+
+        [TestMethod]
         public void TestGreaterThan()
         {
             isB(@"4.5 > 0");
