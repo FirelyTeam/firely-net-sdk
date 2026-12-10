@@ -50,7 +50,8 @@ namespace Hl7.FhirPath.Parser
         // literal
         //  : ('true' | 'false')                                    #booleanLiteral
         //  | STRING                                                #stringLiteral
-        //  | NUMBER                                                #numberLiteral
+        //  | (INTEGER | DECIMAL)                                   #numberLiteral
+        //  | LONGNUMBER                                            #longNumberLiteral
         //  | DATETIME                                              #dateTimeLiteral
         //  | DATE                                                  #dateLiteral - additional to the spec
         //  | TIME                                                  #timeLiteral
@@ -64,6 +65,7 @@ namespace Hl7.FhirPath.Parser
                 .Or(Lexer.Date.Select(v => new ConstantExpression(v, TypeSpecifier.Date)).Positioned())
                 .Or(Lexer.Time.Select(v => new ConstantExpression(v, TypeSpecifier.Time)).Positioned())
                 .XOr(Lexer.Bool.Select(v => new ConstantExpression(v, TypeSpecifier.Boolean)).Positioned())
+                .Or(Lexer.LongNumber.Select(v => new ConstantExpression(v, TypeSpecifier.Long)).Positioned())
                 .Or(Quantity.Positioned())
                 .Or(Lexer.DecimalNumber.Select(v => new ConstantExpression(v, TypeSpecifier.Decimal)).Positioned())
                 .Or(Lexer.IntegerNumber.Select(v => new ConstantExpression(v, TypeSpecifier.Integer)).Positioned())
