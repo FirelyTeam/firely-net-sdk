@@ -419,60 +419,6 @@ public class ModelInspector : IStructureDefinitionSummaryProvider, IModelInfo
 
     public bool IsConformanceResource(Type type) => type.CanBeTreatedAsType(typeof(IConformanceResource));
 
-    /// <summary>
-    /// The full name of the per-release interface generated for canonical resources
-    /// (from the <c>structuredefinition-implements</c> extension in R5 and later).
-    /// It lives in the release-specific assemblies, so it is matched by name.
-    /// </summary>
-    private const string CANONICAL_RESOURCE_INTERFACE = "Hl7.Fhir.Model.ICanonicalResource";
-
-    /// <summary>
-    /// Determines whether the FHIR type with the given name is a canonical resource.
-    /// </summary>
-    /// <inheritdoc cref="IsCanonicalResource(Type)" path="/remarks"/>
-    public bool IsCanonicalResource(string name) => GetTypeForFhirType(name) is { } type && IsCanonicalResource(type);
-
-    /// <summary>
-    /// Determines whether the given type is a canonical resource: a resource that is declared as
-    /// implementing <see cref="IConformanceResource"/> or the release-specific <c>ICanonicalResource</c> interface.
-    /// </summary>
-    /// <remarks>
-    /// The result follows the interfaces declared on the POCOs. A canonical resource is not guaranteed to
-    /// have a <c>url</c> or <c>version</c> element; use <see cref="HasCanonicalUrl(Type)"/> and
-    /// <see cref="HasVersion(Type)"/> to check this before using those members, since the interface
-    /// implementations for missing elements throw <see cref="NotImplementedException"/>.
-    /// </remarks>
-    public bool IsCanonicalResource(Type type) =>
-        typeof(Resource).IsAssignableFrom(type) &&
-        (type.CanBeTreatedAsType(typeof(IConformanceResource)) ||
-         type.GetInterfaces().Any(i => i.FullName == CANONICAL_RESOURCE_INTERFACE));
-
-    /// <summary>
-    /// Determines whether the FHIR type with the given name is a canonical resource with a <c>url</c> element.
-    /// </summary>
-    public bool HasCanonicalUrl(string name) => GetTypeForFhirType(name) is { } type && HasCanonicalUrl(type);
-
-    /// <summary>
-    /// Determines whether the given type is a canonical resource (see <see cref="IsCanonicalResource(Type)"/>)
-    /// that has a single <c>url</c> element of type <c>uri</c>, so that setting its canonical url will not throw.
-    /// </summary>
-    public bool HasCanonicalUrl(Type type) => IsCanonicalResource(type) && hasSinglePrimitiveElement(type, "url", "uri");
-
-    /// <summary>
-    /// Determines whether the FHIR type with the given name is a canonical resource with a business <c>version</c> element.
-    /// </summary>
-    public bool HasVersion(string name) => GetTypeForFhirType(name) is { } type && HasVersion(type);
-
-    /// <summary>
-    /// Determines whether the given type is a canonical resource (see <see cref="IsCanonicalResource(Type)"/>)
-    /// that has a single <c>version</c> element of type <c>string</c>, so that setting its business version will not throw.
-    /// </summary>
-    public bool HasVersion(Type type) => IsCanonicalResource(type) && hasSinglePrimitiveElement(type, "version", "string");
-
-    private bool hasSinglePrimitiveElement(Type type, string elementName, string fhirTypeName) =>
-        FindOrImportClassMapping(type)?.FindMappedElementByName(elementName) is { IsCollection: false } element &&
-        element.PropertyTypeMapping.Name == fhirTypeName;
-
     public bool IsCoreModelType(string name) => FindClassMapping(name) is not null;
 
     public bool IsCoreModelType(Type type) => FindClassMapping(type) is not null;
