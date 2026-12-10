@@ -7,7 +7,9 @@
   only implemented `ICanonicalResource` (MedicationKnowledge excepted, as it has neither `url` nor `version`).
   STU3 DataElement and R6 NamingSystem are now `IVersionableConformanceResource`. As a result,
   `ModelInfo.IsConformanceResource` returns true for more types, and resolvers that index canonical resources
-  through these interfaces, such as `InMemoryResourceResolver`, now find them by canonical url. Members for
+  through these interfaces, such as `InMemoryResourceResolver`, now find them by canonical url. Summary-based
+  sources such as `DirectorySource` now index them too, so an unversioned canonical lookup that matches several
+  versions of such a resource now throws `ResolvingConflictException`, as it already did for Library. Members for
   elements a resource does not have throw `NotImplementedException` when set; check
   `is IVersionableConformanceResource` before setting `Version`.
   See issue [#3761](https://github.com/FirelyTeam/firely-net-sdk/issues/3761).

@@ -21,7 +21,7 @@ namespace Hl7.Fhir.Tests.Model
     /// <summary>
     /// Checks that every canonical resource implements <see cref="IConformanceResource"/>, and that
     /// <see cref="IVersionableConformanceResource"/> is implemented exactly by the canonical resources that have
-    /// a business version (see #3761 and docs/design/3761-canonical-resources.md).
+    /// a business version (see issues #3761 and #3792; the design was reviewed in PR #3772).
     /// </summary>
     /// <remarks>This file is shared with the STU3 test project, so it refers to resource types by name only.</remarks>
     [TestClass]
@@ -161,6 +161,62 @@ namespace Hl7.Fhir.Tests.Model
                     resource.Url.Should().Be("http://example.org/fhir/" + name);
                 }
             }
+        }
+
+        [TestMethod]
+        public void InterfaceMembersMatchTheElementsOfEachResource()
+        {
+            // A stub on a type that does have the element would silently hide the real property through the
+            // interface; a missing stub would not compile. So check every member against the class mapping:
+            // existing elements must round-trip through the interface, absent ones must read null and throw on set.
+            var members = typeof(IConformanceResource).GetProperties()
+                .Concat(typeof(IVersionableConformanceResource).GetProperties())
+                .Where(p => !p.Name.EndsWith("Element") && !p.PropertyType.IsGenericType)   // skip lists (Contact, UseContext)
+                .ToList();
+
+            foreach (var type in ResourceTypes.Where(t => typeof(IConformanceResource).IsAssignableFrom(t)))
+            {
+                var name = NameOf(type);
+                var mapping = Inspector.FindOrImportClassMapping(type)!;
+
+                foreach (var member in members.Where(m => m.DeclaringType!.IsAssignableFrom(type)))
+                {
+                    var elementName = char.ToLowerInvariant(member.Name[0]) + member.Name.Substring(1);
+                    var element = member.DeclaringType!.GetProperty(member.Name + "Element")!;
+                    var resource = Activator.CreateInstance(type)!;
+                    var because = $"{name}.{elementName}";
+
+                    if (mapping.FindMappedElementByName(elementName) is not null)
+                    {
+                        var value = sampleValue(member.Name);
+                        member.SetValue(resource, value);
+                        member.GetValue(resource).Should().Be(value, because);
+                        element.GetValue(resource).Should().NotBeNull(because);
+                    }
+                    else if (name == "NamingSystem" && elementName == "url")
+                    {
+                        // Url is derived from the preferred uniqueId; it is null on an empty NamingSystem.
+                        member.GetValue(resource).Should().BeNull(because);
+                    }
+                    else
+                    {
+                        member.GetValue(resource).Should().BeNull(because);
+                        element.GetValue(resource).Should().BeNull(because);
+                        var set = () => member.SetValue(resource, sampleValue(member.Name));
+                        set.Should().Throw<System.Reflection.TargetInvocationException>(because)
+                            .WithInnerException<NotImplementedException>();
+                    }
+                }
+            }
+
+            static object sampleValue(string member) => member switch
+            {
+                "Url" => "http://example.org/fhir/test",
+                "Date" => "2026-01-01",
+                "Status" => PublicationStatus.Active,
+                "Experimental" => true,
+                _ => "test-" + member,
+            };
         }
 
         [TestMethod]
