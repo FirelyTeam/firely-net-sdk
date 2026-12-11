@@ -1,4 +1,5 @@
-﻿using Hl7.Fhir.ElementModel;
+﻿using Fhir.Metrics;
+using Hl7.Fhir.ElementModel;
 using Hl7.Fhir.Model;
 using System;
 using System.Collections.Generic;
@@ -69,6 +70,24 @@ public class EvaluationContext
     /// Gets or sets the tracer used for capturing debug information during evaluation
     /// </summary>
     public IDebugTracer? DebugTracer { get; set; }
+
+    /// <summary>
+    /// The UCUM service that converts between units when quantities are compared, multiplied or divided. When this is
+    /// <c>null</c> (the default), the <see cref="FhirMetricService"/> from Fhir.Metrics is used.
+    /// </summary>
+    /// <remarks>
+    /// <para>The service must have exact value semantics: it must not round values to their significant figures. A
+    /// service that does (and so treats 1 'kg' as equal to 999 'g') breaks the FHIRPath <c>=</c> operator.</para>
+    /// <para>The results of <c>*</c> and <c>/</c> are in the canonical units of the service, so their spelling (like
+    /// 'g.m-1' or 'm-1.g') depends on the service. When the service throws an exception for a unit or a calculation, the
+    /// operation is treated as not possible: comparisons and arithmetic give an empty result.</para>
+    /// <para>The service is only used while evaluating a FHIRPath expression with this context. Other code, like the
+    /// operators of <see cref="Hl7.Fhir.ElementModel.Types.Quantity"/>, always uses the default service.</para>
+    /// <para>The service may be called from several threads at the same time, for example when one context is shared
+    /// by evaluations that run in parallel, so it must be thread-safe.</para>
+    /// </remarks>
+    [CLSCompliant(false)] // Fhir.Metrics is not marked as CLS-compliant
+    public IMetricService? MetricService { get; set; }
 }
 
 public static class EvaluationContextExtensions

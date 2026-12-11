@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2015, Firely (info@fire.ly) and contributors
  * See the file CONTRIBUTORS for details.
  *
@@ -41,16 +41,17 @@ public static class SymbolTableInit
         t.Add("allFalse", (IEnumerable<PocoNode> f) => f.All(e => e.GetValue() is false));
         t.Add("anyFalse", (IEnumerable<PocoNode> f) => f.Any(e => e.GetValue() is false));
         t.Add("combine", (IEnumerable<PocoNode> l, IEnumerable<PocoNode> r) => l.Concat(r));
-        t.Add("binary.|", (object _, IEnumerable<PocoNode> l, IEnumerable<PocoNode> r) => l.DistinctUnion(r));
-        t.Add("union", (IEnumerable<PocoNode> l, IEnumerable<PocoNode> r) => l.DistinctUnion(r));
-        t.Add("binary.contains", (object _, IEnumerable<PocoNode> a, PocoNode b) => a.Contains(b));
-        t.Add("binary.in", (object _, PocoNode a, IEnumerable<PocoNode> b) => b.Contains(a));
-        t.Add("distinct", (IEnumerable<PocoNode> f) => f.Distinct());
-        t.Add("isDistinct", (IEnumerable<PocoNode> f) => f.IsDistinct());
-        t.Add("subsetOf", (IEnumerable<PocoNode> f, IEnumerable<PocoNode> a) => f.SubsetOf(a));
-        t.Add("supersetOf", (IEnumerable<PocoNode> f, IEnumerable<PocoNode> a) => a.SubsetOf(f));
-        t.Add("intersect", (IEnumerable<PocoNode> f, IEnumerable<PocoNode> a) => f.Intersect(a));
-        t.Add("exclude", (IEnumerable<PocoNode> f, IEnumerable<PocoNode> a) => f.Exclude(a));
+        // Functions that compare items take the EvaluationContext, for the UCUM service that compares quantities.
+        t.Add("binary.|", (object _, IEnumerable<PocoNode> l, IEnumerable<PocoNode> r, EvaluationContext ctx) => l.DistinctUnion(r, ctx));
+        t.Add("union", (IEnumerable<PocoNode> l, IEnumerable<PocoNode> r, EvaluationContext ctx) => l.DistinctUnion(r, ctx));
+        t.Add("binary.contains", (object _, IEnumerable<PocoNode> a, PocoNode b, EvaluationContext ctx) => a.Contains(b, ctx));
+        t.Add("binary.in", (object _, PocoNode a, IEnumerable<PocoNode> b, EvaluationContext ctx) => b.Contains(a, ctx));
+        t.Add("distinct", (IEnumerable<PocoNode> f, EvaluationContext ctx) => f.Distinct(ctx));
+        t.Add("isDistinct", (IEnumerable<PocoNode> f, EvaluationContext ctx) => f.IsDistinct(ctx));
+        t.Add("subsetOf", (IEnumerable<PocoNode> f, IEnumerable<PocoNode> a, EvaluationContext ctx) => f.SubsetOf(a, ctx));
+        t.Add("supersetOf", (IEnumerable<PocoNode> f, IEnumerable<PocoNode> a, EvaluationContext ctx) => a.SubsetOf(f, ctx));
+        t.Add("intersect", (IEnumerable<PocoNode> f, IEnumerable<PocoNode> a, EvaluationContext ctx) => f.Intersect(a, ctx));
+        t.Add("exclude", (IEnumerable<PocoNode> f, IEnumerable<PocoNode> a, EvaluationContext ctx) => f.Exclude(a, ctx));
 
         t.Add("today", (object _) => P.Date.Today());
         t.Add("now", (object _) => P.DateTime.Now());
@@ -69,10 +70,10 @@ public static class SymbolTableInit
         t.Add("children", (IEnumerable<PocoNode> f) => f.SelectMany(node => node.Children().SelectMany(n => n)), doNullProp: true);
         t.Add("descendants", (IEnumerable<PocoNode> f) => f.Descendants(), doNullProp: true);
 
-        t.Add("binary.=", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b) => a.IsEqualTo(b), doNullProp: true);
-        t.Add("binary.!=", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b) => !a.IsEqualTo(b), doNullProp: true);
-        t.Add("binary.~", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b) => a.IsEquivalentTo(b), doNullProp: false);
-        t.Add("binary.!~", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b) => !a.IsEquivalentTo(b), doNullProp: false);
+        t.Add("binary.=", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b, EvaluationContext ctx) => a.IsEqualTo(b, compareNames: false, ctx), doNullProp: true);
+        t.Add("binary.!=", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b, EvaluationContext ctx) => !a.IsEqualTo(b, compareNames: false, ctx), doNullProp: true);
+        t.Add("binary.~", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b, EvaluationContext ctx) => a.IsEquivalentTo(b, compareNames: false, ctx), doNullProp: false);
+        t.Add("binary.!~", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b, EvaluationContext ctx) => !a.IsEquivalentTo(b, compareNames: false, ctx), doNullProp: false);
 
         t.Add("unary.-", (object f, int a) => -a, doNullProp: true);
         t.Add("unary.-", (object f, long a) => -a, doNullProp: true);
@@ -86,14 +87,14 @@ public static class SymbolTableInit
         t.Add("binary.*", (object f, int a, int b) => a * b, doNullProp: true);
         t.Add("binary.*", (object f, long a, long b) => a * b, doNullProp: true);
         t.Add("binary.*", (object f, decimal a, decimal b) => a * b, doNullProp: true);
-        t.Add("binary.*", (object f, P.Quantity a, decimal b) => P.Quantity.TryMultiply(a, new P.Quantity(b), out var result) ? result : null, doNullProp: true);
-        t.Add("binary.*", (object f, decimal a, P.Quantity b) => P.Quantity.TryMultiply(new P.Quantity(a), b, out var result) ? result : null, doNullProp: true);
-        t.Add("binary.*", (object f, P.Quantity a, P.Quantity b) => P.Quantity.TryMultiply(a, b, out var result) ? result : null, doNullProp: true);
+        t.Add("binary.*", (object f, P.Quantity a, decimal b, EvaluationContext ctx) => a.Multiply(new P.Quantity(b), ctx), doNullProp: true);
+        t.Add("binary.*", (object f, decimal a, P.Quantity b, EvaluationContext ctx) => new P.Quantity(a).Multiply(b, ctx), doNullProp: true);
+        t.Add("binary.*", (object f, P.Quantity a, P.Quantity b, EvaluationContext ctx) => a.Multiply(b, ctx), doNullProp: true);
 
         t.Add("binary./", (object f, decimal a, decimal b) => b != 0 ? a / b : (decimal?)null, doNullProp: true);
-        t.Add("binary./", (object f, P.Quantity a, decimal b) => P.Quantity.TryDivide(a, new P.Quantity(b), out var result) ? result : null, doNullProp: true);
-        t.Add("binary./", (object f, decimal a, P.Quantity b) => P.Quantity.TryDivide(new P.Quantity(a), b, out var result) ? result : null, doNullProp: true);
-        t.Add("binary./", (object f, P.Quantity a, P.Quantity b) => P.Quantity.TryDivide(a, b, out var result) ? result : null, doNullProp: true);
+        t.Add("binary./", (object f, P.Quantity a, decimal b, EvaluationContext ctx) => a.Divide(new P.Quantity(b), ctx), doNullProp: true);
+        t.Add("binary./", (object f, decimal a, P.Quantity b, EvaluationContext ctx) => new P.Quantity(a).Divide(b, ctx), doNullProp: true);
+        t.Add("binary./", (object f, P.Quantity a, P.Quantity b, EvaluationContext ctx) => a.Divide(b, ctx), doNullProp: true);
 
         t.Add("binary.+", (object f, int a, int b) => a + b, doNullProp: true);
         t.Add("binary.+", (object f, long a, long b) => a + b, doNullProp: true);
@@ -118,10 +119,10 @@ public static class SymbolTableInit
         t.Add("binary.mod", (object f, long a, long b) => b != 0 ? a % b : (long?)null, doNullProp: true);
         t.Add("binary.mod", (object f, decimal a, decimal b) => b != 0 ? a % b : (decimal?)null, doNullProp: true);
 
-        t.Add("binary.>", (object f, P.Any a, P.Any b) => EqualityOperators.Compare(a, b, ">"), doNullProp: true);
-        t.Add("binary.<", (object f, P.Any a, P.Any b) => EqualityOperators.Compare(a, b, "<"), doNullProp: true);
-        t.Add("binary.<=", (object f, P.Any a, P.Any b) => EqualityOperators.Compare(a, b, "<="), doNullProp: true);
-        t.Add("binary.>=", (object f, P.Any a, P.Any b) => EqualityOperators.Compare(a, b, ">="), doNullProp: true);
+        t.Add("binary.>", (object f, P.Any a, P.Any b, EvaluationContext ctx) => EqualityOperators.Compare(a, b, ">", ctx), doNullProp: true);
+        t.Add("binary.<", (object f, P.Any a, P.Any b, EvaluationContext ctx) => EqualityOperators.Compare(a, b, "<", ctx), doNullProp: true);
+        t.Add("binary.<=", (object f, P.Any a, P.Any b, EvaluationContext ctx) => EqualityOperators.Compare(a, b, "<=", ctx), doNullProp: true);
+        t.Add("binary.>=", (object f, P.Any a, P.Any b, EvaluationContext ctx) => EqualityOperators.Compare(a, b, ">=", ctx), doNullProp: true);
 
         t.Add("single", (IEnumerable<PocoNode> f) => f.Single(), doNullProp: true);
         t.Add("skip", (IEnumerable<PocoNode> f, long a) => f.Skip((int)a), doNullProp: true);
@@ -176,10 +177,10 @@ public static class SymbolTableInit
         t.Add("split", (string f, string seperator) => f.FpSplit(seperator), doNullProp: true);
         t.Add("join", (IEnumerable<PocoNode> f, string separator) => f.FpJoin(separator), doNullProp: true);
         t.Add("join", (IEnumerable<PocoNode> f) => f.FpJoin(), doNullProp: true);
-        t.Add("indexOf", (IEnumerable<PocoNode> f, PocoNode elem, int start) => f.IndexOf(elem, start), doNullProp: true);
-        t.Add("indexOf", (IEnumerable<PocoNode> f, PocoNode elem) => f.IndexOf(elem), doNullProp: true);
-        t.Add("lastIndexOf", (IEnumerable<PocoNode> f, PocoNode elem, int start) => f.LastIndexOf(elem, start), doNullProp: true);
-        t.Add("lastIndexOf", (IEnumerable<PocoNode> f, PocoNode elem) => f.LastIndexOf(elem), doNullProp: true);
+        t.Add("indexOf", (IEnumerable<PocoNode> f, PocoNode elem, int start, EvaluationContext ctx) => f.IndexOf(elem, start, ctx), doNullProp: true);
+        t.Add("indexOf", (IEnumerable<PocoNode> f, PocoNode elem, EvaluationContext ctx) => f.IndexOf(elem, ctx: ctx), doNullProp: true);
+        t.Add("lastIndexOf", (IEnumerable<PocoNode> f, PocoNode elem, int start, EvaluationContext ctx) => f.LastIndexOf(elem, start, ctx), doNullProp: true);
+        t.Add("lastIndexOf", (IEnumerable<PocoNode> f, PocoNode elem, EvaluationContext ctx) => f.LastIndexOf(elem, ctx: ctx), doNullProp: true);
 
         // Math functions
         t.Add("abs", (decimal f) => Math.Abs(f), doNullProp: true);
@@ -294,21 +295,22 @@ public static class SymbolTableInit
     private static IEnumerable<PocoNode> runSort(Closure ctx, IEnumerable<Invokee> arguments)
     {
         var focus = arguments.First()(ctx, InvokeeFactory.EmptyArgs);
+        var comparer = EqualityOperators.GetTypedElementComparer(ctx.EvaluationContext);
         var lambda = arguments.Skip(1);
         if (!lambda.Any())
         {
             // Just sort using the native element comparer
             // System.Linq.Enumerable.Order;
-            return CachedEnumerable.Create(focus.OrderBy(item => item, EqualityOperators.TypedElementComparer));
+            return CachedEnumerable.Create(focus.OrderBy(item => item, comparer));
         }
 
         var keySelector = lambda.First();
-        IOrderedEnumerable<PocoNode> orderedResult = focus.OrderBy(item => readElement(ctx, item, keySelector).FirstOrDefault(), EqualityOperators.TypedElementComparer);
+        IOrderedEnumerable<PocoNode> orderedResult = focus.OrderBy(item => readElement(ctx, item, keySelector).FirstOrDefault(), comparer);
         lambda = lambda.Skip(1);
         while (lambda.Any())
         {
             keySelector = lambda.First();
-            orderedResult = orderedResult.ThenBy(item => readElement(ctx, item, keySelector).FirstOrDefault(), EqualityOperators.TypedElementComparer);
+            orderedResult = orderedResult.ThenBy(item => readElement(ctx, item, keySelector).FirstOrDefault(), comparer);
 
             // move onto the next item
             lambda = lambda.Skip(1);
@@ -494,6 +496,7 @@ public static class SymbolTableInit
         var newNodes = arguments.First()(ctx, InvokeeFactory.EmptyArgs).ToList();
         ctx.focus = newNodes;
         var lambda = arguments.Skip(1).First();
+        var comparer = EqualityOperators.GetTypedElementEqualityComparer(ctx.EvaluationContext);
 
         var fullResult = new List<PocoNode>();
 
@@ -513,7 +516,7 @@ public static class SymbolTableInit
                 index++;
 
                 var candidates = lambda(newContext, InvokeeFactory.EmptyArgs);
-                var uniqueNewNodes = candidates.Except<PocoNode>(fullResult, EqualityOperators.TypedElementEqualityComparer);
+                var uniqueNewNodes = candidates.Except<PocoNode>(fullResult, comparer);
 
                 newNodes.AddRange(uniqueNewNodes);
             }
