@@ -22,7 +22,13 @@ namespace Hl7.FhirPath.Functions
 {
     public static class EqualityOperators
     {
-        public static bool? IsEqualTo(this IEnumerable<ITypedElement> left, IEnumerable<ITypedElement> right, bool compareNames = false)
+        public static bool? IsEqualTo(this IEnumerable<ITypedElement> left, IEnumerable<ITypedElement> right, bool compareNames = false) =>
+            left.IsEqualTo(right, compareNames, ctx: null);
+
+        // The overloads with an EvaluationContext compare quantities with its UCUM service (see EvaluationContext.MetricService);
+        // without a context or a service, the default service is used.
+        internal static bool? IsEqualTo(this IEnumerable<ITypedElement> left, IEnumerable<ITypedElement> right, bool compareNames,
+            EvaluationContext? ctx)
         {
             // If one or both of the arguments is an empty collection, a comparison operator will return an empty collection.
             // (though we might handle this more generally with the null-propagating functionality of the compiler
@@ -34,7 +40,7 @@ namespace Hl7.FhirPath.Functions
             foreach (var l in left)
             {
                 if (!r.MoveNext()) return false;        // number of children not the same
-                var comparisonResult = l.IsEqualTo(r.Current, compareNames);
+                var comparisonResult = l.IsEqualTo(r.Current, compareNames, ctx);
                 if (comparisonResult == false) return false;
                 if (comparisonResult == null) return null;
             }
@@ -52,7 +58,10 @@ namespace Hl7.FhirPath.Functions
         // comparison of the elements, while this one does a comparison on equivalence rules from the FhirPath spec,
         // which differ considerably (e.g. names are not compared, FHIR Quantity is compared to System.Quantity,
         // there are specified coercions, etc.)
-        public static bool? IsEqualTo(this ITypedElement left, ITypedElement right, bool compareNames = false)
+        public static bool? IsEqualTo(this ITypedElement left, ITypedElement right, bool compareNames = false) =>
+            left.IsEqualTo(right, compareNames, ctx: null);
+
+        internal static bool? IsEqualTo(this ITypedElement left, ITypedElement right, bool compareNames, EvaluationContext? ctx)
         {
             // If one or both of the arguments is an empty collection, a comparison operator will return an empty collection.
             // (though we might handle this more generally with the null-propagating functionality of the compiler
@@ -76,7 +85,7 @@ namespace Hl7.FhirPath.Functions
             // Compare primitives (or extended primitives)
             if (l != null && r != null && P.Any.TryConvert(l, out var lAny) && P.Any.TryConvert(r, out var rAny))
             {
-                return IsEqualTo(lAny, rAny);
+                return IsEqualTo(lAny, rAny, ctx);
             }
             else if (l == null && r == null)
             {
@@ -84,7 +93,7 @@ namespace Hl7.FhirPath.Functions
                 var childrenL = left!.Children();
                 var childrenR = right!.Children();
 
-                return childrenL.IsEqualTo(childrenR, compareNames: true);    // NOTE: Assumes null will never be returned when any() children exist
+                return childrenL.IsEqualTo(childrenR, compareNames: true, ctx);    // NOTE: Assumes null will never be returned when any() children exist
             }
             else
             {
@@ -93,7 +102,9 @@ namespace Hl7.FhirPath.Functions
             }
         }
 
-        public static bool? IsEqualTo(P.Any? left, P.Any? right)
+        public static bool? IsEqualTo(P.Any? left, P.Any? right) => IsEqualTo(left, right, ctx: null);
+
+        internal static bool? IsEqualTo(P.Any? left, P.Any? right, EvaluationContext? ctx)
         {
             // If one or both of the arguments is an empty collection, a comparison operator will return an empty collection.
             // (though we might handle this more generally with the null-propagating functionality of the compiler
@@ -106,7 +117,12 @@ namespace Hl7.FhirPath.Functions
             // TODO: in the end the engine/compiler will handle this and report an overload resolution fail
             tryCoerce(ref left, ref right);
 
-            return left is P.ICqlEquatable cqle ? cqle.IsEqualTo(right) : null;
+            return left switch
+            {
+                P.Quantity quantity => quantity.IsEqualTo(right, ctx?.MetricService ?? P.Quantity.DefaultMetricService),
+                P.ICqlEquatable cqle => cqle.IsEqualTo(right),
+                _ => null
+            };
         }
 
         // Converts a FHIR Quantity to a System.Quantity for = and ~, following the reference (Java) engine:
@@ -170,7 +186,11 @@ namespace Hl7.FhirPath.Functions
                 };
         }
 
-        public static bool IsEquivalentTo(this IEnumerable<ITypedElement> left, IEnumerable<ITypedElement> right, bool compareNames = false)
+        public static bool IsEquivalentTo(this IEnumerable<ITypedElement> left, IEnumerable<ITypedElement> right, bool compareNames = false) =>
+            left.IsEquivalentTo(right, compareNames, ctx: null);
+
+        internal static bool IsEquivalentTo(this IEnumerable<ITypedElement> left, IEnumerable<ITypedElement> right, bool compareNames,
+            EvaluationContext? ctx)
         {
             var r = right.ToList();
             int count = 0;
@@ -178,14 +198,17 @@ namespace Hl7.FhirPath.Functions
             foreach (var l in left)
             {
                 count += 1;
-                if (!r.Any(ri => l.IsEquivalentTo(ri, compareNames))) return false;
+                if (!r.Any(ri => l.IsEquivalentTo(ri, compareNames, ctx))) return false;
             }
 
             return count == r.Count;
         }
 
 
-        public static bool IsEquivalentTo(this ITypedElement left, ITypedElement right, bool compareNames = false)
+        public static bool IsEquivalentTo(this ITypedElement left, ITypedElement right, bool compareNames = false) =>
+            left.IsEquivalentTo(right, compareNames, ctx: null);
+
+        internal static bool IsEquivalentTo(this ITypedElement left, ITypedElement right, bool compareNames, EvaluationContext? ctx)
         {
             // Note that because of this behaviour, we should switch off null-propagating behaviour of IsEquivalent to
             if (left is null && right is null) return true;
@@ -206,7 +229,7 @@ namespace Hl7.FhirPath.Functions
             // Compare primitives (or extended primitives)
             if (l != null && r != null && P.Any.TryConvert(l, out var lAny) && P.Any.TryConvert(r, out var rAny))
             {
-                return IsEquivalentTo(lAny, rAny);
+                return IsEquivalentTo(lAny, rAny, ctx);
             }
             else if (l == null && r == null)
             {
@@ -214,7 +237,7 @@ namespace Hl7.FhirPath.Functions
                 var childrenL = left.Children();
                 var childrenR = right.Children();
 
-                return childrenL.IsEquivalentTo(childrenR, compareNames: true);    // NOTE: Assumes null will never be returned when any() children exist
+                return childrenL.IsEquivalentTo(childrenR, compareNames: true, ctx);    // NOTE: Assumes null will never be returned when any() children exist
             }
             else
             {
@@ -231,7 +254,9 @@ namespace Hl7.FhirPath.Functions
             }
         }
 
-        public static bool IsEquivalentTo(P.Any? left, P.Any? right)
+        public static bool IsEquivalentTo(P.Any? left, P.Any? right) => IsEquivalentTo(left, right, ctx: null);
+
+        internal static bool IsEquivalentTo(P.Any? left, P.Any? right, EvaluationContext? ctx)
         {
             if (left == null && right == null) return true;
             if (left == null || right == null) return false;
@@ -242,13 +267,20 @@ namespace Hl7.FhirPath.Functions
             // TODO: in the end the engine/compiler will handle this and report an overload resolution fail
             tryCoerce(ref left, ref right);
 
-            return left is P.ICqlEquatable cqle && cqle.IsEquivalentTo(right);
+            return left switch
+            {
+                P.Quantity quantity => quantity.IsEquivalentTo(right, ctx?.MetricService ?? P.Quantity.DefaultMetricService),
+                P.ICqlEquatable cqle => cqle.IsEquivalentTo(right),
+                _ => false
+            };
         }
 
 
 
 
-        public static bool? Compare(P.Any? left, P.Any? right, string op)
+        public static bool? Compare(P.Any? left, P.Any? right, string op) => Compare(left, right, op, ctx: null);
+
+        internal static bool? Compare(P.Any? left, P.Any? right, string op, EvaluationContext? ctx)
         {
             // If one or both of the arguments is an empty collection, a comparison operator will return an empty collection.
             // (though we might handle this more generally with the null-propagating functionality of the compiler
@@ -261,6 +293,8 @@ namespace Hl7.FhirPath.Functions
             // TODO: in the end the engine/compiler will handle this and report an overload resolution fail
             tryCoerce(ref left, ref right);
 
+            if (left is P.Quantity quantity)
+                return interpret(quantity.CompareTo(right, ctx?.MetricService ?? P.Quantity.DefaultMetricService));
             if (left is P.ICqlOrderable orderable) return interpret(orderable.CompareTo(right));
 
             // Now, only the non-comparables are left (coding, concept, boolean).
@@ -284,7 +318,9 @@ namespace Hl7.FhirPath.Functions
             }
         }
 
-        public static int? CompareTo(P.Any left, P.Any right)
+        public static int? CompareTo(P.Any left, P.Any right) => CompareTo(left, right, ctx: null);
+
+        internal static int? CompareTo(P.Any left, P.Any right, EvaluationContext? ctx)
         {
             // If one or both of the arguments is an empty collection, a comparison operator will return an empty collection.
             // (though we might handle this more generally with the null-propagating functionality of the compiler
@@ -297,6 +333,8 @@ namespace Hl7.FhirPath.Functions
             // TODO: in the end the engine/compiler will handle this and report an overload resolution fail
             tryCoerce(ref left, ref right);
 
+            if (left is P.Quantity quantity)
+                return quantity.CompareTo(right, ctx?.MetricService ?? P.Quantity.DefaultMetricService);
             if (left is P.ICqlOrderable orderable) return orderable.CompareTo(right);
 
             // Now, only the non-comparables are left (coding, concept, boolean).
@@ -308,7 +346,19 @@ namespace Hl7.FhirPath.Functions
         public static readonly IEqualityComparer<ITypedElement> TypedElementEqualityComparer = new ValueProviderEqualityComparer();
         public static readonly IComparer<ITypedElement?> TypedElementComparer = new ValueProviderComparer();
 
-        private class ValueProviderEqualityComparer : IEqualityComparer<ITypedElement>
+        /// <summary>
+        /// Gets the comparer that compares quantities with the UCUM service of the context (see <see cref="EvaluationContext.MetricService"/>),
+        /// or with the default service when there is no context or service.
+        /// </summary>
+        /// <remarks>A comparer for a context with its own service is created per call, so the shared comparers do not carry state.</remarks>
+        internal static IEqualityComparer<ITypedElement> GetTypedElementEqualityComparer(EvaluationContext? ctx) =>
+            ctx?.MetricService is null ? TypedElementEqualityComparer : new ValueProviderEqualityComparer(ctx);
+
+        /// <inheritdoc cref="GetTypedElementEqualityComparer"/>
+        internal static IComparer<ITypedElement?> GetTypedElementComparer(EvaluationContext? ctx) =>
+            ctx?.MetricService is null ? TypedElementComparer : new ValueProviderComparer(ctx);
+
+        private class ValueProviderEqualityComparer(EvaluationContext? ctx = null) : IEqualityComparer<ITypedElement>
         {
             public bool Equals(ITypedElement? x, ITypedElement? y)
             {
@@ -319,7 +369,7 @@ namespace Hl7.FhirPath.Functions
                 // The functions Union /Contains/Distinct etc that use
                 // this equality should probably also be changed to use
                 // 3-valued equality.
-                return x.IsEqualTo(y) == true;
+                return x.IsEqualTo(y, compareNames: false, ctx) == true;
             }
 
             public int GetHashCode(ITypedElement element)
@@ -353,7 +403,7 @@ namespace Hl7.FhirPath.Functions
                 !element.Children("comparator").Any();
         }
 
-        private class ValueProviderComparer : IComparer<ITypedElement?>
+        private class ValueProviderComparer(EvaluationContext? ctx = null) : IComparer<ITypedElement?>
         {
             public int Compare(ITypedElement? x, ITypedElement? y)
             {
@@ -363,8 +413,8 @@ namespace Hl7.FhirPath.Functions
                 if (P.Any.TryConvert(x.Value, out var orderableX) && P.Any.TryConvert(y.Value, out var orderableY))
                 {
                     if (x is OrderedNode opn && opn.Descending)
-                        return -EqualityOperators.CompareTo(orderableX, orderableY) ?? 0;
-                    return EqualityOperators.CompareTo(orderableX, orderableY) ?? 0;
+                        return -EqualityOperators.CompareTo(orderableX, orderableY, ctx) ?? 0;
+                    return EqualityOperators.CompareTo(orderableX, orderableY, ctx) ?? 0;
                 }
                 return 0;
             }

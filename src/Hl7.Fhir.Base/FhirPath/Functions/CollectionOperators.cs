@@ -38,8 +38,13 @@ namespace Hl7.FhirPath.Functions
             ? throw Error.InvalidOperation($"Operator {nameof(Not)} is not applicable for collections with more than one item.")
             : !focus.BooleanEval().Value;
         
+        // The overloads with an EvaluationContext compare quantities with its UCUM service (see EvaluationContext.MetricService);
+        // without a context or a service, the default service is used.
         public static IEnumerable<PocoNode> DistinctUnion(this IEnumerable<PocoNode> a, IEnumerable<PocoNode> b)
-            => a.Union<PocoNode>(b, EqualityOperators.TypedElementEqualityComparer);
+            => a.DistinctUnion(b, ctx: null);
+
+        public static IEnumerable<PocoNode> DistinctUnion(this IEnumerable<PocoNode> a, IEnumerable<PocoNode> b, EvaluationContext ctx)
+            => a.Union<PocoNode>(b, EqualityOperators.GetTypedElementEqualityComparer(ctx));
 
         public static IEnumerable<PocoNode> Item(this IEnumerable<PocoNode> focus, int index)
             => focus.Skip(index).Take(1);
@@ -51,29 +56,54 @@ namespace Hl7.FhirPath.Functions
             => focus.Skip(1);
 
         public static bool Contains(this IEnumerable<PocoNode> focus, PocoNode value)
-            => focus.Contains(value, EqualityOperators.TypedElementEqualityComparer);
+            => focus.Contains(value, ctx: null);
+
+        public static bool Contains(this IEnumerable<PocoNode> focus, PocoNode value, EvaluationContext ctx)
+            => focus.Contains(value, EqualityOperators.GetTypedElementEqualityComparer(ctx));
         
         public static IEnumerable<PocoNode> Distinct(this IEnumerable<PocoNode> focus)
-            => focus.Distinct<PocoNode>(EqualityOperators.TypedElementEqualityComparer);
+            => focus.Distinct(ctx: null);
+
+        public static IEnumerable<PocoNode> Distinct(this IEnumerable<PocoNode> focus, EvaluationContext ctx)
+            => focus.Distinct<PocoNode>(EqualityOperators.GetTypedElementEqualityComparer(ctx));
 
         public static bool IsDistinct(this IEnumerable<PocoNode> focus)
-            => focus.Distinct(EqualityOperators.TypedElementEqualityComparer).Count() == focus.Count();
+            => focus.IsDistinct(ctx: null);
+
+        public static bool IsDistinct(this IEnumerable<PocoNode> focus, EvaluationContext ctx)
+            => focus.Distinct(EqualityOperators.GetTypedElementEqualityComparer(ctx)).Count() == focus.Count();
 
         public static bool SubsetOf(this IEnumerable<PocoNode> focus, IEnumerable<PocoNode> other)
-            => focus.All(fitem => other.Contains(fitem));
+            => focus.SubsetOf(other, ctx: null);
+
+        public static bool SubsetOf(this IEnumerable<PocoNode> focus, IEnumerable<PocoNode> other, EvaluationContext ctx)
+        {
+            var comparer = EqualityOperators.GetTypedElementEqualityComparer(ctx);
+            return focus.All(fitem => other.Contains(fitem, comparer));
+        }
         
         public static IEnumerable<PocoNode> Intersect(this IEnumerable<PocoNode> focus, IEnumerable<PocoNode> other)
-            => focus.Intersect<PocoNode>(other, EqualityOperators.TypedElementEqualityComparer);
+            => focus.Intersect(other, ctx: null);
+
+        public static IEnumerable<PocoNode> Intersect(this IEnumerable<PocoNode> focus, IEnumerable<PocoNode> other, EvaluationContext ctx)
+            => focus.Intersect<PocoNode>(other, EqualityOperators.GetTypedElementEqualityComparer(ctx));
 
         public static IEnumerable<PocoNode> Exclude(this IEnumerable<PocoNode> focus, IEnumerable<PocoNode> other)
-            => focus.Where(f => !other.Contains(f));
+            => focus.Exclude(other, ctx: null);
 
-        public static int IndexOf(this IEnumerable<PocoNode> focus, PocoNode item, int start = 0)
+        public static IEnumerable<PocoNode> Exclude(this IEnumerable<PocoNode> focus, IEnumerable<PocoNode> other, EvaluationContext ctx)
         {
+            var comparer = EqualityOperators.GetTypedElementEqualityComparer(ctx);
+            return focus.Where(f => !other.Contains(f, comparer));
+        }
+
+        public static int IndexOf(this IEnumerable<PocoNode> focus, PocoNode item, int start = 0, EvaluationContext ctx = null)
+        {
+            var comparer = EqualityOperators.GetTypedElementEqualityComparer(ctx);
             var typedElements = focus as PocoNode[] ?? focus.ToArray();
             for (int i = start; i < typedElements.Length; i++)
             {
-                if (EqualityOperators.TypedElementEqualityComparer.Equals(typedElements[i], item))
+                if (comparer.Equals(typedElements[i], item))
                 {
                     return i;
                 }
@@ -81,13 +111,14 @@ namespace Hl7.FhirPath.Functions
             return -1;
         }
 
-        public static int LastIndexOf(this IEnumerable<PocoNode> focus, PocoNode item, int to = -1)
+        public static int LastIndexOf(this IEnumerable<PocoNode> focus, PocoNode item, int to = -1, EvaluationContext ctx = null)
         {
+            var comparer = EqualityOperators.GetTypedElementEqualityComparer(ctx);
             var typedElements = focus as PocoNode[] ?? focus.ToArray();
             to = to < 0 ? typedElements.Count() - 1 : to;
             for (int i = to; i >= 0; i--)
             {
-                if (EqualityOperators.TypedElementEqualityComparer.Equals(typedElements[i], item))
+                if (comparer.Equals(typedElements[i], item))
                 {
                     return i;
                 }
