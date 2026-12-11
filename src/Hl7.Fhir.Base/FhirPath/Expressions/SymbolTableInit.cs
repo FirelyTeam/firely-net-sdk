@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2015, Firely (info@fire.ly) and contributors
  * See the file CONTRIBUTORS for details.
  *
@@ -6,7 +6,6 @@
  * available at https://raw.githubusercontent.com/FirelyTeam/firely-net-sdk/master/LICENSE
  */
 
-using Fhir.Metrics;
 using Hl7.Fhir.ElementModel;
 using Hl7.Fhir.Model;
 using Hl7.Fhir.Utility;
@@ -43,16 +42,16 @@ public static class SymbolTableInit
         t.Add("anyFalse", (IEnumerable<PocoNode> f) => f.Any(e => e.GetValue() is false));
         t.Add("combine", (IEnumerable<PocoNode> l, IEnumerable<PocoNode> r) => l.Concat(r));
         // Functions that compare items take the EvaluationContext, for the UCUM service that compares quantities.
-        t.Add("binary.|", (object _, IEnumerable<PocoNode> l, IEnumerable<PocoNode> r, EvaluationContext ctx) => l.DistinctUnion(r, ctx?.MetricService));
-        t.Add("union", (IEnumerable<PocoNode> l, IEnumerable<PocoNode> r, EvaluationContext ctx) => l.DistinctUnion(r, ctx?.MetricService));
-        t.Add("binary.contains", (object _, IEnumerable<PocoNode> a, PocoNode b, EvaluationContext ctx) => a.Contains(b, ctx?.MetricService));
-        t.Add("binary.in", (object _, PocoNode a, IEnumerable<PocoNode> b, EvaluationContext ctx) => b.Contains(a, ctx?.MetricService));
-        t.Add("distinct", (IEnumerable<PocoNode> f, EvaluationContext ctx) => f.Distinct(ctx?.MetricService));
-        t.Add("isDistinct", (IEnumerable<PocoNode> f, EvaluationContext ctx) => f.IsDistinct(ctx?.MetricService));
-        t.Add("subsetOf", (IEnumerable<PocoNode> f, IEnumerable<PocoNode> a, EvaluationContext ctx) => f.SubsetOf(a, ctx?.MetricService));
-        t.Add("supersetOf", (IEnumerable<PocoNode> f, IEnumerable<PocoNode> a, EvaluationContext ctx) => a.SubsetOf(f, ctx?.MetricService));
-        t.Add("intersect", (IEnumerable<PocoNode> f, IEnumerable<PocoNode> a, EvaluationContext ctx) => f.Intersect(a, ctx?.MetricService));
-        t.Add("exclude", (IEnumerable<PocoNode> f, IEnumerable<PocoNode> a, EvaluationContext ctx) => f.Exclude(a, ctx?.MetricService));
+        t.Add("binary.|", (object _, IEnumerable<PocoNode> l, IEnumerable<PocoNode> r, EvaluationContext ctx) => l.DistinctUnion(r, ctx));
+        t.Add("union", (IEnumerable<PocoNode> l, IEnumerable<PocoNode> r, EvaluationContext ctx) => l.DistinctUnion(r, ctx));
+        t.Add("binary.contains", (object _, IEnumerable<PocoNode> a, PocoNode b, EvaluationContext ctx) => a.Contains(b, ctx));
+        t.Add("binary.in", (object _, PocoNode a, IEnumerable<PocoNode> b, EvaluationContext ctx) => b.Contains(a, ctx));
+        t.Add("distinct", (IEnumerable<PocoNode> f, EvaluationContext ctx) => f.Distinct(ctx));
+        t.Add("isDistinct", (IEnumerable<PocoNode> f, EvaluationContext ctx) => f.IsDistinct(ctx));
+        t.Add("subsetOf", (IEnumerable<PocoNode> f, IEnumerable<PocoNode> a, EvaluationContext ctx) => f.SubsetOf(a, ctx));
+        t.Add("supersetOf", (IEnumerable<PocoNode> f, IEnumerable<PocoNode> a, EvaluationContext ctx) => a.SubsetOf(f, ctx));
+        t.Add("intersect", (IEnumerable<PocoNode> f, IEnumerable<PocoNode> a, EvaluationContext ctx) => f.Intersect(a, ctx));
+        t.Add("exclude", (IEnumerable<PocoNode> f, IEnumerable<PocoNode> a, EvaluationContext ctx) => f.Exclude(a, ctx));
 
         t.Add("today", (object _) => P.Date.Today());
         t.Add("now", (object _) => P.DateTime.Now());
@@ -71,10 +70,10 @@ public static class SymbolTableInit
         t.Add("children", (IEnumerable<PocoNode> f) => f.SelectMany(node => node.Children().SelectMany(n => n)), doNullProp: true);
         t.Add("descendants", (IEnumerable<PocoNode> f) => f.Descendants(), doNullProp: true);
 
-        t.Add("binary.=", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b, EvaluationContext ctx) => a.IsEqualTo(b, compareNames: false, ctx?.MetricService), doNullProp: true);
-        t.Add("binary.!=", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b, EvaluationContext ctx) => !a.IsEqualTo(b, compareNames: false, ctx?.MetricService), doNullProp: true);
-        t.Add("binary.~", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b, EvaluationContext ctx) => a.IsEquivalentTo(b, compareNames: false, ctx?.MetricService), doNullProp: false);
-        t.Add("binary.!~", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b, EvaluationContext ctx) => !a.IsEquivalentTo(b, compareNames: false, ctx?.MetricService), doNullProp: false);
+        t.Add("binary.=", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b, EvaluationContext ctx) => a.IsEqualTo(b, compareNames: false, ctx), doNullProp: true);
+        t.Add("binary.!=", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b, EvaluationContext ctx) => !a.IsEqualTo(b, compareNames: false, ctx), doNullProp: true);
+        t.Add("binary.~", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b, EvaluationContext ctx) => a.IsEquivalentTo(b, compareNames: false, ctx), doNullProp: false);
+        t.Add("binary.!~", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b, EvaluationContext ctx) => !a.IsEquivalentTo(b, compareNames: false, ctx), doNullProp: false);
 
         t.Add("unary.-", (object f, int a) => -a, doNullProp: true);
         t.Add("unary.-", (object f, long a) => -a, doNullProp: true);
@@ -88,14 +87,14 @@ public static class SymbolTableInit
         t.Add("binary.*", (object f, int a, int b) => a * b, doNullProp: true);
         t.Add("binary.*", (object f, long a, long b) => a * b, doNullProp: true);
         t.Add("binary.*", (object f, decimal a, decimal b) => a * b, doNullProp: true);
-        t.Add("binary.*", (object f, P.Quantity a, decimal b, EvaluationContext ctx) => P.Quantity.TryMultiply(a, new P.Quantity(b), metricService(ctx), out var result) ? result : null, doNullProp: true);
-        t.Add("binary.*", (object f, decimal a, P.Quantity b, EvaluationContext ctx) => P.Quantity.TryMultiply(new P.Quantity(a), b, metricService(ctx), out var result) ? result : null, doNullProp: true);
-        t.Add("binary.*", (object f, P.Quantity a, P.Quantity b, EvaluationContext ctx) => P.Quantity.TryMultiply(a, b, metricService(ctx), out var result) ? result : null, doNullProp: true);
+        t.Add("binary.*", (object f, P.Quantity a, decimal b, EvaluationContext ctx) => a.Multiply(new P.Quantity(b), ctx), doNullProp: true);
+        t.Add("binary.*", (object f, decimal a, P.Quantity b, EvaluationContext ctx) => new P.Quantity(a).Multiply(b, ctx), doNullProp: true);
+        t.Add("binary.*", (object f, P.Quantity a, P.Quantity b, EvaluationContext ctx) => a.Multiply(b, ctx), doNullProp: true);
 
         t.Add("binary./", (object f, decimal a, decimal b) => b != 0 ? a / b : (decimal?)null, doNullProp: true);
-        t.Add("binary./", (object f, P.Quantity a, decimal b, EvaluationContext ctx) => P.Quantity.TryDivide(a, new P.Quantity(b), metricService(ctx), out var result) ? result : null, doNullProp: true);
-        t.Add("binary./", (object f, decimal a, P.Quantity b, EvaluationContext ctx) => P.Quantity.TryDivide(new P.Quantity(a), b, metricService(ctx), out var result) ? result : null, doNullProp: true);
-        t.Add("binary./", (object f, P.Quantity a, P.Quantity b, EvaluationContext ctx) => P.Quantity.TryDivide(a, b, metricService(ctx), out var result) ? result : null, doNullProp: true);
+        t.Add("binary./", (object f, P.Quantity a, decimal b, EvaluationContext ctx) => a.Divide(new P.Quantity(b), ctx), doNullProp: true);
+        t.Add("binary./", (object f, decimal a, P.Quantity b, EvaluationContext ctx) => new P.Quantity(a).Divide(b, ctx), doNullProp: true);
+        t.Add("binary./", (object f, P.Quantity a, P.Quantity b, EvaluationContext ctx) => a.Divide(b, ctx), doNullProp: true);
 
         t.Add("binary.+", (object f, int a, int b) => a + b, doNullProp: true);
         t.Add("binary.+", (object f, long a, long b) => a + b, doNullProp: true);
@@ -120,10 +119,10 @@ public static class SymbolTableInit
         t.Add("binary.mod", (object f, long a, long b) => b != 0 ? a % b : (long?)null, doNullProp: true);
         t.Add("binary.mod", (object f, decimal a, decimal b) => b != 0 ? a % b : (decimal?)null, doNullProp: true);
 
-        t.Add("binary.>", (object f, P.Any a, P.Any b, EvaluationContext ctx) => EqualityOperators.Compare(a, b, ">", ctx?.MetricService), doNullProp: true);
-        t.Add("binary.<", (object f, P.Any a, P.Any b, EvaluationContext ctx) => EqualityOperators.Compare(a, b, "<", ctx?.MetricService), doNullProp: true);
-        t.Add("binary.<=", (object f, P.Any a, P.Any b, EvaluationContext ctx) => EqualityOperators.Compare(a, b, "<=", ctx?.MetricService), doNullProp: true);
-        t.Add("binary.>=", (object f, P.Any a, P.Any b, EvaluationContext ctx) => EqualityOperators.Compare(a, b, ">=", ctx?.MetricService), doNullProp: true);
+        t.Add("binary.>", (object f, P.Any a, P.Any b, EvaluationContext ctx) => EqualityOperators.Compare(a, b, ">", ctx), doNullProp: true);
+        t.Add("binary.<", (object f, P.Any a, P.Any b, EvaluationContext ctx) => EqualityOperators.Compare(a, b, "<", ctx), doNullProp: true);
+        t.Add("binary.<=", (object f, P.Any a, P.Any b, EvaluationContext ctx) => EqualityOperators.Compare(a, b, "<=", ctx), doNullProp: true);
+        t.Add("binary.>=", (object f, P.Any a, P.Any b, EvaluationContext ctx) => EqualityOperators.Compare(a, b, ">=", ctx), doNullProp: true);
 
         t.Add("single", (IEnumerable<PocoNode> f) => f.Single(), doNullProp: true);
         t.Add("skip", (IEnumerable<PocoNode> f, long a) => f.Skip((int)a), doNullProp: true);
@@ -178,10 +177,10 @@ public static class SymbolTableInit
         t.Add("split", (string f, string seperator) => f.FpSplit(seperator), doNullProp: true);
         t.Add("join", (IEnumerable<PocoNode> f, string separator) => f.FpJoin(separator), doNullProp: true);
         t.Add("join", (IEnumerable<PocoNode> f) => f.FpJoin(), doNullProp: true);
-        t.Add("indexOf", (IEnumerable<PocoNode> f, PocoNode elem, int start, EvaluationContext ctx) => f.IndexOf(elem, start, ctx?.MetricService), doNullProp: true);
-        t.Add("indexOf", (IEnumerable<PocoNode> f, PocoNode elem, EvaluationContext ctx) => f.IndexOf(elem, metricService: ctx?.MetricService), doNullProp: true);
-        t.Add("lastIndexOf", (IEnumerable<PocoNode> f, PocoNode elem, int start, EvaluationContext ctx) => f.LastIndexOf(elem, start, ctx?.MetricService), doNullProp: true);
-        t.Add("lastIndexOf", (IEnumerable<PocoNode> f, PocoNode elem, EvaluationContext ctx) => f.LastIndexOf(elem, metricService: ctx?.MetricService), doNullProp: true);
+        t.Add("indexOf", (IEnumerable<PocoNode> f, PocoNode elem, int start, EvaluationContext ctx) => f.IndexOf(elem, start, ctx), doNullProp: true);
+        t.Add("indexOf", (IEnumerable<PocoNode> f, PocoNode elem, EvaluationContext ctx) => f.IndexOf(elem, ctx: ctx), doNullProp: true);
+        t.Add("lastIndexOf", (IEnumerable<PocoNode> f, PocoNode elem, int start, EvaluationContext ctx) => f.LastIndexOf(elem, start, ctx), doNullProp: true);
+        t.Add("lastIndexOf", (IEnumerable<PocoNode> f, PocoNode elem, EvaluationContext ctx) => f.LastIndexOf(elem, ctx: ctx), doNullProp: true);
 
         // Math functions
         t.Add("abs", (decimal f) => Math.Abs(f), doNullProp: true);
@@ -293,13 +292,10 @@ public static class SymbolTableInit
         _ => null
     };
 
-    // The UCUM service for an evaluation: the one from the context or, when that has none, the default service.
-    private static IMetricService metricService(EvaluationContext ctx) => ctx?.MetricService ?? P.Quantity.DefaultMetricService;
-
     private static IEnumerable<PocoNode> runSort(Closure ctx, IEnumerable<Invokee> arguments)
     {
         var focus = arguments.First()(ctx, InvokeeFactory.EmptyArgs);
-        var comparer = EqualityOperators.GetTypedElementComparer(ctx.EvaluationContext?.MetricService);
+        var comparer = EqualityOperators.GetTypedElementComparer(ctx.EvaluationContext);
         var lambda = arguments.Skip(1);
         if (!lambda.Any())
         {
@@ -500,7 +496,7 @@ public static class SymbolTableInit
         var newNodes = arguments.First()(ctx, InvokeeFactory.EmptyArgs).ToList();
         ctx.focus = newNodes;
         var lambda = arguments.Skip(1).First();
-        var comparer = EqualityOperators.GetTypedElementEqualityComparer(ctx.EvaluationContext?.MetricService);
+        var comparer = EqualityOperators.GetTypedElementEqualityComparer(ctx.EvaluationContext);
 
         var fullResult = new List<PocoNode>();
 
