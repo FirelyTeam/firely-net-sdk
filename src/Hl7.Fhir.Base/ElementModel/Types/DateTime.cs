@@ -32,6 +32,64 @@ public class DateTime : Any, IComparable, ICqlEquatable, ICqlOrderable
     public static string FormatDateTimeOffset(DateTimeOffset dto) => dto.ToString(FMT_FULL, CultureInfo.InvariantCulture);
 
     /// <summary>
+    /// The number of days in a standard calendar year, used to convert a day-based quantity to years when it is
+    /// added to a date/time value that only has a year (FHIRPath 3.1.0, Date/Time Arithmetic).
+    /// </summary>
+    internal const int DAYS_PER_YEAR = 365;
+
+    /// <summary>
+    /// The number of days in a standard calendar month, used to convert a day-based quantity to months when it is
+    /// added to a date/time value that only has a year and a month (FHIRPath 3.1.0, Date/Time Arithmetic).
+    /// </summary>
+    internal const int DAYS_PER_MONTH = 30;
+
+    /// <summary>
+    /// The number of days in a calendar week.
+    /// </summary>
+    internal const int DAYS_PER_WEEK = 7;
+
+    /// <summary>
+    /// Adds a number of calendar weeks to a date/time value with the given precision, by converting them to days
+    /// (see <see cref="AddCalendarDays"/>). The decimal part of <paramref name="weeks"/> is ignored before converting,
+    /// as FHIRPath ignores the decimal portion of all quantities above seconds: <c>@2026-02 + 4.5 weeks</c> is 28 days
+    /// and gives <c>@2026-02</c>, and <c>@2015 + 52 weeks</c> is 364 days and gives <c>@2015</c>.
+    /// </summary>
+    internal static DateTimeOffset AddCalendarWeeks(DateTimeOffset value, DateTimePrecision precision, decimal weeks) =>
+        AddCalendarDays(value, precision, decimal.Truncate(weeks) * DAYS_PER_WEEK);
+
+    /// <summary>
+    /// Adds a number of calendar months to a date/time value with the given precision. The decimal part of
+    /// <paramref name="months"/> is ignored. If the value only has a year, the months are converted directly
+    /// to whole years (12 months per year), and the remainder is ignored: <c>@2014 + 23 months</c> gives <c>@2015</c>.
+    /// </summary>
+    internal static DateTimeOffset AddCalendarMonths(DateTimeOffset value, DateTimePrecision precision, decimal months) =>
+        precision == DateTimePrecision.Year
+            ? value.AddYears((int)(months / 12))
+            : value.AddMonths((int)months);
+
+    /// <summary>
+    /// Adds a number of calendar days to a date/time value with the given precision. The decimal part of
+    /// <paramref name="days"/> is ignored. If the value has no day, the days are converted to the highest
+    /// precision it has, using a standard year of <see cref="DAYS_PER_YEAR"/> days and a standard month of
+    /// <see cref="DAYS_PER_MONTH"/> days, and the remainder is ignored. For example, <c>@2016 + 365 days</c> gives
+    /// <c>@2017</c>, and <c>@2026-02 + 4 weeks</c> (28 days) gives <c>@2026-02</c>.
+    /// </summary>
+    /// <remarks>This follows FHIRPath 3.1.0 (Date/Time Arithmetic): "convert the quantity to days, then to years
+    /// (chaining as needed)". The Java reference engine instead adds real calendar days and keeps the input's precision,
+    /// which gives <c>@2016</c> for <c>@2016 + 365 days</c>, contradicting the examples in the specification.</remarks>
+    internal static DateTimeOffset AddCalendarDays(DateTimeOffset value, DateTimePrecision precision, decimal days)
+    {
+        var wholeDays = decimal.Truncate(days);
+
+        return precision switch
+        {
+            DateTimePrecision.Year => value.AddYears((int)(wholeDays / DAYS_PER_YEAR)),
+            DateTimePrecision.Month => value.AddMonths((int)(wholeDays / DAYS_PER_MONTH)),
+            _ => value.AddDays((int)wholeDays)
+        };
+    }
+
+    /// <summary>
     /// Rounds the contents of a <see cref="DateTimeOffset"/> to the given precision, unused precision if filled out
     /// as midnight, the first of january, GMT.
     /// </summary>
@@ -223,21 +281,9 @@ public class DateTime : Any, IComparable, ICqlEquatable, ICqlOrderable
         {
             // we can ignore precision, as the precision will "trim" it anyway, and if we add 13 months, then the year can tick over nicely
             "years" or "year" => dateTimeValue._value.AddYears((int)value),
-            "month" or "months" => dateTimeValue.Precision == DateTimePrecision.Year
-                ? dateTimeValue._value.AddYears((int)(value / 12))
-                : dateTimeValue._value.AddMonths((int)value),
-            "week" or "weeks" or "wk" => dateTimeValue.Precision switch
-            {
-                DateTimePrecision.Year => dateTimeValue._value.AddYears((int)(value / 52)),
-                DateTimePrecision.Month => dateTimeValue._value.AddMonths((int)(value * 7 / 30)),
-                _ => dateTimeValue._value.AddDays(((int)value) * 7)
-            },
-            "day" or "days" or "d" => dateTimeValue.Precision switch
-            {
-                DateTimePrecision.Year => dateTimeValue._value.AddYears((int)(value / 365)),
-                DateTimePrecision.Month => dateTimeValue._value.AddMonths((int)(value / 30)),
-                _ => dateTimeValue._value.AddDays((int)value)
-            },
+            "month" or "months" => AddCalendarMonths(dateTimeValue._value, dateTimeValue.Precision, value),
+            "week" or "weeks" or "wk" => AddCalendarWeeks(dateTimeValue._value, dateTimeValue.Precision, value),
+            "day" or "days" or "d" => AddCalendarDays(dateTimeValue._value, dateTimeValue.Precision, value),
 
             // NOT ignoring precision on time based stuff if there is no time component
             // if no time component, don't modify result
