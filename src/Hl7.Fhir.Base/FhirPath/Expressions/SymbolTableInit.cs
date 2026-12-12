@@ -192,7 +192,7 @@ public static class SymbolTableInit
         t.Add("round", (decimal f, long precision) => Math.Round(f, (int)precision), doNullProp: true);
         t.Add("round", (decimal f) => Math.Round(f), doNullProp: true);
         t.Add("sqrt", (decimal f) => f.Sqrt(), doNullProp: true);
-        t.Add("truncate", (decimal f) => Math.Truncate((double)f), doNullProp: true);
+        t.Add("truncate", (decimal f) => Math.Truncate(f), doNullProp: true);
 
         // The next two functions existed pre-normative, so we have kept them.
         t.Add("is", (PocoNode f, string name) => f.Is(name), doNullProp: true);
