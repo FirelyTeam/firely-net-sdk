@@ -78,7 +78,7 @@ public static class SymbolTableInit
         t.Add("unary.-", (object f, int a) => -a, doNullProp: true);
         t.Add("unary.-", (object f, long a) => -a, doNullProp: true);
         t.Add("unary.-", (object f, decimal a) => -a, doNullProp: true);
-        t.Add("unary.-", (object f, P.Quantity a) => new P.Quantity(-a.Value, a.Unit), doNullProp: true);
+        t.Add("unary.-", (object f, P.Quantity a) => new P.Quantity(-a.Value, a.Unit, a.System), doNullProp: true);
         t.Add("unary.+", (object f, int a) => a, doNullProp: true);
         t.Add("unary.+", (object f, long a) => a, doNullProp: true);
         t.Add("unary.+", (object f, decimal a) => a, doNullProp: true);
@@ -98,14 +98,16 @@ public static class SymbolTableInit
         t.Add("binary.+", (object f, string a, string b) => a + b, doNullProp: true);
         t.Add("binary.+", (object f, P.DateTime a, P.Quantity b) => a + b, doNullProp: true);
         t.Add("binary.+", (object f, P.Date a, P.Quantity b) => a + b, doNullProp: true);
-        // t.Add("binary.+", (object f, P.Quantity a, P.Quantity b) => a + b, doNullProp: true);
+        t.Add("binary.+", (object f, P.Time a, P.Quantity b) => a + b, doNullProp: true);
+        t.Add("binary.+", (object f, P.Quantity a, P.Quantity b) => P.Quantity.Add(a, b), doNullProp: true);
 
         t.Add("binary.-", (object f, int a, int b) => a - b, doNullProp: true);
         t.Add("binary.-", (object f, long a, long b) => a - b, doNullProp: true);
         t.Add("binary.-", (object f, decimal a, decimal b) => a - b, doNullProp: true);
         t.Add("binary.-", (object f, P.DateTime a, P.Quantity b) => a - b, doNullProp: true);
         t.Add("binary.-", (object f, P.Date a, P.Quantity b) => a - b, doNullProp: true);
-        // t.Add("binary.-", (object f, P.Quantity a, P.Quantity b) => a - b, doNullProp: true);
+        t.Add("binary.-", (object f, P.Time a, P.Quantity b) => a - b, doNullProp: true);
+        t.Add("binary.-", (object f, P.Quantity a, P.Quantity b) => P.Quantity.Subtract(a, b), doNullProp: true);
 
         t.Add("binary.div", (object f, int a, int b) => b != 0 ? a / b : (int?)null, doNullProp: true);
         t.Add("binary.div", (object f, long a, long b) => b != 0 ? a / b : (long?)null, doNullProp: true);

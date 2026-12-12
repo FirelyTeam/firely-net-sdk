@@ -85,6 +85,59 @@ public class Time : Any, IComparable, ICqlEquatable, ICqlOrderable
     /// </summary>
     public TimeSpan ToTimeSpan() => new(_value.Hour, _value.Minute, _value.Second);
 
+    public static Time operator -(Time timeValue, Quantity subtractValue)
+    {
+        if (timeValue is null) throw new ArgumentNullException(nameof(timeValue));
+        if (subtractValue is null) throw new ArgumentNullException(nameof(subtractValue));
+
+        return add(timeValue, -subtractValue.Value, subtractValue.Unit);
+    }
+
+    public static Time operator +(Time timeValue, Quantity addValue)
+    {
+        if (timeValue is null) throw new ArgumentNullException(nameof(timeValue));
+        if (addValue is null) throw new ArgumentNullException(nameof(addValue));
+
+        return add(timeValue, addValue.Value, addValue.Unit);
+    }
+
+    private static Time add(Time timeValue, decimal value, string unit)
+    {
+        // The decimal part of hours and minutes is ignored. Seconds and milliseconds are one precision,
+        // so for these the result keeps whole milliseconds.
+        var millis = unit switch
+        {
+            "hour" or "hours" or "h" => decimal.Truncate(value) % 24 * MILLIS_PER_HOUR,
+            "minute" or "minutes" or "min" => decimal.Truncate(value) % (24 * 60) * MILLIS_PER_MINUTE,
+            "s" or "second" or "seconds" => decimal.Truncate(value % (24 * 60 * 60) * 1000),
+            "ms" or "millisecond" or "milliseconds" => decimal.Truncate(value % MILLIS_PER_DAY),
+            _ => throw new ArgumentException($"'{unit}' is not a valid unit to add to a time, only hours, minutes, seconds and milliseconds are", nameof(unit)),
+        };
+
+        // Convert the duration to the precision of the time first, so @T10:00 - 30 seconds is @T10:00.
+        var precision = timeValue.Precision;
+        millis = precision switch
+        {
+            DateTimePrecision.Hour => decimal.Truncate(millis / MILLIS_PER_HOUR) * MILLIS_PER_HOUR,
+            DateTimePrecision.Minute => decimal.Truncate(millis / MILLIS_PER_MINUTE) * MILLIS_PER_MINUTE,
+            _ => millis
+        };
+        if (precision == DateTimePrecision.Second && millis % 1000 != 0) precision = DateTimePrecision.Fraction;
+
+        // Time is cyclic: wrap around midnight, and keep the date part of the input so that the result
+        // equals (and hashes like) the same time written directly.
+        var ticksPerDay = TimeSpan.TicksPerDay;
+        var ticks = (timeValue._value.TimeOfDay.Ticks + (long)millis * TimeSpan.TicksPerMillisecond) % ticksPerDay;
+        if (ticks < 0) ticks += ticksPerDay;
+
+        var dto = new DateTimeOffset(timeValue._value.Date, timeValue._value.Offset).AddTicks(ticks);
+        return FromDateTimeOffset(dto, precision, timeValue.HasOffset);
+    }
+
+    private const decimal MILLIS_PER_MINUTE = 60 * 1000;
+    private const decimal MILLIS_PER_HOUR = 60 * MILLIS_PER_MINUTE;
+    private const decimal MILLIS_PER_DAY = 24 * MILLIS_PER_HOUR;
+
 
     // Our regex is pretty flexible, it does not bother to capture rules about semantics (12:64 would be legal here).
     // Additional semantic checks will be verified using the built-in DateTimeOffset .NET parser.
