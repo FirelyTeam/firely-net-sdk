@@ -106,12 +106,13 @@ public static class SymbolTableInit
         t.Add("binary.-", (object f, P.Date a, P.Quantity b) => a - b, doNullProp: true);
         // t.Add("binary.-", (object f, P.Quantity a, P.Quantity b) => a - b, doNullProp: true);
 
-        t.Add("binary.div", (object f, int a, int b) => b != 0 ? a / b : (int?)null, doNullProp: true);
-        t.Add("binary.div", (object f, long a, long b) => b != 0 ? a / b : (long?)null, doNullProp: true);
+        t.Add("binary.div", (object f, int a, int b) => b != 0 ? nullOnOverflow(() => checked(a / b)) : null, doNullProp: true);
+        t.Add("binary.div", (object f, long a, long b) => b != 0 ? nullOnOverflow(() => checked(a / b)) : null, doNullProp: true);
         t.Add("binary.div", (object f, decimal a, decimal b) => b != 0 ? (long?)Math.Truncate(a / b) : null, doNullProp: true);
 
-        t.Add("binary.mod", (object f, int a, int b) => b != 0 ? a % b : (int?)null, doNullProp: true);
-        t.Add("binary.mod", (object f, long a, long b) => b != 0 ? a % b : (long?)null, doNullProp: true);
+        // MinValue % -1 throws in .NET, but the result is 0.
+        t.Add("binary.mod", (object f, int a, int b) => b != 0 ? (b == -1 ? 0 : a % b) : (int?)null, doNullProp: true);
+        t.Add("binary.mod", (object f, long a, long b) => b != 0 ? (b == -1 ? 0 : a % b) : (long?)null, doNullProp: true);
         t.Add("binary.mod", (object f, decimal a, decimal b) => b != 0 ? a % b : (decimal?)null, doNullProp: true);
 
         t.Add("binary.>", (object f, P.Any a, P.Any b) => EqualityOperators.Compare(a, b, ">"), doNullProp: true);
