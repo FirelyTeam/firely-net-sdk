@@ -190,11 +190,28 @@ namespace HL7.FhirPath.Tests
                     ("'abcde'.length().as(Integer) = 5", true, false)
                 }.Select(t => new object[] { t.expression, t.expected, t.invalid });
 
+        // https://hl7.org/fhirpath/#collections-2
+        private static IEnumerable<object[]> MembershipOperatorTestcases() =>
+            new (string expression, bool? expected, bool invalid)[]
+                {
+                    ("1 in (1 | 2)", true, false),
+                    ("3 in (1 | 2)", false, false),
+                    ("1 in {}", false, false),
+                    ("{} in (1 | 2)", null, false),
+                    ("{} in {}", null, false),
+                    ("(1 | 2) contains 1", true, false),
+                    ("(1 | 2) contains 3", false, false),
+                    ("{} contains 1", false, false),
+                    ("(1 | 2) contains {}", null, false),
+                    ("{} contains {}", null, false),
+                }.Select(t => new object[] { t.expression, t.expected, t.invalid });
+
         public static IEnumerable<object[]> AllFunctionTestcases()
         {
             return
                 Enumerable.Empty<object[]>()
                 .Union(EmptyCollectionOperatorTestcases())
+                .Union(MembershipOperatorTestcases())
                 .Union(EqualityOperatorTestcases())
                 .Union(EquivalenceOperatorTestcases())
                 .Union(GreaterThanOperatorTestcases())

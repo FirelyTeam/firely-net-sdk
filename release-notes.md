@@ -18,3 +18,6 @@
 - FHIRPath now parses long literals such as `1L`. A `ConstantExpression` with a `long` value, such as
   `new ConstantExpression(5L)`, now prints as `5L` instead of `5` in `EchoVisitor` and `CanonicalVisitor`.
   See issue [#3748](https://github.com/FirelyTeam/firely-net-sdk/issues/3748).
+- The `in` and `contains` operators now return empty instead of `false` when the item to look for is empty,
+  such as `{} in (1 | 2)` and `(1 | 2) contains {}`, as the FHIRPath specification requires.
+  See issue [#3741](https://github.com/FirelyTeam/firely-net-sdk/issues/3741).

@@ -43,8 +43,9 @@ public static class SymbolTableInit
         t.Add("combine", (IEnumerable<PocoNode> l, IEnumerable<PocoNode> r) => l.Concat(r));
         t.Add("binary.|", (object _, IEnumerable<PocoNode> l, IEnumerable<PocoNode> r) => l.DistinctUnion(r));
         t.Add("union", (IEnumerable<PocoNode> l, IEnumerable<PocoNode> r) => l.DistinctUnion(r));
-        t.Add("binary.contains", (object _, IEnumerable<PocoNode> a, PocoNode b) => a.Contains(b));
-        t.Add("binary.in", (object _, PocoNode a, IEnumerable<PocoNode> b) => b.Contains(a));
+        // An empty item to look for gives an empty result, an empty collection to look in gives false (FHIRPath §6.4)
+        t.Add("binary.contains", (object _, IEnumerable<PocoNode> a, PocoNode b) => b is null ? null : (bool?)a.Contains(b));
+        t.Add("binary.in", (object _, PocoNode a, IEnumerable<PocoNode> b) => a is null ? null : (bool?)b.Contains(a));
         t.Add("distinct", (IEnumerable<PocoNode> f) => f.Distinct());
         t.Add("isDistinct", (IEnumerable<PocoNode> f) => f.IsDistinct());
         t.Add("subsetOf", (IEnumerable<PocoNode> f, IEnumerable<PocoNode> a) => f.SubsetOf(a));
