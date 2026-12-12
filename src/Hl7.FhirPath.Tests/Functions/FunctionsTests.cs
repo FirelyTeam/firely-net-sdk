@@ -383,10 +383,17 @@ namespace HL7.FhirPath.Tests
         public static IEnumerable<object[]> MathFunctionTestcases() =>
             new (string expression, bool expected, bool invalid)[]
                 {
-                    // function abs() : Integer | Decimal | Quantity
+                    // function abs() : Integer | Long | Decimal | Quantity
                     ("{}.abs().empty()", true, false),
                     ("(-5).abs() = 5", true, false),
+                    ("(-5).abs() is Integer", true, false),
+                    ("(-2147483647).abs() = 2147483647", true, false),
+                    ("(-5L).abs() = 5L", true, false),
+                    ("(-5L).abs() is Long", true, false),
+                    ("(-2147483647 - 1).abs().empty()", true, false),
+                    ("(-9223372036854775807L - 1L).abs().empty()", true, false),
                     ("(-5.5).abs() = 5.5", true, false),
+                    ("(-5.5).abs() is Decimal", true, false),
                     ("(5.5 'mg').abs() = (5.5 'mg')", true, false),
                     ("(-5.5 'mg').abs() = (5.5 'mg')", true, false),
 
