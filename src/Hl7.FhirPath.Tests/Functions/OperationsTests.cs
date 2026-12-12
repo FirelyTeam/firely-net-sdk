@@ -1,5 +1,6 @@
 ﻿using FluentAssertions;
 using Hl7.Fhir.ElementModel;
+using Hl7.Fhir.Model;
 using Hl7.FhirPath;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
@@ -191,6 +192,7 @@ namespace HL7.FhirPath.Tests
                 }.Select(t => new object[] { t.expression, t.expected, t.invalid });
 
         // https://hl7.org/fhirpath/#collections-2
+        // The empty cases match the upstream fhir-test-cases testInEmptyValue, testInEmptyBoth and testContainsCollectionEmpty4.
         private static IEnumerable<object[]> MembershipOperatorTestcases() =>
             new (string expression, bool? expected, bool invalid)[]
                 {
@@ -236,13 +238,25 @@ namespace HL7.FhirPath.Tests
             }
             if (expected is null)
             {
-                dummy.Scalar(expression).Should().BeNull();
+                dummy.Select(expression).Should().BeEmpty();
             }
             else
             {
                 dummy.IsBoolean(expression, expected.Value)
                     .Should().BeTrue(because: $"The expression was supposed to result in {expected}.");
             }
+        }
+
+        [TestMethod]
+        public void MembershipOperatorWithEmptyElement()
+        {
+            var noGender = new DynamicResource { DynamicTypeName = "Patient" }.ToPocoNode();
+            var male = new DynamicResource { DynamicTypeName = "Patient", ["gender"] = new Code("male") }.ToPocoNode();
+
+            noGender.Select("Patient.gender in ('male' | 'female')").Should().BeEmpty();
+            noGender.Select("('male' | 'female') contains Patient.gender").Should().BeEmpty();
+            male.IsBoolean("Patient.gender in ('male' | 'female')", true).Should().BeTrue();
+            male.IsBoolean("('male' | 'female') contains Patient.gender", true).Should().BeTrue();
         }
     }
 }

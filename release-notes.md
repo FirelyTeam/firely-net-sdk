@@ -20,4 +20,7 @@
   See issue [#3748](https://github.com/FirelyTeam/firely-net-sdk/issues/3748).
 - The `in` and `contains` operators now return empty instead of `false` when the item to look for is empty,
   such as `{} in (1 | 2)` and `(1 | 2) contains {}`, as the FHIRPath specification requires.
+  Callers will see this: `Predicate()` treats an empty result as true, so on a Patient without a gender,
+  `patient.Predicate("gender in ('male' | 'female')")` now returns true where it returned false.
+  `IsBoolean(expr, false)` now returns false where it returned true; `IsTrue` is unchanged.
   See issue [#3741](https://github.com/FirelyTeam/firely-net-sdk/issues/3741).
