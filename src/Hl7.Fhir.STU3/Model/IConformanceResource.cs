@@ -90,7 +90,7 @@ public partial class ExpansionProfile : IVersionableConformanceResource
 
 public partial class Questionnaire : IVersionableConformanceResource;
 
-public partial class DataElement : IConformanceResource
+public partial class DataElement : IVersionableConformanceResource
 {
     [Obsolete("This property is not a part of the official FHIR specification", true)]
     public Markdown? DescriptionElement
@@ -170,3 +170,15 @@ public partial class NamingSystem : IConformanceResource
         set => throw new NotImplementedException();
     }
 }
+
+// Canonical resources (structuredefinition-codegen-super = MetadataResource) that were missing
+// from this list, see #3761. Members for elements the resource does not have are explicit
+// interface implementations that throw on set.
+
+public partial class ActivityDefinition : IVersionableConformanceResource;
+
+public partial class Measure : IVersionableConformanceResource;
+
+public partial class PlanDefinition : IVersionableConformanceResource;
+
+public partial class ServiceDefinition : IVersionableConformanceResource;

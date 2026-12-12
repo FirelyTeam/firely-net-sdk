@@ -116,3 +116,169 @@ public partial class NamingSystem : IConformanceResource
         set => throw new NotImplementedException();
     }
 }
+
+// Canonical resources (structuredefinition-codegen-super = MetadataResource) that were missing
+// from this list, see #3761. Members for elements the resource does not have are explicit
+// interface implementations that throw on set.
+
+public partial class ActivityDefinition : IVersionableConformanceResource;
+
+public partial class EventDefinition : IVersionableConformanceResource;
+
+public partial class Measure : IVersionableConformanceResource;
+
+public partial class PlanDefinition : IVersionableConformanceResource;
+
+public partial class ResearchDefinition : IVersionableConformanceResource;
+
+public partial class ResearchElementDefinition : IVersionableConformanceResource;
+
+public partial class ChargeItemDefinition : IVersionableConformanceResource
+{
+    string? IConformanceResource.Name
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource ChargeItemDefinition does not implement IConformanceResource.name");
+    }
+
+    FhirString? IConformanceResource.NameElement
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource ChargeItemDefinition does not implement IConformanceResource.name");
+    }
+
+    string? IConformanceResource.Purpose
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource ChargeItemDefinition does not implement IConformanceResource.purpose");
+    }
+
+    Markdown? IConformanceResource.PurposeElement
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource ChargeItemDefinition does not implement IConformanceResource.purpose");
+    }
+}
+
+public partial class EffectEvidenceSynthesis : IVersionableConformanceResource
+{
+    string? IConformanceResource.Purpose
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource EffectEvidenceSynthesis does not implement IConformanceResource.purpose");
+    }
+
+    Markdown? IConformanceResource.PurposeElement
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource EffectEvidenceSynthesis does not implement IConformanceResource.purpose");
+    }
+
+    bool? IConformanceResource.Experimental
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource EffectEvidenceSynthesis does not implement IConformanceResource.experimental");
+    }
+
+    FhirBoolean? IConformanceResource.ExperimentalElement
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource EffectEvidenceSynthesis does not implement IConformanceResource.experimental");
+    }
+}
+
+public partial class Evidence : IVersionableConformanceResource
+{
+    string? IConformanceResource.Purpose
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource Evidence does not implement IConformanceResource.purpose");
+    }
+
+    Markdown? IConformanceResource.PurposeElement
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource Evidence does not implement IConformanceResource.purpose");
+    }
+
+    bool? IConformanceResource.Experimental
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource Evidence does not implement IConformanceResource.experimental");
+    }
+
+    FhirBoolean? IConformanceResource.ExperimentalElement
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource Evidence does not implement IConformanceResource.experimental");
+    }
+}
+
+public partial class EvidenceVariable : IVersionableConformanceResource
+{
+    string? IConformanceResource.Purpose
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource EvidenceVariable does not implement IConformanceResource.purpose");
+    }
+
+    Markdown? IConformanceResource.PurposeElement
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource EvidenceVariable does not implement IConformanceResource.purpose");
+    }
+
+    bool? IConformanceResource.Experimental
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource EvidenceVariable does not implement IConformanceResource.experimental");
+    }
+
+    FhirBoolean? IConformanceResource.ExperimentalElement
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource EvidenceVariable does not implement IConformanceResource.experimental");
+    }
+}
+
+public partial class RiskEvidenceSynthesis : IVersionableConformanceResource
+{
+    string? IConformanceResource.Purpose
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource RiskEvidenceSynthesis does not implement IConformanceResource.purpose");
+    }
+
+    Markdown? IConformanceResource.PurposeElement
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource RiskEvidenceSynthesis does not implement IConformanceResource.purpose");
+    }
+
+    bool? IConformanceResource.Experimental
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource RiskEvidenceSynthesis does not implement IConformanceResource.experimental");
+    }
+
+    FhirBoolean? IConformanceResource.ExperimentalElement
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource RiskEvidenceSynthesis does not implement IConformanceResource.experimental");
+    }
+}
+
+public partial class ExampleScenario : IVersionableConformanceResource
+{
+    string? IConformanceResource.Description
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource ExampleScenario does not implement IConformanceResource.description");
+    }
+
+    Markdown? IConformanceResource.DescriptionElement
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource ExampleScenario does not implement IConformanceResource.description");
+    }
+}
