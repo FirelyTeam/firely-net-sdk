@@ -105,6 +105,21 @@ namespace Hl7.FhirPath.Tests
             isB("(1 day + 2 days) = 3 days");
             isB("(3 'm' + 3 'kg').empty()");
             isB("(3 'm' - 3 'kg').empty()");
+            isB("(-1 day + 2 days) = 1 day");
+            isB("(2 days - -1 day) = 3 days");
+        }
+
+        [TestMethod]
+        public void TestQuantityElementAddAndSubtract()
+        {
+            // A FHIR Quantity element, not a System.Quantity literal
+            var element = new Quantity { Value = 5m, Code = "mg", System = "http://unitsofmeasure.org" }.ToPocoNode();
+
+            Assert.AreEqual(true, scalar(element, "($this + 1 'mg') = 6 'mg'"));
+            Assert.AreEqual(true, scalar(element, "(1 'mg' + $this) = 6 'mg'"));
+            Assert.AreEqual(true, scalar(element, "($this + $this) = 10 'mg'"));
+            Assert.AreEqual(true, scalar(element, "($this - 2 'mg') = 3 'mg'"));
+            Assert.AreEqual(true, scalar(element, "($this + 1 'kg').empty()"));
         }
 
         [TestMethod]
@@ -118,6 +133,31 @@ namespace Hl7.FhirPath.Tests
             isB("(@T10:00:00 + 90 'min') = @T11:30:00");
             isB("(@T10:00:00 - 30 seconds) = @T09:59:30");
             isB("(@T10:00:00.000 + 1500 'ms') = @T10:00:01.500");
+
+            // A time that wraps around midnight is the same value as the time written directly
+            isB("(@T23:00:00 + 2 hours | @T01:00:00).count() = 1");
+            isB("(@T23:00:00 + 2 hours).combine(@T01:00:00).distinct().count() = 1");
+            isB("(@T01:00:00 - 2 hours).combine(@T23:00:00).isDistinct() = false");
+
+            // Time is cyclic, so large durations do not overflow
+            isB("(@T10:00:00 + 100000000 hours) = @T02:00:00");
+            isB("(@T10:00:00 - 100000000 hours) = @T18:00:00");
+            isB("(@T10:00:00 + 1440 minutes) = @T10:00:00");
+
+            // The decimal part of hours and minutes is ignored
+            isB("(@T10:00:00 + 1.5 hours) = @T11:00:00");
+            isB("(@T10:00:00 + 1.5 minutes) = @T10:01:00");
+
+            // Seconds and milliseconds are one precision, so sub-second results are kept
+            isB("(@T10:00:00 + 500 milliseconds) = @T10:00:00.500");
+            isB("(@T10:00:00 + 1.5 seconds) = @T10:00:01.500");
+            isB("(@T10:00:00 - 1 'ms') = @T09:59:59.999");
+
+            // The duration is first converted to the precision of the time, truncating
+            isB("(@T10:00 - 30 seconds) = @T10:00");
+            isB("(@T10:00 + 90 seconds) = @T10:01");
+            isB("(@T10 + 90 minutes) = @T11");
+
             Assert.Throws<InvalidOperationException>(() => isB("(@T10:00:00 + 1 day).empty()"));
         }
 

@@ -77,7 +77,7 @@ public static class SymbolTableInit
         t.Add("unary.-", (object f, int a) => -a, doNullProp: true);
         t.Add("unary.-", (object f, long a) => -a, doNullProp: true);
         t.Add("unary.-", (object f, decimal a) => -a, doNullProp: true);
-        t.Add("unary.-", (object f, P.Quantity a) => new P.Quantity(-a.Value, a.Unit), doNullProp: true);
+        t.Add("unary.-", (object f, P.Quantity a) => new P.Quantity(-a.Value, a.Unit, a.System), doNullProp: true);
         t.Add("unary.+", (object f, int a) => a, doNullProp: true);
         t.Add("unary.+", (object f, long a) => a, doNullProp: true);
         t.Add("unary.+", (object f, decimal a) => a, doNullProp: true);

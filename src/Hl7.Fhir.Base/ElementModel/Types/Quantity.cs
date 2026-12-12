@@ -311,8 +311,8 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
     /// <summary>
     /// Adds two quantities with the same unit. Returns <c>null</c> if the units or unit systems differ.
     /// </summary>
-    // shortcut: quantities with different units (3 'm' + 3 'cm') are not converted, so the result is null.
-    // Upgrade once FHIRPath quantities can convert between UCUM units.
+    // shortcut: quantities with different units (3 'm' + 3 'cm', but also 1 day + 1 'd' or 1 hour - 30 minutes)
+    // are not converted, so the result is null. Upgrade once FHIRPath quantities can convert between UCUM units.
     internal static Quantity? Add(Quantity a, Quantity b) =>
         a.System == b.System && a.Unit == b.Unit ? new Quantity(a.Value + b.Value, a.Unit, a.System) : null;
 
