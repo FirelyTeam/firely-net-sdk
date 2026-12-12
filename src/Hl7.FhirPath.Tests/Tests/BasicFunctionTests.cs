@@ -333,6 +333,40 @@ namespace Hl7.FhirPath.Tests
         }
 
         [TestMethod]
+        [DataRow("2147483647 + 1")]
+        [DataRow("-2147483647 - 2")]
+        [DataRow("2147483647 * 2")]
+        [DataRow("-(-2147483647 - 1)")]
+        [DataRow("(-2147483647 - 1) div -1")]
+        [DataRow("9223372036854775807L + 1L")]
+        [DataRow("-9223372036854775807L - 2L")]
+        [DataRow("9223372036854775807L * 2L")]
+        [DataRow("-(-9223372036854775807L - 1L)")]
+        [DataRow("(-9223372036854775807L - 1L) div -1L")]
+        [DataRow("9223372036854775807L + 1")]
+        public void TestArithmeticOverflowIsEmpty(string expr)
+        {
+            isB($"({expr}).empty()");
+        }
+
+        [TestMethod]
+        public void TestArithmeticAtLimits()
+        {
+            isB("2147483646 + 1 = 2147483647");
+            isB("(-2147483647 - 1).toString() = '-2147483648'");
+            isB("2147483647 - 1 = 2147483646");
+            isB("-(-2147483647) = 2147483647");
+            isB("2147483647 + 1L = 2147483648L");
+            isB("9223372036854775806L + 1L = 9223372036854775807L");
+            isB("(-9223372036854775807L - 1L).toString() = '-9223372036854775808'");
+            isB("-9223372036854775807L = -(9223372036854775807L)");
+            isB("(-2147483647 - 1) mod -1 = 0");
+            isB("(-9223372036854775807L - 1L) mod -1L = 0L");
+            isB("7 div -1 = -7");
+            isB("7 mod -1 = 0");
+        }
+
+        [TestMethod]
         public void TestStringJoin()
         {
             var dummy = PocoNode.FromList<FhirString>(["This ", "is ", "one ", "sentence", "."]);
