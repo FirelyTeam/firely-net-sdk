@@ -41,7 +41,7 @@ namespace Hl7.Fhir.Model
 
     public partial class ConceptMap : IVersionableConformanceResource;
 
-    public partial class NamingSystem : IConformanceResource;
+    public partial class NamingSystem : IVersionableConformanceResource;
     public partial class StructureMap : IVersionableConformanceResource;
     public partial class GraphDefinition : IVersionableConformanceResource;
     public partial class TestScript : IVersionableConformanceResource;

@@ -180,6 +180,9 @@ public static class SymbolTableInit
         t.Add("lastIndexOf", (IEnumerable<PocoNode> f, PocoNode elem) => f.LastIndexOf(elem), doNullProp: true);
 
         // Math functions
+        // abs() keeps the input type. The minimum value has no positive value of the same type, so it gives empty.
+        t.Add("abs", (int f) => f == int.MinValue ? (int?)null : Math.Abs(f), doNullProp: true);
+        t.Add("abs", (long f) => f == long.MinValue ? (long?)null : Math.Abs(f), doNullProp: true);
         t.Add("abs", (decimal f) => Math.Abs(f), doNullProp: true);
         t.Add("abs", (P.Quantity f) => new P.Quantity(Math.Abs(f.Value), f.Unit), doNullProp: true);
         t.Add("ceiling", (decimal f) => Math.Ceiling(f), doNullProp: true);
