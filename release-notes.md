@@ -14,9 +14,12 @@
   `is IVersionableConformanceResource` before setting `Version`.
   See issue [#3761](https://github.com/FirelyTeam/firely-net-sdk/issues/3761).
 - For STU3, R4, R5 and R6 these declarations are now generated from the specification instead of maintained by
-  hand. The members a resource does not have are now explicit interface implementations, so the public
-  `[Obsolete]` placeholder properties such as STU3/R4 `ImplementationGuide.Purpose` and `NamingSystem.Experimental`
-  are removed; they could not be used, because the `[Obsolete]` was an error. R4B keeps its hand-written list.
+  hand. R4B keeps its hand-written list. The members a resource does not have are now explicit interface
+  implementations, so the public placeholder properties for them are removed. This is a breaking change for STU3
+  `NamingSystem.Purpose`, which was a plain property that always returned `null`: code that uses it no longer
+  compiles, and should use `((IConformanceResource)namingSystem).Purpose` instead, which still returns `null`. The
+  other placeholders, such as STU3/R4 `ImplementationGuide.Purpose` and `NamingSystem.Experimental`, were marked
+  `[Obsolete]` as an error, so no compiling code can use them.
 - The R5 and R6 `ICanonicalResource` interface now derives from `IConformanceResource`. Code that implements
   `ICanonicalResource` itself must now also implement the `IConformanceResource` members.
 
