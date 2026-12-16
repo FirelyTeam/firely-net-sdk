@@ -141,11 +141,11 @@ namespace Hl7.Fhir.Specification.Snapshot
             if (elem.IsRootElement())
             {
                 // Base component references self
-                elem.Base = createBaseComponent(
+                setBaseComponent(elem, createBaseComponent(
                     elem.MaxElement,
                     elem.MinElement,
                     elem.PathElement
-                );
+                ), force);
             }
             else if (force || elem.Base == null || !elem.Base.IsCreatedBySnapshotGenerator())
             {
@@ -159,24 +159,23 @@ namespace Hl7.Fhir.Specification.Snapshot
                 if (baseElem.Base != null)
                 {
                     // Inherit Base component from base element
-                    elem.Base = createBaseComponent(
+                    setBaseComponent(elem, createBaseComponent(
                         baseElem.Base.MaxElement,
                         baseElem.Base.MinElement,
                         baseElem.Base.PathElement
-                    );
+                    ), force);
                 }
                 else
                 {
                     // Initialize new Base component from base element
-                    elem.Base = createBaseComponent(
+                    setBaseComponent(elem, createBaseComponent(
                         baseElem.MaxElement,
                         baseElem.MinElement,
                         baseElem.PathElement
-                    );
+                    ), force);
                 }
 
                 // Debug.WriteLine($"[{nameof(EnsureBaseComponent)}] #{elem.GetHashCode()} Path = {elem.Path}  Base = {elem.Base.Path}");
-                Debug.Assert(elem.Base == null || elem.Base.IsCreatedBySnapshotGenerator());
             }
         }
 
@@ -186,6 +185,19 @@ namespace Hl7.Fhir.Specification.Snapshot
         //    // Note: the API could provide a utility method to determine if a type name represents a root type (StructureDef.Base == null)
         //    return root == "Resource" || root == "Element";
         //}
+
+        /// <summary>
+        /// Set <paramref name="baseComponent"/> as the Base of <paramref name="elem"/>, unless the existing Base already
+        /// holds the same values. A base StructureDefinition with a correct published snapshot is then only read, so
+        /// one shared through a resolver cache is not written to while profiles on it are expanded (#3798).
+        /// </summary>
+        static void setBaseComponent(ElementDefinition elem, ElementDefinition.BaseComponent baseComponent, bool force)
+        {
+            if (force || elem.Base == null || !elem.Base.IsExactly(baseComponent))
+            {
+                elem.Base = baseComponent;
+            }
+        }
 
         static ElementDefinition.BaseComponent createBaseComponent(FhirString maxElement, UnsignedInt minElement, FhirString pathElement)
         {
