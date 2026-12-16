@@ -109,7 +109,7 @@ public static class SymbolTableInit
 
         t.Add("binary.div", (object f, int a, int b) => b != 0 ? a / b : (int?)null, doNullProp: true);
         t.Add("binary.div", (object f, long a, long b) => b != 0 ? a / b : (long?)null, doNullProp: true);
-        t.Add("binary.div", (object f, decimal a, decimal b) => b != 0 ? (long?)Math.Truncate(a / b) : null, doNullProp: true);
+        t.Add("binary.div", (object f, decimal a, decimal b) => b != 0 ? decimalDiv(a, b) : null, doNullProp: true);
 
         t.Add("binary.mod", (object f, int a, int b) => b != 0 ? a % b : (int?)null, doNullProp: true);
         t.Add("binary.mod", (object f, long a, long b) => b != 0 ? a % b : (long?)null, doNullProp: true);
@@ -278,6 +278,22 @@ public static class SymbolTableInit
     private static string getCoreValueSetUrl(string id)
     {
         return "http://hl7.org/fhir/ValueSet/" + id;
+    }
+
+    /// <summary>
+    /// Decimal <c>div</c>: the truncated quotient as a Long, or null (empty) when it overflows, as the
+    /// FHIRPath specification requires.
+    /// </summary>
+    private static long? decimalDiv(decimal a, decimal b)
+    {
+        try
+        {
+            return (long)Math.Truncate(a / b);
+        }
+        catch (OverflowException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
