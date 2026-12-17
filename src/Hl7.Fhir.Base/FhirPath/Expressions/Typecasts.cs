@@ -6,6 +6,7 @@
  * available at https://raw.githubusercontent.com/FirelyTeam/firely-net-sdk/master/LICENSE
  */
 using Hl7.Fhir.ElementModel;
+using Hl7.Fhir.Language;
 using Hl7.Fhir.Model;
 using Hl7.Fhir.Utility;
 using System;
@@ -88,6 +89,17 @@ namespace Hl7.FhirPath.Expressions
 
             return null;
         }
+
+        /// <summary>
+        /// Whether <see cref="getImplicitCast"/> converts a value of System type <paramref name="from"/> to
+        /// System type <paramref name="to"/>, where it is a different type: Integer to Long and Decimal, and
+        /// Long to Decimal. Used by the static analyzer.
+        /// </summary>
+        /// <remarks>The FHIRPath specification also converts Integer, Long and Decimal to Quantity, and Date to
+        /// DateTime, which the engine does not do.</remarks>
+        internal static bool IsImplicitlyConvertible(TypeSpecifier from, TypeSpecifier to) =>
+            (from == TypeSpecifier.Integer && (to == TypeSpecifier.Long || to == TypeSpecifier.Decimal))
+            || (from == TypeSpecifier.Long && to == TypeSpecifier.Decimal);
 
         //private static Cast getFromAnyToDotNetCast(Type anyType, Type toType)
         //{
