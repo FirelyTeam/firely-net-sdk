@@ -171,6 +171,43 @@ public sealed class DateTimeRange : IEquatable<DateTimeRange>
     public DateTimeOffset? LastInstant => End is { Ticks: > 0, UtcTicks: > 0 } end ? end.AddTicks(-1) : null;
 
     /// <summary>
+    /// <see cref="Start"/>, or, when the range is unbounded below, the earliest instant whose wall-clock time can be
+    /// written at <paramref name="offset"/>.
+    /// </summary>
+    /// <remarks>
+    /// A wall-clock time cannot precede <c>0001-01-01T00:00</c>, so at a negative offset this is that wall-clock time,
+    /// and at a positive offset it is <see cref="DateTimeOffset.MinValue"/> seen at that offset. Use it where a value
+    /// is needed that keeps the offset of the value the range came from, such as the FHIRPath <c>lowBoundary()</c>.
+    /// </remarks>
+    /// <param name="offset">The offset at which the earliest instant is written when the range is unbounded below.</param>
+    /// <exception cref="ArgumentException"><paramref name="offset"/> is not a whole number of minutes.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="offset"/> exceeds 14 hours.</exception>
+    public DateTimeOffset StartOrEarliest(TimeSpan offset) =>
+        Start ?? (offset <= TimeSpan.Zero
+            ? new DateTimeOffset(System.DateTime.MinValue, offset)
+            : DateTimeOffset.MinValue.ToOffset(offset));
+
+    /// <summary>
+    /// <see cref="LastInstant"/>, or, when the range is unbounded above, the latest instant whose wall-clock time can be
+    /// written at <paramref name="offset"/>.
+    /// </summary>
+    /// <remarks>
+    /// A wall-clock time cannot pass <c>9999-12-31T23:59:59.9999999</c>, so at a positive offset this is that wall-clock
+    /// time, and at a negative offset it is <see cref="DateTimeOffset.MaxValue"/> seen at that offset. Use it where a
+    /// value is needed that keeps the offset of the value the range came from, such as the FHIRPath <c>highBoundary()</c>.
+    /// </remarks>
+    /// <param name="offset">The offset at which the latest instant is written when the range is unbounded above.</param>
+    /// <exception cref="ArgumentException"><paramref name="offset"/> is not a whole number of minutes.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="offset"/> exceeds 14 hours.</exception>
+    /// <exception cref="InvalidOperationException">The range ends at the calendar's first instant, so it covers no instant.</exception>
+    public DateTimeOffset LastInstantOrLatest(TimeSpan offset) =>
+        End is null
+            ? offset >= TimeSpan.Zero
+                ? new DateTimeOffset(System.DateTime.MaxValue, offset)
+                : DateTimeOffset.MaxValue.ToOffset(offset)
+            : LastInstant ?? throw new InvalidOperationException("The range covers no representable instant, so it has no last instant.");
+
+    /// <summary>
     /// Whether <paramref name="instant"/> lies within this range.
     /// </summary>
     public bool Contains(DateTimeOffset instant) => Interval.Contains(instant);
@@ -289,6 +326,30 @@ public sealed class DateTimeRange : IEquatable<DateTimeRange>
             : new DateTimeRange(originalValue, precision, precision, precision,
                 inZone(start.DateTime, zone, earliest: true),
                 end is { } e ? inZone(e.DateTime, zone, earliest: false) : null);
+    }
+
+    /// <summary>
+    /// The offset of the most eastern time zone in use (UTC+14:00, Line Islands). A wall-clock time there is the
+    /// earliest instant at which that wall-clock time occurs anywhere.
+    /// </summary>
+    public static readonly TimeSpan EarliestZoneOffset = TimeSpan.FromHours(14);
+
+    /// <summary>
+    /// The offset of the most western time zone in use (UTC-12:00, Baker Island). A wall-clock time there is the
+    /// latest instant at which that wall-clock time occurs anywhere.
+    /// </summary>
+    public static readonly TimeSpan LatestZoneOffset = TimeSpan.FromHours(-12);
+
+    /// <summary>
+    /// Builds the range of every instant a value without an offset can denote in some time zone: from its start at
+    /// <see cref="EarliestZoneOffset"/> to its end at <see cref="LatestZoneOffset"/>.
+    /// </summary>
+    internal static DateTimeRange CreateInAnyZone(string? originalValue, DateTimePrecision precision, int fractionDigits,
+        DateTimeOffset start)
+    {
+        var earliest = Create(originalValue, precision, fractionDigits, start, EarliestZoneOffset);
+        var latest = Create(originalValue, precision, fractionDigits, start, LatestZoneOffset);
+        return new DateTimeRange(originalValue, precision, earliest.Start, latest.End);
     }
 
     /// <summary>
