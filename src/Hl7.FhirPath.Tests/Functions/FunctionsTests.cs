@@ -444,6 +444,8 @@ namespace HL7.FhirPath.Tests
                     ("2.power(3) = 8", true, false),
                     ("2.5.power(2) = 6.25", true, false),
                     ("(-1).power(0.5).empty()", true, false),
+                    ("2.power(1024).empty()", true, false), // result is infinite
+                    ("79228162514264337593543950335.0.power(2).empty()", true, false), // result too large for a decimal
                     ("(1 | 2).power(2)", true, true), // should throw an eror
                     ("'a'.power(2)", true, true), // should throw an error
 
