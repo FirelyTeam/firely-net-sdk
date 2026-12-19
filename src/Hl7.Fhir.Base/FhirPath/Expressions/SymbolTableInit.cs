@@ -86,15 +86,16 @@ public static class SymbolTableInit
 
         t.Add("binary.*", (object f, int a, int b) => a * b, doNullProp: true);
         t.Add("binary.*", (object f, long a, long b) => a * b, doNullProp: true);
-        t.Add("binary.*", (object f, decimal a, decimal b) => a * b, doNullProp: true);
+        // Decimal arithmetic that overflows results in empty, not an error (FHIRPath §6.3).
+        t.Add("binary.*", (object f, decimal a, decimal b) => multiply(a, b), doNullProp: true);
         // t.Add("binary.*", (object f, P.Quantity a, P.Quantity b) => a * b, doNullProp: true);
 
-        t.Add("binary./", (object f, decimal a, decimal b) => b != 0 ? a / b : (decimal?)null, doNullProp: true);
+        t.Add("binary./", (object f, decimal a, decimal b) => divide(a, b), doNullProp: true);
         // t.Add("binary./", (object f, P.Quantity a, P.Quantity b) => a / b, doNullProp: true);
 
         t.Add("binary.+", (object f, int a, int b) => a + b, doNullProp: true);
         t.Add("binary.+", (object f, long a, long b) => a + b, doNullProp: true);
-        t.Add("binary.+", (object f, decimal a, decimal b) => a + b, doNullProp: true);
+        t.Add("binary.+", (object f, decimal a, decimal b) => add(a, b), doNullProp: true);
         t.Add("binary.+", (object f, string a, string b) => a + b, doNullProp: true);
         t.Add("binary.+", (object f, P.DateTime a, P.Quantity b) => a + b, doNullProp: true);
         t.Add("binary.+", (object f, P.Date a, P.Quantity b) => a + b, doNullProp: true);
@@ -102,7 +103,7 @@ public static class SymbolTableInit
 
         t.Add("binary.-", (object f, int a, int b) => a - b, doNullProp: true);
         t.Add("binary.-", (object f, long a, long b) => a - b, doNullProp: true);
-        t.Add("binary.-", (object f, decimal a, decimal b) => a - b, doNullProp: true);
+        t.Add("binary.-", (object f, decimal a, decimal b) => subtract(a, b), doNullProp: true);
         t.Add("binary.-", (object f, P.DateTime a, P.Quantity b) => a - b, doNullProp: true);
         t.Add("binary.-", (object f, P.Date a, P.Quantity b) => a - b, doNullProp: true);
         // t.Add("binary.-", (object f, P.Quantity a, P.Quantity b) => a - b, doNullProp: true);
@@ -268,6 +269,34 @@ public static class SymbolTableInit
 
             return result;
         });
+    }
+
+    // FHIRPath §6.3: operations that cause arithmetic overflow result in empty ({}).
+    // The .NET decimal operators throw OverflowException instead, which we translate to null (empty).
+    private static decimal? multiply(decimal a, decimal b)
+    {
+        try { return a * b; }
+        catch (OverflowException) { return null; }
+    }
+
+    private static decimal? divide(decimal a, decimal b)
+    {
+        if (b == 0) return null;
+
+        try { return a / b; }
+        catch (OverflowException) { return null; }
+    }
+
+    private static decimal? add(decimal a, decimal b)
+    {
+        try { return a + b; }
+        catch (OverflowException) { return null; }
+    }
+
+    private static decimal? subtract(decimal a, decimal b)
+    {
+        try { return a - b; }
+        catch (OverflowException) { return null; }
     }
 
     private static string getCoreExtensionUrl(string id)
