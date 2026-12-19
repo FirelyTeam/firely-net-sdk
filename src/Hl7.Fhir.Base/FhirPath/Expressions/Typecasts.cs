@@ -80,8 +80,14 @@ namespace Hl7.FhirPath.Expressions
                 
                 if (f is PocoNode {Poco: P.IToSystemPrimitive tsp} && tsp.TryConvertToSystemType(out var result))
                 {
-                    return _ => result;
+                    // A FHIR Quantity element converts to a System.Quantity, which cannot be passed for a
+                    // P.DateTime parameter. Without these checks, `Observation.value + 1 'mg'` picked the
+                    // (P.DateTime, P.Quantity) overload of `+` and failed with a cast error.
+                    return to.IsInstanceOfType(result) ? _ => result : null;
                 }
+
+                // A System value of another type (a System.Quantity for a P.DateTime parameter) cannot be cast.
+                if (f is P.Any) return null;
 
                 return o => P.Any.Convert(o);
             }

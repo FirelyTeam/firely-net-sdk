@@ -18,6 +18,11 @@
 - FHIRPath now parses long literals such as `1L`. A `ConstantExpression` with a `long` value, such as
   `new ConstantExpression(5L)`, now prints as `5L` instead of `5` in `EchoVisitor` and `CanonicalVisitor`.
   See issue [#3748](https://github.com/FirelyTeam/firely-net-sdk/issues/3748).
+- FHIRPath `+` and `-` now work on two quantities with the same unit (System quantities and FHIR Quantity
+  elements), and add a duration to a Time or subtract one from it. `DateTime.TruncateToDate()` (and so `toDate()`) no longer keeps the timezone offset.
+  A Date or Time plus or minus a FHIR Quantity element no longer throws a cast error, and `abs()` and unary minus
+  on a quantity keep its unit system (so `(1 year).abs() = 1 year`).
+  See issues [#3791](https://github.com/FirelyTeam/firely-net-sdk/issues/3791) and [#3755](https://github.com/FirelyTeam/firely-net-sdk/issues/3755).
 - `abs()` on an Integer or Long now returns an Integer or Long instead of a Decimal. `abs()` of the minimum
   Integer or Long value returns empty. See issue [#3786](https://github.com/FirelyTeam/firely-net-sdk/issues/3786).
 - The `in` and `contains` operators now return empty instead of `false` when the item to look for is empty,
@@ -26,4 +31,3 @@
   `patient.Predicate("gender in ('male' | 'female')")` now returns true where it returned false.
   `IsBoolean(expr, false)` now returns false where it returned true; `IsTrue` is unchanged.
   See issue [#3741](https://github.com/FirelyTeam/firely-net-sdk/issues/3741).
-

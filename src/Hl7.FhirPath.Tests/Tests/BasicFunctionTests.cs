@@ -97,6 +97,109 @@ namespace Hl7.FhirPath.Tests
         }
 
         [TestMethod]
+        public void TestQuantityAddAndSubtract()
+        {
+            isB("(1 'mg' + 2 'mg') = 3 'mg'");
+            isB("(5 'mg' - 2 'mg') = 3 'mg'");
+            isB("(1.5 'm' - 2 'm') = -0.5 'm'");
+            isB("(1 day + 2 days) = 3 days");
+            isB("(3 'm' + 3 'kg').empty()");
+            isB("(3 'm' - 3 'kg').empty()");
+            isB("(-1 day + 2 days) = 1 day");
+            isB("(2 days - -1 day) = 3 days");
+        }
+
+        [TestMethod]
+        public void TestQuantityElementAddAndSubtract()
+        {
+            // A FHIR Quantity element, not a System.Quantity literal
+            var element = new Quantity { Value = 5m, Code = "mg", System = "http://unitsofmeasure.org" }.ToPocoNode();
+
+            Assert.AreEqual(true, scalar(element, "($this + 1 'mg') = 6 'mg'"));
+            Assert.AreEqual(true, scalar(element, "(1 'mg' + $this) = 6 'mg'"));
+            Assert.AreEqual(true, scalar(element, "($this + $this) = 10 'mg'"));
+            Assert.AreEqual(true, scalar(element, "($this - 2 'mg') = 3 'mg'"));
+            Assert.AreEqual(true, scalar(element, "($this + 1 'kg').empty()"));
+            Assert.AreEqual(true, scalar(element, "$this.abs() = 5 'mg'"));
+        }
+
+        [TestMethod]
+        public void TestQuantityAbsKeepsUnitSystem()
+        {
+            isB("(1 year).abs() = 1 year");
+            isB("(-2 days).abs() = 2 days");
+            isB("(-2 'mg').abs() = 2 'mg'");
+        }
+
+        [TestMethod]
+        public void TestDateAndTimePlusQuantityElement()
+        {
+            // #3755: a Date or Time plus a FHIR Quantity element used to pick the (DateTime, Quantity) overload
+            var days = new Quantity { Value = 2m, Code = "d", System = "http://unitsofmeasure.org" }.ToPocoNode();
+            Assert.AreEqual(true, scalar(days, "(@2020-01-01 + $this) = @2020-01-03"));
+            Assert.AreEqual(true, scalar(days, "(@2020-01-03 - $this) = @2020-01-01"));
+            Assert.AreEqual(true, scalar(days, "(@2020-01-01T10:00:00 + $this) = @2020-01-03T10:00:00"));
+
+            var minutes = new Quantity { Value = 30m, Code = "min", System = "http://unitsofmeasure.org" }.ToPocoNode();
+            Assert.AreEqual(true, scalar(minutes, "(@T10:00 + $this) = @T10:30"));
+            Assert.AreEqual(true, scalar(minutes, "(@T10:00 - $this) = @T09:30"));
+        }
+
+        [TestMethod]
+        public void TestTimeAddNearDateLimits()
+        {
+            // A Time built through the API can carry any date; adding must not leave the DateTimeOffset range
+            var early = P.Time.FromDateTimeOffset(new DateTimeOffset(1, 1, 1, 5, 0, 0, TimeSpan.FromHours(2)), P.DateTimePrecision.Second, includeOffset: true);
+            Assert.AreEqual(P.Time.Parse("04:00:00+02:00"), early - new P.Quantity(1, "h"));
+
+            var late = P.Time.FromDateTimeOffset(new DateTimeOffset(9999, 12, 31, 10, 0, 0, TimeSpan.FromHours(-5)), P.DateTimePrecision.Second, includeOffset: true);
+            Assert.AreEqual(P.Time.Parse("11:00:00-05:00"), late + new P.Quantity(1, "h"));
+        }
+
+        [TestMethod]
+        public void TestTimeAddAndSubtract()
+        {
+            isB("(@T01:00:00 + 2 hours) = @T03:00:00");
+            isB("(@T23:00:00 + 2 hours) = @T01:00:00");
+            isB("(@T23:30:00 + 1 hour) = @T00:30:00");
+            isB("(@T01:00:00 - 2 hours) = @T23:00:00");
+            isB("(@T10:00 + 30 minutes) = @T10:30");
+            isB("(@T10:00:00 + 90 'min') = @T11:30:00");
+            isB("(@T10:00:00 - 30 seconds) = @T09:59:30");
+            isB("(@T10:00:00.000 + 1500 'ms') = @T10:00:01.500");
+
+            // A time that wraps around midnight is the same value as the time written directly
+            isB("(@T23:00:00 + 2 hours | @T01:00:00).count() = 1");
+            isB("(@T23:00:00 + 2 hours).combine(@T01:00:00).distinct().count() = 1");
+            isB("(@T01:00:00 - 2 hours).combine(@T23:00:00).isDistinct() = false");
+
+            // Time is cyclic, so large durations do not overflow
+            isB("(@T10:00:00 + 100000000 hours) = @T02:00:00");
+            isB("(@T10:00:00 - 100000000 hours) = @T18:00:00");
+            isB("(@T10:00:00 + 1440 minutes) = @T10:00:00");
+
+            // The decimal part of hours and minutes is ignored
+            isB("(@T10:00:00 + 1.5 hours) = @T11:00:00");
+            isB("(@T10:00:00 + 1.5 minutes) = @T10:01:00");
+
+            // Seconds and milliseconds are one precision, so sub-second results are kept
+            isB("(@T10:00:00 + 500 milliseconds) = @T10:00:00.500");
+            isB("(@T10:00:00 + 1.5 seconds) = @T10:00:01.500");
+            isB("(@T10:00:00 - 1 'ms') = @T09:59:59.999");
+            isB("(@T10:00:00.000 + 1.5 'ms') = @T10:00:00.001");
+            isB("(@T10:00:00.000 - 1.5 'ms') = @T09:59:59.999");
+
+            // The duration is first converted to the precision of the time, truncating
+            isB("(@T10:00 - 30 seconds) = @T10:00");
+            isB("(@T10:00 + 90 seconds) = @T10:01");
+            isB("(@T10:00 - 90 seconds) = @T09:59");
+            isB("(@T10 + 90 minutes) = @T11");
+            isB("(@T10 - 90 minutes) = @T09");
+
+            Assert.Throws<InvalidOperationException>(() => isB("(@T10:00:00 + 1 day).empty()"));
+        }
+
+        [TestMethod]
         public void TestGreaterThan()
         {
             isB(@"4.5 > 0");
