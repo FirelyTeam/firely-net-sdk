@@ -130,7 +130,7 @@ public class Time : Any, IComparable, ICqlEquatable, ICqlOrderable
         var ticks = (timeValue._value.TimeOfDay.Ticks + (long)millis * TimeSpan.TicksPerMillisecond) % ticksPerDay;
         if (ticks < 0) ticks += ticksPerDay;
 
-        var dto = new DateTimeOffset(timeValue._value.Date, timeValue._value.Offset).AddTicks(ticks);
+        var dto = timeValue._value.AddTicks(ticks - timeValue._value.TimeOfDay.Ticks);
         return FromDateTimeOffset(dto, precision, timeValue.HasOffset);
     }
 

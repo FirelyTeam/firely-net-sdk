@@ -120,6 +120,40 @@ namespace Hl7.FhirPath.Tests
             Assert.AreEqual(true, scalar(element, "($this + $this) = 10 'mg'"));
             Assert.AreEqual(true, scalar(element, "($this - 2 'mg') = 3 'mg'"));
             Assert.AreEqual(true, scalar(element, "($this + 1 'kg').empty()"));
+            Assert.AreEqual(true, scalar(element, "$this.abs() = 5 'mg'"));
+        }
+
+        [TestMethod]
+        public void TestQuantityAbsKeepsUnitSystem()
+        {
+            isB("(1 year).abs() = 1 year");
+            isB("(-2 days).abs() = 2 days");
+            isB("(-2 'mg').abs() = 2 'mg'");
+        }
+
+        [TestMethod]
+        public void TestDateAndTimePlusQuantityElement()
+        {
+            // #3755: a Date or Time plus a FHIR Quantity element used to pick the (DateTime, Quantity) overload
+            var days = new Quantity { Value = 2m, Code = "d", System = "http://unitsofmeasure.org" }.ToPocoNode();
+            Assert.AreEqual(true, scalar(days, "(@2020-01-01 + $this) = @2020-01-03"));
+            Assert.AreEqual(true, scalar(days, "(@2020-01-03 - $this) = @2020-01-01"));
+            Assert.AreEqual(true, scalar(days, "(@2020-01-01T10:00:00 + $this) = @2020-01-03T10:00:00"));
+
+            var minutes = new Quantity { Value = 30m, Code = "min", System = "http://unitsofmeasure.org" }.ToPocoNode();
+            Assert.AreEqual(true, scalar(minutes, "(@T10:00 + $this) = @T10:30"));
+            Assert.AreEqual(true, scalar(minutes, "(@T10:00 - $this) = @T09:30"));
+        }
+
+        [TestMethod]
+        public void TestTimeAddNearDateLimits()
+        {
+            // A Time built through the API can carry any date; adding must not leave the DateTimeOffset range
+            var early = P.Time.FromDateTimeOffset(new DateTimeOffset(1, 1, 1, 5, 0, 0, TimeSpan.FromHours(2)), P.DateTimePrecision.Second, includeOffset: true);
+            Assert.AreEqual(P.Time.Parse("04:00:00+02:00"), early - new P.Quantity(1, "h"));
+
+            var late = P.Time.FromDateTimeOffset(new DateTimeOffset(9999, 12, 31, 10, 0, 0, TimeSpan.FromHours(-5)), P.DateTimePrecision.Second, includeOffset: true);
+            Assert.AreEqual(P.Time.Parse("11:00:00-05:00"), late + new P.Quantity(1, "h"));
         }
 
         [TestMethod]
@@ -152,11 +186,15 @@ namespace Hl7.FhirPath.Tests
             isB("(@T10:00:00 + 500 milliseconds) = @T10:00:00.500");
             isB("(@T10:00:00 + 1.5 seconds) = @T10:00:01.500");
             isB("(@T10:00:00 - 1 'ms') = @T09:59:59.999");
+            isB("(@T10:00:00.000 + 1.5 'ms') = @T10:00:00.001");
+            isB("(@T10:00:00.000 - 1.5 'ms') = @T09:59:59.999");
 
             // The duration is first converted to the precision of the time, truncating
             isB("(@T10:00 - 30 seconds) = @T10:00");
             isB("(@T10:00 + 90 seconds) = @T10:01");
+            isB("(@T10:00 - 90 seconds) = @T09:59");
             isB("(@T10 + 90 minutes) = @T11");
+            isB("(@T10 - 90 minutes) = @T09");
 
             Assert.Throws<InvalidOperationException>(() => isB("(@T10:00:00 + 1 day).empty()"));
         }
