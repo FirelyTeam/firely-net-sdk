@@ -26,6 +26,7 @@
   `patient.Predicate("gender in ('male' | 'female')")` now returns true where it returned false.
   `IsBoolean(expr, false)` now returns false where it returned true; `IsTrue` is unchanged.
   See issue [#3741](https://github.com/FirelyTeam/firely-net-sdk/issues/3741).
-- `div` on Decimal operands now returns empty instead of throwing when the result does not fit in a Long,
-  such as `100000000000000000000.0 div 1`. See issue [#3796](https://github.com/FirelyTeam/firely-net-sdk/issues/3796).
+- `div` on Decimal operands now returns a Decimal instead of a Long, as the FHIRPath specification requires,
+  such as `5.5 div 0.7` giving `7` as a Decimal. It returns empty instead of throwing when the quotient is
+  outside the decimal range. See issue [#3796](https://github.com/FirelyTeam/firely-net-sdk/issues/3796).
 

@@ -333,21 +333,22 @@ namespace Hl7.FhirPath.Tests
         }
 
         [TestMethod]
-        [DataRow("100000000000000000000.0 div 1")]
-        [DataRow("(-9223372036854775807L - 1L) div -1.0")]
         [DataRow("79228162514264337593543950335.0 div 0.5")]
+        [DataRow("-79228162514264337593543950335.0 div 0.5")]
         public void TestDecimalDivOverflowIsEmpty(string expr)
         {
             isB($"({expr}).empty()");
         }
 
         [TestMethod]
-        public void TestDecimalDivInRange()
+        public void TestDecimalDivReturnsDecimal()
         {
-            isB("10.0 div 3 = 3");
-            isB("-10.0 div 3 = -3");
-            isB("(9223372036854775807.9 div 1).toString() = '9223372036854775807'");
-            isB("(-9223372036854775808.9 div 1).toString() = '-9223372036854775808'");
+            isB("(5.5 div 0.7) is Decimal");
+            isB("5.5 div 0.7 = 7.0");
+            isB("10.0 div 3 = 3.0");
+            isB("-10.0 div 3 = -3.0");
+            isB("(100000000000000000000.0 div 1).toString() = '100000000000000000000'");
+            isB("((-9223372036854775807L - 1L) div -1.0).toString() = '9223372036854775808'");
         }
 
         [TestMethod]

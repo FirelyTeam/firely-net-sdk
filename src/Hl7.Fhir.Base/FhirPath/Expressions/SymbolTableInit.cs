@@ -281,14 +281,14 @@ public static class SymbolTableInit
     }
 
     /// <summary>
-    /// Decimal <c>div</c>: the truncated quotient as a Long, or null (empty) when it overflows, as the
-    /// FHIRPath specification requires.
+    /// Decimal <c>div</c>: the truncated quotient as a Decimal, as the FHIRPath specification requires,
+    /// or null (empty) when the quotient is outside the decimal range.
     /// </summary>
-    private static long? decimalDiv(decimal a, decimal b)
+    private static decimal? decimalDiv(decimal a, decimal b)
     {
         try
         {
-            return (long)Math.Truncate(a / b);
+            return Math.Truncate(a / b);
         }
         catch (OverflowException)
         {
