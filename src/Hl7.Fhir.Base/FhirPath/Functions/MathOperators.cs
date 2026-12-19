@@ -13,7 +13,20 @@ namespace Hl7.FhirPath.FhirPath.Functions
         public static decimal? Power(this decimal focus, decimal exponent)
         {
             var result = Math.Pow((double)focus, (double)exponent);
-            return double.IsNaN(result) ? (decimal?)null : (decimal)result;
+
+            // NaN (e.g. a negative focus with a fractional exponent) and results outside the
+            // decimal range (Infinity, or a finite double that is too large for a decimal)
+            // all result in empty, instead of throwing.
+            if (double.IsNaN(result) || double.IsInfinity(result)) return null;
+
+            try
+            {
+                return (decimal)result;
+            }
+            catch (OverflowException)
+            {
+                return null;
+            }
         }
     }
 }

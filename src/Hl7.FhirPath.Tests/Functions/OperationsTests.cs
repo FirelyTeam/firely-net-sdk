@@ -208,12 +208,26 @@ namespace HL7.FhirPath.Tests
                     ("{} contains {}", null, false),
                 }.Select(t => new object[] { t.expression, t.expected, t.invalid });
 
+        // FHIRPath §6.3: operations that cause arithmetic overflow result in empty ({}) instead of an error.
+        // https://github.com/FirelyTeam/firely-net-sdk/issues/3803
+        private static IEnumerable<object[]> ArithmeticOverflowTestcases() =>
+            new (string expression, bool? expected, bool invalid)[]
+                {
+                    ("79228162514264337593543950335.0 * 2", null, false),
+                    ("79228162514264337593543950335.0 + 1", null, false),
+                    ("-79228162514264337593543950335.0 - 1", null, false),
+                    ("79228162514264337593543950335.0 / 0.5", null, false),
+                    ("79228162514264337593543950335.0 * 1 = 79228162514264337593543950335.0", true, false),
+                    ("-79228162514264337593543950335.0 + 1 = -79228162514264337593543950334.0", true, false),
+                }.Select(t => new object[] { t.expression, t.expected, t.invalid });
+
         public static IEnumerable<object[]> AllFunctionTestcases()
         {
             return
                 Enumerable.Empty<object[]>()
                 .Union(EmptyCollectionOperatorTestcases())
                 .Union(MembershipOperatorTestcases())
+                .Union(ArithmeticOverflowTestcases())
                 .Union(EqualityOperatorTestcases())
                 .Union(EquivalenceOperatorTestcases())
                 .Union(GreaterThanOperatorTestcases())
