@@ -75,8 +75,8 @@ public static class SymbolTableInit
         t.Add("binary.~", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b) => a.IsEquivalentTo(b), doNullProp: false);
         t.Add("binary.!~", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b) => !a.IsEquivalentTo(b), doNullProp: false);
 
-        t.Add("unary.-", (object f, int a) => -a, doNullProp: true);
-        t.Add("unary.-", (object f, long a) => -a, doNullProp: true);
+        t.Add("unary.-", (object f, int a) => nullOnOverflow(() => checked(-a)), doNullProp: true);
+        t.Add("unary.-", (object f, long a) => nullOnOverflow(() => checked(-a)), doNullProp: true);
         t.Add("unary.-", (object f, decimal a) => -a, doNullProp: true);
         t.Add("unary.-", (object f, P.Quantity a) => new P.Quantity(-a.Value, a.Unit), doNullProp: true);
         t.Add("unary.+", (object f, int a) => a, doNullProp: true);
@@ -84,36 +84,37 @@ public static class SymbolTableInit
         t.Add("unary.+", (object f, decimal a) => a, doNullProp: true);
         t.Add("unary.+", (object f, P.Quantity a) => a, doNullProp: true);
 
-        t.Add("binary.*", (object f, int a, int b) => a * b, doNullProp: true);
-        t.Add("binary.*", (object f, long a, long b) => a * b, doNullProp: true);
+        t.Add("binary.*", (object f, int a, int b) => nullOnOverflow(() => checked(a * b)), doNullProp: true);
+        t.Add("binary.*", (object f, long a, long b) => nullOnOverflow(() => checked(a * b)), doNullProp: true);
         // Decimal arithmetic that overflows results in empty, not an error (FHIRPath §6.3).
-        t.Add("binary.*", (object f, decimal a, decimal b) => multiply(a, b), doNullProp: true);
+        t.Add("binary.*", (object f, decimal a, decimal b) => nullOnOverflow(() => a * b), doNullProp: true);
         // t.Add("binary.*", (object f, P.Quantity a, P.Quantity b) => a * b, doNullProp: true);
 
-        t.Add("binary./", (object f, decimal a, decimal b) => divide(a, b), doNullProp: true);
+        t.Add("binary./", (object f, decimal a, decimal b) => b != 0 ? nullOnOverflow(() => a / b) : (decimal?)null, doNullProp: true);
         // t.Add("binary./", (object f, P.Quantity a, P.Quantity b) => a / b, doNullProp: true);
 
-        t.Add("binary.+", (object f, int a, int b) => a + b, doNullProp: true);
-        t.Add("binary.+", (object f, long a, long b) => a + b, doNullProp: true);
-        t.Add("binary.+", (object f, decimal a, decimal b) => add(a, b), doNullProp: true);
+        t.Add("binary.+", (object f, int a, int b) => nullOnOverflow(() => checked(a + b)), doNullProp: true);
+        t.Add("binary.+", (object f, long a, long b) => nullOnOverflow(() => checked(a + b)), doNullProp: true);
+        t.Add("binary.+", (object f, decimal a, decimal b) => nullOnOverflow(() => a + b), doNullProp: true);
         t.Add("binary.+", (object f, string a, string b) => a + b, doNullProp: true);
         t.Add("binary.+", (object f, P.DateTime a, P.Quantity b) => a + b, doNullProp: true);
         t.Add("binary.+", (object f, P.Date a, P.Quantity b) => a + b, doNullProp: true);
         // t.Add("binary.+", (object f, P.Quantity a, P.Quantity b) => a + b, doNullProp: true);
 
-        t.Add("binary.-", (object f, int a, int b) => a - b, doNullProp: true);
-        t.Add("binary.-", (object f, long a, long b) => a - b, doNullProp: true);
-        t.Add("binary.-", (object f, decimal a, decimal b) => subtract(a, b), doNullProp: true);
+        t.Add("binary.-", (object f, int a, int b) => nullOnOverflow(() => checked(a - b)), doNullProp: true);
+        t.Add("binary.-", (object f, long a, long b) => nullOnOverflow(() => checked(a - b)), doNullProp: true);
+        t.Add("binary.-", (object f, decimal a, decimal b) => nullOnOverflow(() => a - b), doNullProp: true);
         t.Add("binary.-", (object f, P.DateTime a, P.Quantity b) => a - b, doNullProp: true);
         t.Add("binary.-", (object f, P.Date a, P.Quantity b) => a - b, doNullProp: true);
         // t.Add("binary.-", (object f, P.Quantity a, P.Quantity b) => a - b, doNullProp: true);
 
-        t.Add("binary.div", (object f, int a, int b) => b != 0 ? a / b : (int?)null, doNullProp: true);
-        t.Add("binary.div", (object f, long a, long b) => b != 0 ? a / b : (long?)null, doNullProp: true);
+        t.Add("binary.div", (object f, int a, int b) => b != 0 ? nullOnOverflow(() => checked(a / b)) : null, doNullProp: true);
+        t.Add("binary.div", (object f, long a, long b) => b != 0 ? nullOnOverflow(() => checked(a / b)) : null, doNullProp: true);
         t.Add("binary.div", (object f, decimal a, decimal b) => b != 0 ? (long?)Math.Truncate(a / b) : null, doNullProp: true);
 
-        t.Add("binary.mod", (object f, int a, int b) => b != 0 ? a % b : (int?)null, doNullProp: true);
-        t.Add("binary.mod", (object f, long a, long b) => b != 0 ? a % b : (long?)null, doNullProp: true);
+        // MinValue % -1 throws in .NET, but the result is 0.
+        t.Add("binary.mod", (object f, int a, int b) => b != 0 ? (b == -1 ? 0 : a % b) : (int?)null, doNullProp: true);
+        t.Add("binary.mod", (object f, long a, long b) => b != 0 ? (b == -1 ? 0 : a % b) : (long?)null, doNullProp: true);
         t.Add("binary.mod", (object f, decimal a, decimal b) => b != 0 ? a % b : (decimal?)null, doNullProp: true);
 
         t.Add("binary.>", (object f, P.Any a, P.Any b) => EqualityOperators.Compare(a, b, ">"), doNullProp: true);
@@ -271,31 +272,10 @@ public static class SymbolTableInit
         });
     }
 
-    // FHIRPath §6.3: operations that cause arithmetic overflow result in empty ({}).
-    // The .NET decimal operators throw OverflowException instead, which we translate to null (empty).
-    private static decimal? multiply(decimal a, decimal b)
+    // FHIRPath: operations that cause arithmetic overflow or underflow result in empty.
+    private static T? nullOnOverflow<T>(Func<T> op) where T : struct
     {
-        try { return a * b; }
-        catch (OverflowException) { return null; }
-    }
-
-    private static decimal? divide(decimal a, decimal b)
-    {
-        if (b == 0) return null;
-
-        try { return a / b; }
-        catch (OverflowException) { return null; }
-    }
-
-    private static decimal? add(decimal a, decimal b)
-    {
-        try { return a + b; }
-        catch (OverflowException) { return null; }
-    }
-
-    private static decimal? subtract(decimal a, decimal b)
-    {
-        try { return a - b; }
+        try { return op(); }
         catch (OverflowException) { return null; }
     }
 
