@@ -18,6 +18,10 @@
 - FHIRPath now parses long literals such as `1L`. A `ConstantExpression` with a `long` value, such as
   `new ConstantExpression(5L)`, now prints as `5L` instead of `5` in `EchoVisitor` and `CanonicalVisitor`.
   See issue [#3748](https://github.com/FirelyTeam/firely-net-sdk/issues/3748).
+- Integer and Long `+`, `-`, `*`, `div` and unary `-` now return empty when the result overflows, as the FHIRPath spec
+  requires. Before, the result wrapped around (e.g. `2147483647 + 1` gave `-2147483648`), and the minimum value `div -1` threw.
+  `mod` with `-1` now returns `0` instead of throwing for the minimum value.
+  See issue [#3785](https://github.com/FirelyTeam/firely-net-sdk/issues/3785).
 - `abs()` on an Integer or Long now returns an Integer or Long instead of a Decimal. `abs()` of the minimum
   Integer or Long value returns empty. See issue [#3786](https://github.com/FirelyTeam/firely-net-sdk/issues/3786).
 - The `in` and `contains` operators now return empty instead of `false` when the item to look for is empty,
@@ -26,7 +30,10 @@
   `patient.Predicate("gender in ('male' | 'female')")` now returns true where it returned false.
   `IsBoolean(expr, false)` now returns false where it returned true; `IsTrue` is unchanged.
   See issue [#3741](https://github.com/FirelyTeam/firely-net-sdk/issues/3741).
-- `div` on Decimal operands now returns a Decimal instead of a Long, as the FHIRPath specification requires,
-  such as `5.5 div 0.7` giving `7` as a Decimal. It returns empty instead of throwing when the quotient is
-  outside the decimal range. See issue [#3796](https://github.com/FirelyTeam/firely-net-sdk/issues/3796).
+- `div` now returns a Decimal instead of a Long when either operand is a Decimal, as the FHIRPath specification
+  requires, such as `5.5 div 0.7` giving `7` as a Decimal. The result can no longer be used where an Integer is
+  required (indexer, `skip`, `take`, `round` precision), so `(1|2|3)[3.0 div 2]`, `take(5.0 div 2)`,
+  `skip(5.0 div 2)` and `round(5.0 div 2)` now throw, and `toInteger()`/`toLong()` on it return empty.
+  It returns empty instead of throwing when the quotient is outside the decimal range.
+  See issue [#3796](https://github.com/FirelyTeam/firely-net-sdk/issues/3796).
 
