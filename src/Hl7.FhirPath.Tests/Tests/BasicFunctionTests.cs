@@ -143,17 +143,29 @@ namespace Hl7.FhirPath.Tests
             var minutes = new Quantity { Value = 30m, Code = "min", System = "http://unitsofmeasure.org" }.ToPocoNode();
             Assert.AreEqual(true, scalar(minutes, "(@T10:00 + $this) = @T10:30"));
             Assert.AreEqual(true, scalar(minutes, "(@T10:00 - $this) = @T09:30"));
+
+            // UCUM 'mo' and 'a' are not valid time-valued units on a Date, so a Quantity element with them still throws
+            foreach (var code in new[] { "mo", "a" })
+            {
+                var element = new Quantity { Value = 1m, Code = code, System = "http://unitsofmeasure.org" }.ToPocoNode();
+                Assert.Throws<InvalidOperationException>(() => scalar(element, "@2020-01-01 + $this"));
+            }
         }
 
         [TestMethod]
         public void TestTimeAddNearDateLimits()
         {
-            // A Time built through the API can carry any date; adding must not leave the DateTimeOffset range
+            // A Time built through the API can carry any date; adding must not leave the DateTimeOffset range,
+            // even when the UTC instant of the result would.
             var early = P.Time.FromDateTimeOffset(new DateTimeOffset(1, 1, 1, 5, 0, 0, TimeSpan.FromHours(2)), P.DateTimePrecision.Second, includeOffset: true);
             Assert.AreEqual(P.Time.Parse("04:00:00+02:00"), early - new P.Quantity(1, "h"));
+            Assert.AreEqual(P.Time.Parse("01:00:00+02:00"), early - new P.Quantity(4, "h"));
+            Assert.AreEqual(P.Time.Parse("01:00:00+02:00").GetHashCode(), (early - new P.Quantity(4, "h")).GetHashCode());
 
             var late = P.Time.FromDateTimeOffset(new DateTimeOffset(9999, 12, 31, 10, 0, 0, TimeSpan.FromHours(-5)), P.DateTimePrecision.Second, includeOffset: true);
             Assert.AreEqual(P.Time.Parse("11:00:00-05:00"), late + new P.Quantity(1, "h"));
+            Assert.AreEqual(P.Time.Parse("19:00:00-05:00"), late + new P.Quantity(9, "h"));
+            Assert.AreEqual(P.Time.Parse("19:00:00-05:00").GetHashCode(), (late + new P.Quantity(9, "h")).GetHashCode());
         }
 
         [TestMethod]
@@ -433,6 +445,42 @@ namespace Hl7.FhirPath.Tests
             Assert.IsNull(scalar("1 mod 0.0"));
             Assert.IsNull(scalar("1 div 0"));
             Assert.IsNull(scalar("1.0 div 0"));
+        }
+
+        [TestMethod]
+        [DataRow("2147483647 + 1")]
+        [DataRow("-2147483647 - 2")]
+        [DataRow("2147483647 * 2")]
+        [DataRow("-(-2147483647 - 1)")]
+        [DataRow("(-2147483647 - 1) div -1")]
+        [DataRow("9223372036854775807L + 1L")]
+        [DataRow("-9223372036854775807L - 2L")]
+        [DataRow("9223372036854775807L * 2L")]
+        [DataRow("-(-9223372036854775807L - 1L)")]
+        [DataRow("(-9223372036854775807L - 1L) div -1L")]
+        [DataRow("9223372036854775807L + 1")]
+        public void TestArithmeticOverflowIsEmpty(string expr)
+        {
+            isB($"({expr}).empty()");
+        }
+
+        [TestMethod]
+        public void TestArithmeticAtLimits()
+        {
+            isB("2147483646 + 1 = 2147483647");
+            isB("(-2147483647 - 1).toString() = '-2147483648'");
+            isB("2147483647 - 1 = 2147483646");
+            isB("-(-2147483647) = 2147483647");
+            isB("2147483647 + 1L = 2147483648L");
+            isB("9223372036854775806L + 1L = 9223372036854775807L");
+            isB("(-9223372036854775807L - 1L).toString() = '-9223372036854775808'");
+            isB("(-9223372036854775807L).toString() = '-9223372036854775807'");
+            isB("(-2147483647 - 1) mod -1 = 0");
+            isB("(-9223372036854775807L - 1L) mod -1L = 0L");
+            isB("7 div -1 = -7");
+            isB("7 mod -1 = 0");
+            isB("7L div -1L = -7L");
+            isB("7L mod -1L = 0L");
         }
 
         [TestMethod]

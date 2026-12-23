@@ -124,13 +124,13 @@ public class Time : Any, IComparable, ICqlEquatable, ICqlOrderable
         };
         if (precision == DateTimePrecision.Second && millis % 1000 != 0) precision = DateTimePrecision.Fraction;
 
-        // Time is cyclic: wrap around midnight, and keep the date part of the input so that the result
-        // equals (and hashes like) the same time written directly.
+        // Time is cyclic: wrap around midnight. Rebuild on the same date Parse uses, so that the result
+        // equals (and hashes like) the same time written directly, and stays in the DateTimeOffset range.
         var ticksPerDay = TimeSpan.TicksPerDay;
         var ticks = (timeValue._value.TimeOfDay.Ticks + (long)millis * TimeSpan.TicksPerMillisecond) % ticksPerDay;
         if (ticks < 0) ticks += ticksPerDay;
 
-        var dto = timeValue._value.AddTicks(ticks - timeValue._value.TimeOfDay.Ticks);
+        var dto = new DateTimeOffset(2016, 1, 1, 0, 0, 0, timeValue._value.Offset).AddTicks(ticks);
         return FromDateTimeOffset(dto, precision, timeValue.HasOffset);
     }
 

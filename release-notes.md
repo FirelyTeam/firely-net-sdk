@@ -23,6 +23,10 @@
   A Date or Time plus or minus a FHIR Quantity element no longer throws a cast error, and `abs()` and unary minus
   on a quantity keep its unit system (so `(1 year).abs() = 1 year`).
   See issues [#3791](https://github.com/FirelyTeam/firely-net-sdk/issues/3791) and [#3755](https://github.com/FirelyTeam/firely-net-sdk/issues/3755).
+- Integer and Long `+`, `-`, `*`, `div` and unary `-` now return empty when the result overflows, as the FHIRPath spec
+  requires. Before, the result wrapped around (e.g. `2147483647 + 1` gave `-2147483648`), and the minimum value `div -1` threw.
+  `mod` with `-1` now returns `0` instead of throwing for the minimum value.
+  See issue [#3785](https://github.com/FirelyTeam/firely-net-sdk/issues/3785).
 - `abs()` on an Integer or Long now returns an Integer or Long instead of a Decimal. `abs()` of the minimum
   Integer or Long value returns empty. See issue [#3786](https://github.com/FirelyTeam/firely-net-sdk/issues/3786).
 - The `in` and `contains` operators now return empty instead of `false` when the item to look for is empty,
@@ -31,3 +35,4 @@
   `patient.Predicate("gender in ('male' | 'female')")` now returns true where it returned false.
   `IsBoolean(expr, false)` now returns false where it returned true; `IsTrue` is unchanged.
   See issue [#3741](https://github.com/FirelyTeam/firely-net-sdk/issues/3741).
+

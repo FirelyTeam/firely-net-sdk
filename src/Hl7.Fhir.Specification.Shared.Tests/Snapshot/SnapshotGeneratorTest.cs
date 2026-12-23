@@ -76,6 +76,41 @@ namespace Hl7.Fhir.Specification.Tests
             _testResolver = new CachedResolver(new MultiResolver(_standardFhirSource, _source));
         }
 
+        // #3798 Expanding a profile must not write to its base when the base has a correct snapshot,
+        // so a base shared through a resolver cache is only read.
+        [TestMethod]
+        public async Tasks.Task ExpandingAProfileOnlyReadsTheSnapshotOfItsBase()
+        {
+            var cache = new CachedResolver(_standardFhirSource);
+            var observation = await cache.FindStructureDefinitionAsync("http://hl7.org/fhir/StructureDefinition/Observation");
+            var bases = observation.Snapshot.Element.Select(e => e.Base).ToList();
+
+            var profile = new StructureDefinition
+            {
+                Url = "http://example.org/fhir/StructureDefinition/MyObservation",
+                Name = "MyObservation",
+                Status = PublicationStatus.Draft,
+                Kind = StructureDefinition.StructureDefinitionKind.Resource,
+                Abstract = false,
+                Type = "Observation",
+                BaseDefinition = "http://hl7.org/fhir/StructureDefinition/Observation",
+                Derivation = StructureDefinition.TypeDerivationRule.Constraint,
+                Differential = new StructureDefinition.DifferentialComponent
+                {
+                    Element = new List<ElementDefinition> { new("Observation.status") { Short = "Status" } }
+                }
+            };
+            var generator = new SnapshotGenerator(new MultiResolver(cache, new InMemoryResourceResolver(profile)), new SnapshotGeneratorSettings());
+
+            for (var i = 0; i < 2; i++)
+            {
+                await generator.UpdateAsync(profile);
+                generator.Outcome.Should().BeNull();
+                profile.HasSnapshot.Should().BeTrue();
+                observation.Snapshot.Element.Select(e => e.Base).Should().Equal(bases, ReferenceEquals);
+            }
+        }
+
         private StructureDefinition createStructureDefinition(string url, params ElementDefinition[] elements)
         {
             return new StructureDefinition
