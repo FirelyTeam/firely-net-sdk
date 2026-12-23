@@ -50,7 +50,7 @@ public static class FhirJsonConverterOptionsExtensions
             if (ti.Type.GetCustomAttribute<CdsHookElementAttribute>() is null) return;
 
             foreach (var p in ti.Properties)
-                p.Name = char.ToLower(p.Name.First()) + p.Name.Substring(1);
+                p.Name = char.ToLowerInvariant(p.Name.First()) + p.Name.Substring(1);
         }
     }
 

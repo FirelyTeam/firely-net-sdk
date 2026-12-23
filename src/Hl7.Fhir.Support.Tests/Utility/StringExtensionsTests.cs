@@ -2,6 +2,7 @@ using FluentAssertions;
 using Hl7.Fhir.Utility;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
+using System.Globalization;
 
 namespace Hl7.Fhir.Support.Tests
 {
@@ -42,5 +43,25 @@ namespace Hl7.Fhir.Support.Tests
         [DataRow("", "", true)]
         public void MatchesPrefixOnSpansBehavesLikeTheStringOverload(string text, string prefix, bool expected) =>
             text.AsSpan().MatchesPrefix(prefix.AsSpan()).Should().Be(expected);
+
+        [TestMethod]
+        [DataRow("en-US")]
+        [DataRow("tr-TR")] // upper case of "i" is "İ", lower case of "I" is "ı"
+        public void CapitalizeAndUncapitalizeDoNotDependOnTheCulture(string culture)
+        {
+            var current = CultureInfo.CurrentCulture;
+
+            try
+            {
+                CultureInfo.CurrentCulture = new CultureInfo(culture);
+
+                "integer".Capitalize().Should().Be("Integer");
+                "Integer".Uncapitalize().Should().Be("integer");
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = current;
+            }
+        }
     }
 }
