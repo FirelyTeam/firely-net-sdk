@@ -434,6 +434,21 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
             // do not propagate null values....
             Assert.AreEqual("", emptyPat.Scalar("name & gender"));
         }
+
+        // Verifies https://github.com/FirelyTeam/firely-net-sdk/issues/3739
+        [TestMethod]
+        public void PrimitivesWithAndWithoutExtensionAreDistinctAsOne()
+        {
+            var extended = new FhirString("a");
+            extended.AddExtension("http://example.org/ext", new FhirString("test"));
+
+            var patient = new Patient();
+            patient.Name.Add(new HumanName { GivenElement = [new FhirString("a"), extended, new FhirString("b")] });
+
+            Assert.AreEqual(2, patient.Scalar("Patient.name.given.distinct().count()"));
+            Assert.AreEqual(false, patient.Scalar("Patient.name.given.isDistinct()"));
+            Assert.AreEqual(2, patient.Scalar("(Patient.name.given | Patient.name.given).count()"));
+        }
     }
 
     [TestClass]

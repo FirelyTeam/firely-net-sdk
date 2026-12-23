@@ -103,12 +103,26 @@ namespace HL7.FhirPath.Tests
                     ("(1 | 2).distinct() = (2 | 1)", false, false),
                     ("(1 | 1).distinct() = 1", true, false),
                     ("(1.combine(1.combine(1))).distinct() = 1", true, false),
+                    // #3739: equal numbers of different types are one item
+                    ("(1 | 1.0).count() = 1", true, false),
+                    ("(1 | 1L).count() = 1", true, false),
+                    ("(1L | 1.00).count() = 1", true, false),
+                    ("(1.combine(1.0)).distinct().count() = 1", true, false),
+                    ("(1 | 1.0 | 2).count() = 2", true, false),
+                    ("(-1 | -1.0).count() = 1", true, false),
+                    ("(-5000000000L | -5000000000.0).count() = 1", true, false),
+                    ("((-1).combine(-1.0)).distinct().count() = 1", true, false),
+                    ("(1.0 = 1.000000001) and (1.0 | 1.000000001).count() = 1", true, false),
+                    ("(1.0 | 1.01).count() = 2", true, false),
 
                     // function isDistinct() : Boolean
                     ("{}.isDistinct()", true, false),
                     ("(2).isDistinct()", true, false),
                     ("(1 | 2).isDistinct()", true, false),
-                    ("(1.combine(1)).isDistinct()", false, false)
+                    ("(1.combine(1)).isDistinct()", false, false),
+                    ("(1.combine(1.0)).isDistinct()", false, false),
+                    ("(1.combine(1L)).isDistinct()", false, false),
+                    ("((-1).combine(-1.0)).isDistinct()", false, false)
                 }.Select(t => new object[] { t.expression, t.expected, t.invalid });
 
 
