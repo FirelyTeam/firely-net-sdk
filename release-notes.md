@@ -35,4 +35,10 @@
   treated as empty because its first item has no value, so `Patient.name.given = 'a'` with a value-less and a
   `'a'` given name now returns `false` instead of empty.
   See issue [#3743](https://github.com/FirelyTeam/firely-net-sdk/issues/3743).
+- `div` now returns a Decimal instead of a Long when either operand is a Decimal, as the FHIRPath specification
+  requires, such as `5.5 div 0.7` giving `7` as a Decimal. The result can no longer be used where an Integer is
+  required (indexer, `skip`, `take`, `round` precision), so `(1|2|3)[3.0 div 2]`, `take(5.0 div 2)`,
+  `skip(5.0 div 2)` and `round(5.0 div 2)` now throw, and `toInteger()`/`toLong()` on it return empty.
+  It returns empty instead of throwing when the quotient is outside the decimal range.
+  See issue [#3796](https://github.com/FirelyTeam/firely-net-sdk/issues/3796).
 
