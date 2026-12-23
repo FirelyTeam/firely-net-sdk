@@ -103,6 +103,18 @@ namespace HL7.FhirPath.Tests
                     ("(1 | 2).distinct() = (2 | 1)", false, false),
                     ("(1 | 1).distinct() = 1", true, false),
                     ("(1.combine(1.combine(1))).distinct() = 1", true, false),
+                    // #3760: quantities are deduplicated as = says
+                    ("(4 'g' | 4 'g' | 4.0 'g').count() = 1", true, false),
+                    ("(4 'g' | 5 'g').count() = 2", true, false),
+                    ("(1 'kg' | 1 'm').count() = 2", true, false),
+                    ("(1 'g' | 1.000000001 'g').count() = 1", true, false),
+                    ("(1 week | 1 'wk').count() = 1", true, false),
+                    ("(2 days | 2 'd' | 2 day).count() = 1", true, false),
+                    ("(1 year | 1 'a').count() = 2", true, false),
+                    ("(1 'g' | 1).count() = 2", true, false),
+                    ("((1 'g').combine(1 'g')).isDistinct()", false, false),
+                    ("((1 'g').combine(2 'g')).isDistinct()", true, false),
+                    ("(1 'g' | 2 'g').intersect(2 'g' | 3 'g') = 2 'g'", true, false),
 
                     // function isDistinct() : Boolean
                     ("{}.isDistinct()", true, false),
@@ -584,6 +596,29 @@ namespace HL7.FhirPath.Tests
             Assert.IsTrue(te.IsBoolean("system.endsWith('nl')", true));
             Assert.IsTrue(te.IsBoolean("system.endsWith(code.toString())", true));
             Assert.IsTrue(te.IsBoolean("system.endsWith('banana')", false));
+        }
+
+        // #3760: quantities that are not equal should not all share one hash, or hash-based set functions
+        // compare every quantity with every other one.
+        [TestMethod]
+        public void QuantityHashSplitsQuantitiesThatAreNotEqual()
+        {
+            var comparer = Hl7.FhirPath.Functions.EqualityOperators.TypedElementEqualityComparer;
+            int hash(Hl7.Fhir.ElementModel.Types.Quantity q) => comparer.GetHashCode(ElementNode.ForPrimitive(q));
+            int fhirHash(Quantity q) => comparer.GetHashCode(q.ToPocoNode());
+
+            var hashes = Enumerable.Range(0, 100).Select(i => hash(new(i, "mg"))).Distinct().Count();
+            hashes.Should().Be(100);
+            hash(new(1, "kg")).Should().NotBe(hash(new(1, "m")));
+
+            // Equal quantities still hash alike, also between a FHIR Quantity and a quantity literal
+            hash(new(4m, "g")).Should().Be(hash(new(4.000m, "g")));
+            hash(new(1m, "g")).Should().Be(hash(new(1.000000001m, "g")));
+            fhirHash(new Quantity(4m, "g")).Should().Be(hash(new(4m, "g")));
+
+            // .NET's own hash for the System type follows the same rule
+            new Hl7.Fhir.ElementModel.Types.Quantity(1m, "g").GetHashCode()
+                .Should().Be(new Hl7.Fhir.ElementModel.Types.Quantity(1.000000001m, "g").GetHashCode());
         }
 
         /// <summary>
