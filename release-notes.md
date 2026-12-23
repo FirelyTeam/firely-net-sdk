@@ -33,4 +33,10 @@
 - `distinct()`, `isDistinct()`, `union`/`|`, `intersect()` and `repeat()` now treat numbers that `=` calls equal as
   one item, such as `-1` and `-1.0`, or `1.0` and `1.000000001`. A primitive with extensions or an id is now one
   item with the same value without them. See issue [#3739](https://github.com/FirelyTeam/firely-net-sdk/issues/3739).
+- `div` now returns a Decimal instead of a Long when either operand is a Decimal, as the FHIRPath specification
+  requires, such as `5.5 div 0.7` giving `7` as a Decimal. The result can no longer be used where an Integer is
+  required (indexer, `skip`, `take`, `round` precision), so `(1|2|3)[3.0 div 2]`, `take(5.0 div 2)`,
+  `skip(5.0 div 2)` and `round(5.0 div 2)` now throw, and `toInteger()`/`toLong()` on it return empty.
+  It returns empty instead of throwing when the quotient is outside the decimal range.
+  See issue [#3796](https://github.com/FirelyTeam/firely-net-sdk/issues/3796).
 
