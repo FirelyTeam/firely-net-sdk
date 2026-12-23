@@ -30,4 +30,9 @@
   `patient.Predicate("gender in ('male' | 'female')")` now returns true where it returned false.
   `IsBoolean(expr, false)` now returns false where it returned true; `IsTrue` is unchanged.
   See issue [#3741](https://github.com/FirelyTeam/firely-net-sdk/issues/3741).
+- Operators and functions that return empty for an empty operand now only treat a primitive without a value
+  (e.g. one with only extensions) as empty when it is the single item. A collection of more items is no longer
+  treated as empty because its first item has no value, so `Patient.name.given = 'a'` with a value-less and a
+  `'a'` given name now returns `false` instead of empty.
+  See issue [#3743](https://github.com/FirelyTeam/firely-net-sdk/issues/3743).
 
