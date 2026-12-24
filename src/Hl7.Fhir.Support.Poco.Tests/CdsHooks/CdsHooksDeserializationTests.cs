@@ -3,6 +3,7 @@ using Hl7.Fhir.Model.CdsHooks;
 using Hl7.Fhir.Serialization;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Text.Json;
 
 namespace Hl7.Fhir.Support.Poco.Tests.CdsHooks;
@@ -71,6 +72,29 @@ public class CdsHooksDeserializationTests
         Assert.AreEqual("An example of a more advanced, precision medicine CDS Service", result.Services[2].Description);
         Assert.AreEqual("pgx-on-order-sign", result.Services[2].Id);
         Assert.AreEqual("Note: functionality of this CDS Service is degraded without access to a FHIR Restful API as part of CDS recommendation generation.", result.Services[2].UsageRequirements);
+    }
+
+    [TestMethod]
+    [DataRow("en-US")]
+    [DataRow("tr-TR")] // lower case of "I" is "ı"
+    [Experimental("ExperimentalApi")]
+    public void CdsHookPropertyNamesDoNotDependOnTheCulture(string culture)
+    {
+        var current = CultureInfo.CurrentCulture;
+
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo(culture);
+
+            var options = new JsonSerializerOptions().ForCdsHooks();
+            var result = JsonSerializer.Deserialize<Service>("""{ "id": "static-patient-greeter" }""", options);
+
+            Assert.AreEqual("static-patient-greeter", result!.Id);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = current;
+        }
     }
 
     [TestMethod]

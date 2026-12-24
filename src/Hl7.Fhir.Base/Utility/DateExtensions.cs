@@ -8,6 +8,7 @@
 
 using Hl7.Fhir.Serialization;
 using System;
+using System.Globalization;
 
 namespace Hl7.Fhir.Support
 {
@@ -20,7 +21,7 @@ namespace Hl7.Fhir.Support
         /// </summary>
         /// <param name="me">a Date time</param>
         /// <returns>The date part of the datetime as a string</returns>
-        public static string ToFhirDate(this System.DateTime me) => me.ToString("yyyy-MM-dd");
+        public static string ToFhirDate(this System.DateTime me) => me.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
         /// <summary>
         /// This function will return only the date part (as a string) of the Datetime parameter. 
@@ -29,7 +30,7 @@ namespace Hl7.Fhir.Support
         /// </summary>
         /// <param name="me">a Date time</param>
         /// <returns>if me is empty then return null otherwie return the date part of the datetime as a string</returns>
-        public static string ToFhirDate(this System.DateTime? me) => me.HasValue ? me.Value.ToString("yyyy-MM-dd") : null;
+        public static string ToFhirDate(this System.DateTime? me) => me.HasValue ? me.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null;
 
         /// <summary>
         /// Returns a FHIR datetime as a string
@@ -39,9 +40,9 @@ namespace Hl7.Fhir.Support
         /// <returns>Returns a FHIR datetime as a string</returns>
         public static string ToFhirDateTime(this System.DateTime me, TimeSpan offset) => ToFhirDateTime(new DateTimeOffset(me, offset));
 
-        public static string ToFhirDate(this System.DateTimeOffset me) => me.ToString("yyyy-MM-dd");
+        public static string ToFhirDate(this System.DateTimeOffset me) => me.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-        public static string ToFhirDate(this System.DateTimeOffset? me) => me.HasValue ? me.Value.ToString("yyyy-MM-dd") : null;
+        public static string ToFhirDate(this System.DateTimeOffset? me) => me.HasValue ? me.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null;
 
         public static string ToFhirDateTime(this System.DateTimeOffset me) => PrimitiveTypeConverter.ConvertTo<string>(me);
 
