@@ -12,7 +12,11 @@
 ## A primitive may be read by several threads at once
 
 - Several threads may read the same POCO instance at the same time. A primitive that parses its value on first read and keeps the result, such as `FhirDateTime`, `Date`, `Time`, `Instant`, `Code<T>`, `Integer64` and `Base64Binary`, must give every reader the right value, the first readers included.
-- Parse into a local and store the result once, in a `volatile` field. Do not clear or rewrite the cached value in the read path, and do not `lock (this)`. `FhirDateTime` shows the pattern, and its comments say why each part is needed.
+- What every such primitive guarantees: a reader never sees a half-written value, and never loses a value that another reader has stored. Parse into a local first, and never `lock (this)`.
+- Follow the pattern of the existing type that matches, and keep its comments, which say why each part is needed:
+  - **A reference to an object that does not change** (`FhirDateTime`, `Date`, `Time`, `Instant`): one `volatile` field, written once with the finished object.
+  - **A value type** (`Integer64`, `Code<T>`): the value in a plain field and a `volatile bool` flag beside it. Write the value before the flag, and read the flag before the value. A `long` or a nullable struct cannot be a `volatile` field.
+  - **Data that moves between two fields** (`Base64Binary`, which moves between the decoded bytes and the literal to save memory): a private lock object for the move. Do not remove that move, and do not add a read without the lock unless the comments there allow it.
 - `ConcurrentPrimitiveReadTests` in `src/Hl7.Fhir.Support.Poco.Tests` reads one instance from many threads. Add the type to it when you give a primitive a cached value.
 
 ## Release notes
