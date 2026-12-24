@@ -131,6 +131,9 @@ App_Data/*.mdf
 App_Data/*.ldf
 
 
+# BenchmarkDotNet results
+BenchmarkDotNet.Artifacts/
+
 #LightSwitch generated files
 GeneratedArtifacts/
 _Pvt_Extensions/
