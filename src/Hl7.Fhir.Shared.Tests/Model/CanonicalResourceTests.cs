@@ -15,6 +15,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 
 namespace Hl7.Fhir.Tests.Model
 {
@@ -59,17 +60,17 @@ namespace Hl7.Fhir.Tests.Model
             "TerminologyCapabilities", "TestScript", "ValueSet",
         ];
 
-        // R5: resources with structuredefinition-implements, except MedicationKnowledge, which has neither url
-        // nor version; whether it gets IConformanceResource is decided with the fhir-codegen change.
+        // R5: resources with structuredefinition-implements. This includes MedicationKnowledge, which has neither
+        // url nor version.
         private static readonly string[] R5_CANONICAL =
         [
             "ActivityDefinition", "ActorDefinition", "CapabilityStatement", "ChargeItemDefinition", "Citation",
             "CodeSystem", "CompartmentDefinition", "ConceptMap", "ConditionDefinition", "EventDefinition", "Evidence",
             "EvidenceReport", "EvidenceVariable", "ExampleScenario", "GraphDefinition", "ImplementationGuide",
-            "Library", "Measure", "MessageDefinition", "NamingSystem", "ObservationDefinition", "OperationDefinition",
-            "PlanDefinition", "Questionnaire", "Requirements", "SearchParameter", "SpecimenDefinition",
-            "StructureDefinition", "StructureMap", "SubscriptionTopic", "TerminologyCapabilities", "TestPlan",
-            "TestScript", "ValueSet",
+            "Library", "Measure", "MedicationKnowledge", "MessageDefinition", "NamingSystem", "ObservationDefinition",
+            "OperationDefinition", "PlanDefinition", "Questionnaire", "Requirements", "SearchParameter",
+            "SpecimenDefinition", "StructureDefinition", "StructureMap", "SubscriptionTopic", "TerminologyCapabilities",
+            "TestPlan", "TestScript", "ValueSet",
         ];
 
         private static string[] ExpectedCanonical => Inspector.FhirRelease switch
@@ -83,7 +84,8 @@ namespace Hl7.Fhir.Tests.Model
 
         // Canonical resources without a url element: setting IConformanceResource.Url throws for these.
         private static bool HasNoUrlElement(string name) =>
-            name == "NamingSystem" && Inspector.FhirRelease < FhirRelease.R5;
+            (name == "NamingSystem" && Inspector.FhirRelease < FhirRelease.R5) ||
+            (name == "MedicationKnowledge" && Inspector.FhirRelease >= FhirRelease.R5);
 
         private static IEnumerable<Type> ResourceTypes =>
             ModelInfo.FhirCsTypeToString.Keys.Where(t => typeof(Resource).IsAssignableFrom(t) && !t.IsAbstract);
@@ -188,7 +190,11 @@ namespace Hl7.Fhir.Tests.Model
                     var resource = Activator.CreateInstance(type)!;
                     var because = $"{name}.{elementName}";
 
-                    if (mapping.FindMappedElementByName(elementName) is not null)
+                    // the element must exist with the type of the interface member; an element of another type
+                    // (such as R5 MedicationKnowledge.name, which is a list) is incompatible and gets a stub as well
+                    var classElement = type.GetProperty(element.Name, BindingFlags.Public | BindingFlags.Instance);
+
+                    if (mapping.FindMappedElementByName(elementName) is not null && classElement?.PropertyType == element.PropertyType)
                     {
                         var value = sampleValue(member.Name);
                         member.SetValue(resource, value);

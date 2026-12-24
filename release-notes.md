@@ -3,8 +3,8 @@
 **Canonical resources**
 - All canonical resources now implement `IConformanceResource`, and those with a business `version` implement
   `IVersionableConformanceResource`. Added: STU3 ActivityDefinition, Measure, PlanDefinition and ServiceDefinition;
-  12 R4 and 13 R4B resources such as Measure, PlanDefinition and EventDefinition; and the 17 R5 resources that
-  only implemented `ICanonicalResource` (MedicationKnowledge excepted, as it has neither `url` nor `version`).
+  12 R4 and 13 R4B resources such as Measure, PlanDefinition and EventDefinition; and every R5 and R6 resource
+  that only implemented `ICanonicalResource`, including MedicationKnowledge, which has neither `url` nor `version`.
   STU3 DataElement and R6 NamingSystem are now `IVersionableConformanceResource`. As a result,
   `ModelInfo.IsConformanceResource` returns true for more types, and resolvers that index canonical resources
   through these interfaces, such as `InMemoryResourceResolver`, now find them by canonical url. Summary-based
@@ -13,6 +13,15 @@
   elements a resource does not have throw `NotImplementedException` when set; check
   `is IVersionableConformanceResource` before setting `Version`.
   See issue [#3761](https://github.com/FirelyTeam/firely-net-sdk/issues/3761).
+- For STU3, R4, R5 and R6 these declarations are now generated from the specification instead of maintained by
+  hand. R4B keeps its hand-written list. The members a resource does not have are now explicit interface
+  implementations, so the public placeholder properties for them are removed. This is a breaking change for STU3
+  `NamingSystem.Purpose`, which was a plain property that always returned `null`: code that uses it no longer
+  compiles, and should use `((IConformanceResource)namingSystem).Purpose` instead, which still returns `null`. The
+  other placeholders, such as STU3/R4 `ImplementationGuide.Purpose` and `NamingSystem.Experimental`, were marked
+  `[Obsolete]` as an error, so no compiling code can use them.
+- The R5 and R6 `ICanonicalResource` interface now derives from `IConformanceResource`. Code that implements
+  `ICanonicalResource` itself must now also implement the `IConformanceResource` members.
 
 **FHIRPath**
 - FHIRPath now parses long literals such as `1L`. A `ConstantExpression` with a `long` value, such as
