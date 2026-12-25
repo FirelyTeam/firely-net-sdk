@@ -9,6 +9,16 @@
 - All changes to generated classes must be made in the generator and then regenerated. The generator is the `CSharpFirely2` export language of the **fhir-codegen** project: https://github.com/FHIR/fhir-codegen, implemented in `src/Fhir.CodeGen.Lib/Language/Firely/` (main file `CSharpFirely2.cs`). Submit a pull request against that repository with the change; a Firely SDK maintainer must approve it.
 - If a fix in this repository needs a change in a generated file, do not patch the generated file in the same PR. Instead, open the fhir-codegen PR, link it from the SDK issue or PR, and regenerate the files here once it is merged. If the fix cannot wait, put the hand-written code in a non-generated partial class file of the same type instead of touching the `Generated/` directory.
 
+## FHIRPath engine
+
+The engine is in `src/Hl7.Fhir.Base/FhirPath`; its operators and most functions are registered in `Expressions/SymbolTableInit.cs`.
+
+- **The spec wins.** When the FHIRPath specification disagrees with a published conformance test or with the HL7 Java engine, follow the specification, also for R4. For example, Decimal `div` returns a Decimal as the spec says, although the Java engine returns an Integer. Mention the deviation in the PR.
+- **Arithmetic overflow must return empty.** A result outside the range of its type must be an empty collection, not an exception or a wrapped-around value. Use the `nullOnOverflow` helper in `SymbolTableInit.cs`, with `checked(...)` for `int` and `long`.
+- **Evaluate operator tests against a real focus.** With a null or empty focus, most operators return empty whatever their operands are, so even `1 + 1` is empty, and a test can pass or fail for the wrong reason. The `scalar(string)` helper in `BasicFunctionTests.cs` passes a null focus; use the overload that takes a `PocoNode`.
+- **Test operands as FHIR elements, not only as literals.** A FHIR element, such as a `Quantity` in `Observation.value`, needs an implicit cast that a literal does not, so overload resolution can pick a different overload. An expression that works with a literal can throw a cast error with an element.
+- **State in `release-notes.md` what a behavior change breaks for callers.** `Predicate()` treats empty as true and `IsTrue()` treats it as false, so an expression that now returns empty instead of `false` or an exception can make a `Predicate()` check pass.
+
 ## A primitive may be read by several threads at once
 
 - Several threads may read the same POCO instance at the same time. A primitive that parses its value on first read and keeps the result, such as `FhirDateTime`, `Date`, `Time`, `Instant`, `Code<T>`, `Integer64` and `Base64Binary`, must give every reader the right value, the first readers included.
