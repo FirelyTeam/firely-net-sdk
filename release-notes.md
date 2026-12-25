@@ -37,3 +37,20 @@
   It returns empty instead of throwing when the quotient is outside the decimal range.
   See issue [#3796](https://github.com/FirelyTeam/firely-net-sdk/issues/3796).
 
+**Terminology**
+- `ValueSetExpander` no longer changes the value sets it resolves through `ValueSetExpanderSettings.ValueSetSource`. Before,
+  it stored an expansion in an imported value set that had none, and a `compose.exclude` could remove nested codes from the
+  expansion of an imported value set. `ExpandAsync` still expands the value set you pass to it in place.
+  Callers will see this:
+  - An imported value set without an expansion is expanded again on each `ExpandAsync` call, instead of being reused from the
+    resolver's instance. To avoid that, let the resolver return value sets that are already expanded. An import with a
+    `compose` is still expanded again when the request asks for other designations than the settings.
+  - `ExpandAsync` sets `Expansion` once, when the expansion succeeds. When it fails, `Expansion` keeps the value it had,
+    where it was set to `null` before.
+  - Value sets that import each other by `url|version` now fail with a `TerminologyServiceException`. Before, this gave an
+    incomplete expansion, or a stack overflow when the request asked for other designations than the settings.
+
+  If you use `ValueSetExpander` directly, the resolver no longer has to copy value sets to protect them from the expander.
+  `LocalTerminologyService` still stores the expansion in the value set that a request asks for.
+  See issue [#3596](https://github.com/FirelyTeam/firely-net-sdk/issues/3596).
+
