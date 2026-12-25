@@ -258,6 +258,9 @@ namespace Hl7.Fhir.Specification.Shared.Tests.Terminology
 
             codes(importer.Expansion.Contains).Should().Equal("code1", "code2a", "code2b", "code3");
             importer.Expansion.Total.Should().Be(6);
+            all.HasExpansion.Should().BeFalse("the expander does not store an expansion in an imported value set");
+
+            await expander(resolver).ExpandAsync(all);
             allCodes(all.Expansion.Contains).Should().Contain("code2", "the imported value set keeps its own, unfiltered expansion");
         }
 
