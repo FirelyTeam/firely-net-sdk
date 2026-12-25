@@ -41,4 +41,8 @@
   `skip(5.0 div 2)` and `round(5.0 div 2)` now throw, and `toInteger()`/`toLong()` on it return empty.
   It returns empty instead of throwing when the quotient is outside the decimal range.
   See issue [#3796](https://github.com/FirelyTeam/firely-net-sdk/issues/3796).
+- `distinct()`, `isDistinct()`, `union`/`|` and `intersect()` no longer compare every quantity with every other
+  one: quantities are now hashed on the unit and value that `=` compares, instead of one shared hash.
+  `distinct()` over 10,000 FHIR Quantities goes from about 9.9 s to about 4 ms. `Quantity.GetHashCode()` now
+  follows the same rule. Results are unchanged. See issue [#3760](https://github.com/FirelyTeam/firely-net-sdk/issues/3760).
 
