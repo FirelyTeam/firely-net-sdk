@@ -199,5 +199,31 @@ namespace Hl7.Fhir.ElementModel.Tests
         {
             P.Time.TryParse(input, out _).Should().Be(valid);
         }
+
+        // Verifies https://github.com/FirelyTeam/firely-net-sdk/issues/3823
+        [TestMethod]
+        [DataRow("10:00:00.1234", "10:00:00.1235")]
+        [DataRow("10:00:00.1234Z", "12:00:00.1239+02:00")]
+        [DataRow("10:00:00", "10:00:00.0009")]
+        public void EqualTimesHaveEqualHashCodes(string left, string right)
+        {
+            var l = P.Time.Parse(left);
+            var r = P.Time.Parse(right);
+
+            l.Equals(r).Should().BeTrue();
+            l.GetHashCode().Should().Be(r.GetHashCode());
+        }
+
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void HashCodeIgnoresTheDateOfATime(bool includeOffset)
+        {
+            var l = P.Time.FromDateTimeOffset(new DateTimeOffset(1, 1, 1, 5, 0, 0, TimeSpan.FromHours(2)), includeOffset: includeOffset);
+            var r = P.Time.FromDateTimeOffset(new DateTimeOffset(9999, 12, 31, 5, 0, 0, TimeSpan.FromHours(2)), includeOffset: includeOffset);
+
+            l.Equals(r).Should().BeTrue();
+            l.GetHashCode().Should().Be(r.GetHashCode());
+        }
     }
 }

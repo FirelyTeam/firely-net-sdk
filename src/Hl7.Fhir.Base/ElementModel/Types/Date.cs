@@ -277,7 +277,7 @@ public class Date : Any, IComparable, ICqlEquatable, ICqlOrderable
     public static bool operator >(Date a, Date b) => a.CompareTo(b) > 0;
     public static bool operator >=(Date a, Date b) => a.CompareTo(b) >= 0;
 
-    public override int GetHashCode() => _value.GetHashCode();
+    public override int GetHashCode() => DateTime.GetDateTimePartsHashCode(_value);
     public override string ToString() => OriginalParsedString ?? DateTime.ToStringWithPrecision(_value, Precision, HasOffset);
 
     public static implicit operator string(Date d) => d.ToString();

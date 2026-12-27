@@ -244,17 +244,14 @@ public class Time : Any, IComparable, ICqlEquatable, ICqlOrderable
 
         return result is not null;
 
-        int? compareWith(Time p)
-        {
-            // Since the day part is not relevant, normalize this to a random date
-            // before comparing (since the CompareDateTimeParts() WILL compare the dates when
-            // we have time precision.
-            var left = ToDateTimeOffset(1972, 11, 30, TimeSpan.Zero);
-            var right = p.ToDateTimeOffset(1972, 11, 30, TimeSpan.Zero);
-
-            return DateTime.TryCompareDateTimeParts(left, Precision, HasOffset, right, p.Precision, p.HasOffset);
-        }
+        int? compareWith(Time p) => DateTime.TryCompareDateTimeParts(
+            toComparableDateTimeOffset(), Precision, HasOffset,
+            p.toComparableDateTimeOffset(), p.Precision, p.HasOffset);
     }
+
+    // Since the day part is not relevant, normalize this to a random date before comparing or hashing
+    // (since TryCompareDateTimeParts() WILL compare the dates when we have time precision).
+    private DateTimeOffset toComparableDateTimeOffset() => ToDateTimeOffset(1972, 11, 30, TimeSpan.Zero);
 
     public static bool operator <(Time a, Time b) => a.CompareTo(b) < 0;
     public static bool operator <=(Time a, Time b) => a.CompareTo(b) <= 0;
@@ -262,7 +259,7 @@ public class Time : Any, IComparable, ICqlEquatable, ICqlOrderable
     public static bool operator >=(Time a, Time b) => a.CompareTo(b) >= 0;
 
 
-    public override int GetHashCode() => _value.GetHashCode();
+    public override int GetHashCode() => DateTime.GetDateTimePartsHashCode(toComparableDateTimeOffset());
     public override string ToString()
     {
         if (_originalParsedString is not null) return _originalParsedString;

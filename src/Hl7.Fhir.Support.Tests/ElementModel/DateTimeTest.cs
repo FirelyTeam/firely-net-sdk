@@ -245,5 +245,33 @@ namespace Hl7.Fhir.ElementModel.Tests
         {
             P.DateTime.TryParse(input, out _).Should().Be(valid);
         }
+
+        // Verifies https://github.com/FirelyTeam/firely-net-sdk/issues/3823
+        [TestMethod]
+        [DataRow("2020-01-01T10:00:00.1234Z", "2020-01-01T10:00:00.1235Z")]
+        [DataRow("2020-01-01T10:00:00.1234Z", "2020-01-01T12:00:00.1239+02:00")]
+        [DataRow("2020-01-01T10:00:00Z", "2020-01-01T10:00:00.0009Z")]
+        [DataRow("2020-01-01T10:00:00.1234", "2020-01-01T10:00:00.1235")]
+        public void EqualDateTimesHaveEqualHashCodes(string left, string right)
+        {
+            var l = P.DateTime.Parse(left);
+            var r = P.DateTime.Parse(right);
+
+            l.Equals(r).Should().BeTrue();
+            l.GetHashCode().Should().Be(r.GetHashCode());
+        }
+
+        // FHIRPath converts a date to a dateTime before comparing them, so set functions need them to hash alike.
+        [TestMethod]
+        [DataRow("2020")]
+        [DataRow("2020-01")]
+        [DataRow("2020-01-01")]
+        [DataRow("2020-01-01+02:00")]
+        public void DateHashesLikeTheSameDateTime(string date)
+        {
+            var d = P.Date.Parse(date);
+
+            d.GetHashCode().Should().Be(d.ToDateTime().GetHashCode());
+        }
     }
 }

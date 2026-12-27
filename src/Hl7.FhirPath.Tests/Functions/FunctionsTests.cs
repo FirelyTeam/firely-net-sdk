@@ -103,12 +103,29 @@ namespace HL7.FhirPath.Tests
                     ("(1 | 2).distinct() = (2 | 1)", false, false),
                     ("(1 | 1).distinct() = 1", true, false),
                     ("(1.combine(1.combine(1))).distinct() = 1", true, false),
+                    // #3823: digits below a millisecond do not count, as for =
+                    ("@T10:00:00.1234 = @T10:00:00.1235", true, false),
+                    ("(@T10:00:00.1234 | @T10:00:00.1235).count() = 1", true, false),
+                    ("@T10:00:00.1234.combine(@T10:00:00.1235).distinct().count() = 1", true, false),
+                    ("(@T10:00:00.1234 | @T11:00:00).intersect(@T10:00:00.1235).count() = 1", true, false),
+                    ("(@T10:00:00.123 | @T10:00:00.124).count() = 2", true, false),
+                    ("@2020-01-01T10:00:00.1234Z = @2020-01-01T10:00:00.1235Z", true, false),
+                    ("(@2020-01-01T10:00:00.1234Z | @2020-01-01T10:00:00.1235Z).count() = 1", true, false),
+                    ("(@2020-01-01T10:00:00.1234Z | @2020-01-01T12:00:00.1235+02:00).count() = 1", true, false),
+                    ("@2020-01-01T10:00:00.1234Z.combine(@2020-01-01T10:00:00.1235Z).distinct().count() = 1", true, false),
+                    ("(@2020-01-01T10:00:00.123Z | @2020-01-01T10:00:00.124Z).count() = 2", true, false),
+                    ("(@2020-01-01T10:00:00Z | @2020-01-01T10:00:00.0001Z).count() = 1", true, false),
+                    ("(@2020-01-01 | @2020-01-01.toDateTime()).count() = 1", true, false),
+                    // #3823: the date stored with a time does not count either
+                    ("timeOfDay().select(($this | ($this + 0 seconds)).count()) = 1", true, false),
 
                     // function isDistinct() : Boolean
                     ("{}.isDistinct()", true, false),
                     ("(2).isDistinct()", true, false),
                     ("(1 | 2).isDistinct()", true, false),
-                    ("(1.combine(1)).isDistinct()", false, false)
+                    ("(1.combine(1)).isDistinct()", false, false),
+                    ("@T10:00:00.1234.combine(@T10:00:00.1235).isDistinct()", false, false),
+                    ("@2020-01-01T10:00:00.1234Z.combine(@2020-01-01T10:00:00.1235Z).isDistinct()", false, false)
                 }.Select(t => new object[] { t.expression, t.expected, t.invalid });
 
 
