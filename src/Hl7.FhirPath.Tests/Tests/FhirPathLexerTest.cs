@@ -342,6 +342,29 @@ namespace Hl7.FhirPath.Tests
             AssertParser.FailsMatch(parser, "a0");
             AssertParser.FailsMatch(parser, "0.1");
             AssertParser.FailsMatch(parser, "-3");      // use unary '-' operator to make negative
+
+            // Only ASCII digits are allowed (#3787)
+            AssertParser.FailsMatch(parser, "\u0663");  // Arabic-Indic digit three
+            AssertParser.FailsMatch(parser, "\u00B2");  // superscript two
+            AssertParser.FailsMatch(parser, "\uFF13");  // full-width digit three
+            AssertParser.FailsMatch(parser, "1\u0663");
+        }
+
+        [TestMethod]
+        public void FhirPath_Lex_Long()
+        {
+            var parser = Lexer.LongNumber.End();
+
+            AssertParser.SucceedsMatch(parser, "0L", 0L);
+            AssertParser.SucceedsMatch(parser, "45L", 45L);
+            AssertParser.SucceedsMatch(parser, "9223372036854775807L", long.MaxValue);
+
+            AssertParser.FailsMatch(parser, "");
+            AssertParser.FailsMatch(parser, "45");
+            AssertParser.FailsMatch(parser, "45l");     // the spec only allows an upper case 'L'
+            AssertParser.FailsMatch(parser, "45 L");
+            AssertParser.FailsMatch(parser, "4.5L");
+            AssertParser.FailsMatch(parser, "-5L");     // use unary '-' operator to make negative
         }
 
         [TestMethod]
@@ -363,6 +386,10 @@ namespace Hl7.FhirPath.Tests
             AssertParser.FailsMatch(parser, "0d");
             AssertParser.FailsMatch(parser, "0x0");
             AssertParser.FailsMatch(parser, "0.314+E01");
+
+            // Only ASCII digits are allowed (#3787)
+            AssertParser.FailsMatch(parser, "\u0663.1");
+            AssertParser.FailsMatch(parser, "1.\u0663");
         }
 
         [TestMethod]
