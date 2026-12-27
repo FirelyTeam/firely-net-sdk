@@ -71,6 +71,7 @@ public static class SymbolTableInit
         t.AddForItems("children", (IEnumerable<PocoNode> f) => f.SelectMany(node => node.Children().SelectMany(n => n)));
         t.AddForItems("descendants", (IEnumerable<PocoNode> f) => f.Descendants());
 
+        // Operators that work on the values of their operands. Equality and comparison use null propagation, equivalence does not
         t.Add("binary.=", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b) => a.IsEqualTo(b), doNullProp: true);
         t.Add("binary.!=", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b) => !a.IsEqualTo(b), doNullProp: true);
         t.Add("binary.~", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b) => a.IsEquivalentTo(b), doNullProp: false);

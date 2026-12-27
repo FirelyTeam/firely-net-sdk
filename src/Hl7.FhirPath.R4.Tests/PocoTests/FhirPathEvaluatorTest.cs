@@ -520,27 +520,23 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
             Assert.AreEqual(expected, patientWithValuelessGivenName().Scalar(expression));
 
         [TestMethod]
-        [DataRow("children()")]
-        [DataRow("descendants()")]
-        [DataRow("first()")]
-        [DataRow("last()")]
-        [DataRow("single()")]
-        [DataRow("tail()")]
-        [DataRow("skip(0)")]
-        [DataRow("take(1)")]
-        [DataRow("ofType(string)")]
-        [DataRow("as(string)")]
-        [DataRow("is(string)")]
-        [DataRow("extension('http://example.org/ext')")]
-        public void NodeFunctionsGiveEmptyWithoutItems(string function)
-        {
-            var patient = patientWithValuelessGivenName();
-
-            Assert.AreEqual(0, patient.Select($"Patient.contact.name.given.{function}").Count());
-            Assert.AreEqual(0, patient.Select("Patient.contact.name.given is string").Count());
-            Assert.AreEqual(0, patient.Select("Patient.contact.name.given as string").Count());
-            Assert.AreEqual(0, patient.Select("Patient.contact.name.given[0]").Count());
-        }
+        [DataRow(".children()")]
+        [DataRow(".descendants()")]
+        [DataRow(".first()")]
+        [DataRow(".last()")]
+        [DataRow(".single()")]
+        [DataRow(".tail()")]
+        [DataRow(".skip(0)")]
+        [DataRow(".take(1)")]
+        [DataRow(".ofType(string)")]
+        [DataRow(".as(string)")]
+        [DataRow(".is(string)")]
+        [DataRow(".extension('http://example.org/ext')")]
+        [DataRow("[0]")]
+        [DataRow(" is string")]
+        [DataRow(" as string")]
+        public void NodeFunctionsGiveEmptyWithoutItems(string function) =>
+            Assert.AreEqual(0, patientWithValuelessGivenName().Select($"Patient.contact.name.given{function}").Count());
 
         [TestMethod]
         public void SingleAndIsStillNeedASingleItem()
@@ -551,6 +547,7 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
             Assert.ThrowsExactly<InvalidOperationException>(() => patient.Scalar("Patient.name.given.single()"));
             Assert.ThrowsExactly<InvalidOperationException>(() => patient.Scalar("Patient.name.given is string"));
             Assert.ThrowsExactly<InvalidOperationException>(() => patient.Scalar("Patient.name.given.is(string)"));
+            Assert.ThrowsExactly<InvalidOperationException>(() => patient.Scalar("Patient.name.given.select((1 | 2) is Integer)"));
         }
     }
 

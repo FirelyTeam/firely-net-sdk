@@ -47,7 +47,8 @@
   Callers will see this: `Predicate()` treats an empty result as true, so for such a name
   `patient.Predicate("Patient.name.given.first().empty()")` and `patient.Predicate("Patient.name.given is boolean")`
   now return false where they returned true, and `IsTrue("Patient.name.given is string")` now returns true.
-  An `is` or `as` operator is now also evaluated when the input of the expression is empty or has no value.
+  An `is` or `as` operator is now also evaluated when the input of the expression (or `$this`) is empty or has no
+  value, so `(1 | 2) is Integer` now throws there too instead of returning empty, as `is` needs a single item.
   See issue [#3821](https://github.com/FirelyTeam/firely-net-sdk/issues/3821).
 - `div` now returns a Decimal instead of a Long when either operand is a Decimal, as the FHIRPath specification
   requires, such as `5.5 div 0.7` giving `7` as a Decimal. The result can no longer be used where an Integer is
