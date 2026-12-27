@@ -58,4 +58,11 @@
   a Quantity. For a Quantity with a value and a comparator, such as `<5 mg`, they still throw, as CQL does, now with
   a message that names the comparator. Use `where(comparator.empty())` to leave such quantities out.
   See issue [#3834](https://github.com/FirelyTeam/firely-net-sdk/issues/3834).
+- `+`, `-`, unary `+` and `-`, and `abs()` now return empty for a FHIR Quantity without a value, instead of throwing,
+  also when such a Quantity is added to a Date, DateTime or Time. One such Quantity also makes a sum with
+  `aggregate($this + $total, 0 'mg')` empty. As `Predicate()` treats empty as true, `Predicate("value + 1 'mg' = 2 'mg'")`
+  now returns true for such a Quantity. `comparable()` returns `false` for it, and empty for an empty input or argument,
+  where it threw or returned `true`. A Quantity with a value and a comparator still throws. A custom function with a
+  `System.Quantity` parameter now gets null for a FHIR Quantity without a value, where the call threw before.
+  See issue [#3841](https://github.com/FirelyTeam/firely-net-sdk/issues/3841).
 

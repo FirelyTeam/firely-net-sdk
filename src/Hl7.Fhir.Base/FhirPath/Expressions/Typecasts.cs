@@ -34,7 +34,8 @@ namespace Hl7.FhirPath.Expressions
             {
                 if (element is {Poco: Quantity})
                 {
-                    // Need to downcast from a FHIR Quantity to a System.Quantity
+                    // Need to downcast from a FHIR Quantity to a System.Quantity. Without a value there is no
+                    // System.Quantity, so the result is null, as in the CQL conversion (FHIRHelpers.ToQuantity).
                     return ParseQuantity(element);
                 }
                 else
@@ -47,7 +48,7 @@ namespace Hl7.FhirPath.Expressions
 
         internal static P.Quantity ParseQuantity(PocoNode qe)
         {
-            return (qe.Poco as Quantity)?.ToSystemQuantity();
+            return qe.Poco is Quantity { Value: not null } quantity ? quantity.ToSystemQuantity() : null;
         }
 
         private static Cast getImplicitCast(object f, Type to)
