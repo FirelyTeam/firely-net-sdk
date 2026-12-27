@@ -106,6 +106,26 @@ namespace Hl7.Fhir.Specification.Tests
         }
 
         [TestMethod]
+        public async Tasks.Task WalkOfTypeKeepsFixedValue()
+        {
+            // See https://github.com/FirelyTeam/firely-net-sdk/issues/3810
+            var sd = (StructureDefinition)(await _source.FindStructureDefinitionForCoreTypeAsync(FHIRAllTypes.Observation)).DeepCopy();
+            var value = sd.Snapshot.Element.Single(e => e.Path == "Observation.component.value[x]");
+            value.Type = new() { new ElementDefinition.TypeRefComponent { Code = "boolean" } };
+            value.Fixed = new FhirBoolean(true);
+
+            var walker = new StructureDefinitionWalker(sd, _source);
+            var elem = walker.Walk("component.value.ofType(boolean)").Single();
+            Assert.AreEqual("Observation.component.value[x]", elem.Current.Path);
+            Assert.IsTrue(new FhirBoolean(true).Matches(elem.Current.Current.Fixed));
+
+            // Without a fixed value or pattern, we still walk into the type
+            value.Fixed = null;
+            elem = walker.Walk("component.value.ofType(boolean)").Single();
+            Assert.AreEqual("boolean", elem.Current.Path);
+        }
+
+        [TestMethod]
         public async Tasks.Task WalkToExtensionSingleChoice()
         {
             var sd = await _source.FindStructureDefinitionForCoreTypeAsync(FHIRAllTypes.Observation);

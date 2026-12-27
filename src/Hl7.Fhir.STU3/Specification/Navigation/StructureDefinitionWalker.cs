@@ -184,6 +184,14 @@ namespace Hl7.Fhir.Specification
         /// type code, but multiple different profiles.</remarks>
         public IEnumerable<StructureDefinitionWalker> OfType(string type)
         {
+            // An element already constrained to only this type that fixes a value or pattern itself would lose
+            // that value when expanded into the definition of its type, so we stay on the element instead.
+            // See https://github.com/FirelyTeam/firely-net-sdk/issues/3810.
+            if (!Current.HasChildren && !Current.Current.IsRootElement()
+                && (Current.Current.Fixed ?? Current.Current.Pattern)?.TypeName == type
+                && Current.Current.Type.Count > 0 && Current.Current.Type.All(t => t.Code == type))
+                return new[] { this };
+
             var expanded = Expand();
 
             return expanded.Where(w => typeCanonical(w.Current) == type);
