@@ -317,15 +317,10 @@ public class DateTime : Any, IComparable, ICqlEquatable, ICqlOrderable
         if (dateTimeValue.Precision >= DateTimePrecision.Second)
             return Parse(formatWithSecondsOrFraction(dto, dateTimeValue));
 
-        var originalRepresentation = dateTimeValue.ToString();
-
-        var resultRepresentation = dto.ToString(FMT_FULL, CultureInfo.InvariantCulture);
-
-        // need to trim appropriately.
-        if (resultRepresentation.Length > originalRepresentation.Length)
-            resultRepresentation = resultRepresentation.Substring(0, originalRepresentation.Length);
-
-        return Parse(resultRepresentation);
+        // Format at the input's precision (and offset, if any). Cutting the full representation
+        // to the length of the input does not work when the input has an offset, since the
+        // offset then sits where the full representation has the seconds.
+        return Parse(ToStringWithPrecision(dto, dateTimeValue.Precision, dateTimeValue.HasOffset));
     }
 
     /// <summary>
