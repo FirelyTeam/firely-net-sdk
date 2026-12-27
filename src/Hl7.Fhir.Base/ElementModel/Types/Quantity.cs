@@ -172,9 +172,9 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
         other is Quantity q && TryEquals(q, comparisonType, out var result) && result.Value;
 
     /// <summary>
-    /// Compares two quantities according to CQL equivalence rules.
+    /// Determines whether two quantities have comparable units and exactly the same value.
     /// </summary>
-    /// <remarks>For time-valued quantities, the comparison of
+    /// <remarks>The values are never rounded, unlike in CQL equivalence, see <see cref="ICqlEquatable.IsEquivalentTo"/>. For time-valued quantities, the comparison of
     /// calendar durations and definite quantity durations above seconds is determined by the <paramref name="comparisonType"/></remarks>
     public bool TryEquals(Any other, QuantityComparison comparisonType, [NotNullWhen(true)] out bool? result)
     {

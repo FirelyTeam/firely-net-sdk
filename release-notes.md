@@ -50,7 +50,8 @@
   follows the same rule. Results are unchanged. See issue [#3760](https://github.com/FirelyTeam/firely-net-sdk/issues/3760).
 - Decimals and quantities are now compared at full precision by `=`, `!=`, `<`, `<=`, `>` and `>=`, instead of rounded
   to 8 decimal places: `0.000000001 = 0.000000004` is now false. A calculated value that differs from the expected one
-  only after the 8th decimal is no longer equal, so `1.0 / 3 * 3 = 1` is now false; use `~` or `round()` for these.
-  `~` on two quantities with the same unit now rounds the values to the least precise one, as it does for decimals, so
-  `1 'g' ~ 1.01 'g'` is now true. The `Decimal` and `Quantity` types in `Hl7.Fhir.ElementModel.Types` follow the same
-  rules. See issue [#3757](https://github.com/FirelyTeam/firely-net-sdk/issues/3757).
+  only after the 8th decimal is no longer equal, so `1.0 / 3 * 3 = 1` and `3.0.sqrt().power(2) = 3` are now false; use
+  `~` or `round()` for these. `~` and `!~` on two quantities with the same (or an equivalent) unit now round the
+  values to the least precise one, as it does for decimals, so `1 'g' ~ 1.01 'g'` is now true. The `Decimal` and
+  `Quantity` types in `Hl7.Fhir.ElementModel.Types` follow the same rules. See issue
+  [#3757](https://github.com/FirelyTeam/firely-net-sdk/issues/3757).

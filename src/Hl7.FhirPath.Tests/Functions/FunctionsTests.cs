@@ -664,6 +664,7 @@ namespace HL7.FhirPath.Tests
         [DataRow("1 'g' ~ 1.01 'g'", true)]
         [DataRow("1.0 'g' ~ 1.1 'g'", true)]
         [DataRow("1.1 'g' ~ 1.2 'g'", false)]
+        [DataRow("1 'g' !~ 1.01 'g'", false)]
         [DataRow("1 year ~ 1.01 'a'", true)]
         [DataRow("1 'g' ~ 1 'm'", false)]
         [DataRow("(0.000000001 | 0.000000004).count() = 2", true)]
@@ -672,6 +673,15 @@ namespace HL7.FhirPath.Tests
         [DataRow("(0.000000001 'g' | 0.00000000100 'g').count() = 1", true)]
         public void ComparesDecimalsAndQuantitiesAtFullPrecision(string expression, bool expected) =>
             ElementNode.ForPrimitive(true).Scalar(expression).Should().Be(expected);
+
+        [TestMethod]
+        [DataRow("$this = 1.400000001 'g'", false)]
+        [DataRow("$this < 1.400000001 'g'", true)]
+        [DataRow("$this ~ 1.400000001 'g'", true)]
+        [DataRow("($this | 1.400000001 'g').count() = 2", true)]
+        [DataRow("($this | 1.40 'g').count() = 1", true)]
+        public void ComparesFhirQuantitiesAtFullPrecision(string expression, bool expected) =>
+            new Quantity(1.4m, "g").ToPocoNode().Scalar(expression).Should().Be(expected);
 
         /// <summary>
         /// Tests issue https://github.com/FirelyTeam/firely-net-sdk/issues/2018
