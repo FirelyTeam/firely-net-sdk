@@ -71,9 +71,10 @@ public static class SymbolTableInit
         t.AddForItems("children", (IEnumerable<PocoNode> f) => f.SelectMany(node => node.Children().SelectMany(n => n)));
         t.AddForItems("descendants", (IEnumerable<PocoNode> f) => f.Descendants());
 
-        // Operators that work on the values of their operands. Equality and comparison use null propagation, equivalence does not
-        t.Add("binary.=", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b) => a.IsEqualTo(b), doNullProp: true);
-        t.Add("binary.!=", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b) => !a.IsEqualTo(b), doNullProp: true);
+        // Equality gives empty only for an operand without items. A primitive without a value (e.g. one with only
+        // extensions) is an item, so it is compared: it is not equal to a value. Equivalence never gives empty.
+        t.Add("binary.=", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b) => equalityOperator(a, b));
+        t.Add("binary.!=", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b) => !equalityOperator(a, b));
         t.Add("binary.~", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b) => a.IsEquivalentTo(b), doNullProp: false);
         t.Add("binary.!~", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b) => !a.IsEquivalentTo(b), doNullProp: false);
 
@@ -274,6 +275,19 @@ public static class SymbolTableInit
 
             return result;
         });
+    }
+
+    // The = operator (and != is its negation). Two primitives without a value are compared by their extensions and
+    // id, as for a complex type. The Java engine ignores those: it treats any two value-less primitives as equal.
+    private static bool? equalityOperator(IEnumerable<PocoNode> left, IEnumerable<PocoNode> right)
+    {
+        if (!left.Any() || !right.Any()) return null;
+        if (isSingleValueless(left) != isSingleValueless(right)) return false;
+
+        return left.IsEqualTo(right);
+
+        static bool isSingleValueless(IEnumerable<PocoNode> items) =>
+            items.First() is PrimitiveNode { Value: null } && !items.Skip(1).Any();
     }
 
     // FHIRPath: operations that cause arithmetic overflow or underflow result in empty.

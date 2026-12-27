@@ -57,6 +57,19 @@
   An `is` or `as` operator is now also evaluated when the input of the expression (or `$this`) is empty or has no
   value, so `(1 | 2) is Integer` now throws there too instead of returning empty, as `is` needs a single item.
   See issue [#3821](https://github.com/FirelyTeam/firely-net-sdk/issues/3821).
+- **Breaking:** `=` and `!=` no longer return empty for a primitive without a value (e.g. one with only a
+  data-absent-reason extension). Compared to a value, `=` gives `false` and `!=` gives `true`. Two primitives without
+  a value are compared by their extensions and id. An operand without items still gives empty.
+  **This can change the outcome of existing invariants** on such elements:
+  - `Predicate()` treats an empty result as true, so an invariant like `code.exists() implies system = %ucum` now
+    fails where it passed. In R4 core this affects `age-1`, `bdl-1`, `bdl-2`, `cpb-3`, `drt-1`, `grp-1`, `msq-3`,
+    `opd-2`, `que-5`, `sdf-8` and `sdf-11`, among others.
+  - `IsTrue("status != 'x'")` now returns true where it returned false, and `where(status != 'x')` now includes
+    the item.
+
+  Both operators are now also evaluated when the input of the expression (or `$this`) is empty or has no value, so
+  `1 = 1` gives `true` there instead of empty.
+  See issue [#3742](https://github.com/FirelyTeam/firely-net-sdk/issues/3742).
 - `div` now returns a Decimal instead of a Long when either operand is a Decimal, as the FHIRPath specification
   requires, such as `5.5 div 0.7` giving `7` as a Decimal. The result can no longer be used where an Integer is
   required (indexer, `skip`, `take`, `round` precision), so `(1|2|3)[3.0 div 2]`, `take(5.0 div 2)`,

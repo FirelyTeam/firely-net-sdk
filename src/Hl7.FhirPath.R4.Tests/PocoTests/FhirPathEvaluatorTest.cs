@@ -445,8 +445,8 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
             // A single primitive without a value is treated as empty
             var single = new Patient();
             single.Name.Add(new HumanName { GivenElement = [valueless] });
-            Assert.IsNull(single.Scalar("Patient.name.given = 'a'"));
-            Assert.IsNull(single.Scalar("'a' = Patient.name.given"));
+            Assert.IsNull(single.Scalar("Patient.name.given > 'a'"));
+            Assert.IsNull(single.Scalar("'a' > Patient.name.given"));
 
             // A collection of more than one item is not, even when its first item has no value
             var two = new Patient();
@@ -520,6 +520,117 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
         [DataRow("Patient.name.given > 'a'", null)]
         public void TypeOperatorsAndIndexerKeepASingleValuelessPrimitive(string expression, bool? expected) =>
             Assert.AreEqual(expected, patientWithValuelessGivenName().Scalar(expression));
+
+        // Verifies https://github.com/FirelyTeam/firely-net-sdk/issues/3742
+        [TestMethod]
+        [DataRow("Patient.name.given", "'a'")]
+        [DataRow("Patient.name.given", "1")]
+        [DataRow("Patient.name.given", "1 'mg'")]
+        [DataRow("Patient.name.given", "Patient.name.family")]
+        [DataRow("Patient.name.given", "Patient.contact.name")] // a complex type
+        [DataRow("Patient.name.given", "('a' | 'b')")]
+        [DataRow("Patient.active", "true")]
+        [DataRow("Patient.active", "false")]
+        [DataRow("Patient.gender", "'male'")]
+        [DataRow("Patient.birthDate", "@2020-01-01")]
+        [DataRow("Patient.birthDate", "@2020")]
+        [DataRow("Patient.deceased", "@2020-01-01T10:00:00Z")]
+        [DataRow("Patient.multipleBirth", "1")]
+        [DataRow("Patient.extension.value", "1.0")]
+        public void ValuelessPrimitiveIsNotEqualToAValue(string valueless, string other)
+        {
+            static T withoutValue<T>(T primitive) where T : PrimitiveType
+            {
+                primitive.AddExtension("http://example.org/ext", new FhirString("test"));
+                return primitive;
+            }
+
+            var patient = new Patient
+            {
+                Name = [new HumanName { FamilyElement = new FhirString("b"), GivenElement = [withoutValue(new FhirString())] }],
+                // The same extension as the value-less elements, and nothing else
+                Contact = [new Patient.ContactComponent { Name = new HumanName() }],
+                ActiveElement = withoutValue(new FhirBoolean()),
+                GenderElement = withoutValue(new Code<AdministrativeGender>()),
+                BirthDateElement = withoutValue(new Date()),
+                Deceased = withoutValue(new FhirDateTime()),
+                MultipleBirth = withoutValue(new Integer()),
+                Extension = [new Extension("http://example.org/decimal", withoutValue(new FhirDecimal()))]
+            };
+            patient.Contact[0].Name.AddExtension("http://example.org/ext", new FhirString("test"));
+
+            Assert.AreEqual(false, patient.Scalar($"{valueless} = {other}"));
+            Assert.AreEqual(false, patient.Scalar($"{other} = {valueless}"));
+            Assert.AreEqual(true, patient.Scalar($"{valueless} != {other}"));
+            Assert.AreEqual(true, patient.Scalar($"{other} != {valueless}"));
+        }
+
+        [TestMethod]
+        // The value-less primitive is $this
+        [DataRow("Patient.name.given.select($this = 'a')", false)]
+        [DataRow("Patient.name.given.select($this != 'a')", true)]
+        [DataRow("Patient.name.given.select(1 = 1)", true)]
+        [DataRow("Patient.name.given.where($this != 'a').exists()", true)]
+        [DataRow("Patient.name.given.all($this = 'a')", false)]
+        // An operand without items still gives empty
+        [DataRow("Patient.name.given = {}", null)]
+        [DataRow("{} = Patient.name.given", null)]
+        [DataRow("Patient.name.given != {}", null)]
+        [DataRow("{} != Patient.name.given", null)]
+        [DataRow("Patient.name.given = Patient.name.family", null)]
+        // Comparison uses the value, as in the Java engine
+        [DataRow("Patient.name.given > 'a'", null)]
+        [DataRow("Patient.name.given <= 'a'", null)]
+        public void EqualityOfAValuelessPrimitiveInExpressions(string expression, bool? expected) =>
+            Assert.AreEqual(expected, patientWithValuelessGivenName().Scalar(expression));
+
+        // Two primitives without a value are compared by their extensions. This differs from the Java engine, which
+        // treats them as equal whatever their extensions are.
+        [TestMethod]
+        [DataRow("unknown", "unknown", true)]
+        [DataRow("unknown", "masked", false)]
+        [DataRow("unknown", null, false)]
+        public void ValuelessPrimitivesAreComparedByTheirExtensions(string left, string right, bool expected)
+        {
+            static T withReason<T>(T primitive, string reason) where T : PrimitiveType
+            {
+                if (reason is not null)
+                    primitive.AddExtension("http://hl7.org/fhir/StructureDefinition/data-absent-reason", new Code(reason));
+                else
+                    primitive.ElementId = "an-id";
+                return primitive;
+            }
+
+            var patient = new Patient
+            {
+                Name = [new HumanName { FamilyElement = withReason(new FhirString(), left), GivenElement = [withReason(new FhirString(), right)] }],
+                BirthDateElement = withReason(new Date(), left),
+                Deceased = withReason(new FhirDateTime(), right)
+            };
+
+            foreach (var (a, b) in new[] { ("Patient.name.family", "Patient.name.given"), ("Patient.birthDate", "Patient.deceased") })
+            {
+                Assert.AreEqual(expected, patient.Scalar($"{a} = {b}"));
+                Assert.AreEqual(expected, patient.Scalar($"{b} = {a}"));
+                Assert.AreEqual(!expected, patient.Scalar($"{a} != {b}"));
+                Assert.AreEqual(true, patient.Scalar($"{a} = {a}"));
+                Assert.AreEqual(false, patient.Scalar($"{a} != {a}"));
+
+                // in and distinct() already compared them this way
+                Assert.AreEqual(expected, patient.Scalar($"{a} in {b}"));
+                Assert.AreEqual(expected ? 1 : 2, patient.Scalar($"{a}.combine({b}).distinct().count()"));
+            }
+        }
+
+        [TestMethod]
+        public void PredicateAndIsTrueForAValuelessPrimitive()
+        {
+            var patient = patientWithValuelessGivenName();
+
+            // Both returned the opposite when the comparison gave empty
+            Assert.IsFalse(patient.Predicate("Patient.name.given = 'a'"));
+            Assert.IsTrue(patient.IsTrue("Patient.name.given != 'a'"));
+        }
 
         [TestMethod]
         [DataRow(".children()")]
