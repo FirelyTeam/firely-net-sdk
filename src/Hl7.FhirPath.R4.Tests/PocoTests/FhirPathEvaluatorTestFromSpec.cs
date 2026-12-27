@@ -186,10 +186,10 @@ namespace Hl7.FhirPath.R4.Tests
         /// </summary>
         private static readonly string[] IGNORE_TESTCASES =
         [
-            // Arithmetic, comparison, equality and unary minus operators return empty when the input focus is empty (tests
+            // Arithmetic, comparison and unary minus operators return empty when the input focus is empty (tests
             // without an input file). Fixing this can change the outcome of no-input tests in other groups, so re-run the
             // suite
-            "testPrecedence1", "testPrecedence2", "testMatchesEmpty", "testMatchesEmpty2", "testMatchesEmpty3",
+            "testPrecedence1", "testPrecedence2",
             "HighBoundaryDecimal6", "HighBoundaryDecimal14", "LowBoundaryDecimal13", "LowBoundaryNegDecimal1",
 
             // No static (semantic) type checking: invalid paths and type-guard checks are not reported as semantic errors
