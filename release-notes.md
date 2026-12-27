@@ -40,6 +40,15 @@
   treated as empty because its first item has no value, so `Patient.name.given = 'a'` with a value-less and a
   `'a'` given name now returns `false` instead of empty.
   See issue [#3743](https://github.com/FirelyTeam/firely-net-sdk/issues/3743).
+- Functions that work on items instead of values no longer return empty for a single primitive without a value
+  (e.g. one with only a data-absent-reason extension): `extension()`, `children()`, `descendants()`, `first()`,
+  `last()`, `single()`, `skip()`, `take()`, the indexer, `ofType()`, and the `as` and `is` operators and functions.
+  So `Patient.name.given.extension(url)` now finds the extension, and `Patient.name.given is string` gives `true`.
+  Callers will see this: `Predicate()` treats an empty result as true, so for such a name
+  `patient.Predicate("Patient.name.given.first().empty()")` and `patient.Predicate("Patient.name.given is boolean")`
+  now return false where they returned true, and `IsTrue("Patient.name.given is string")` now returns true.
+  An `is` or `as` operator is now also evaluated when the input of the expression is empty or has no value.
+  See issue [#3821](https://github.com/FirelyTeam/firely-net-sdk/issues/3821).
 - `div` now returns a Decimal instead of a Long when either operand is a Decimal, as the FHIRPath specification
   requires, such as `5.5 div 0.7` giving `7` as a Decimal. The result can no longer be used where an Integer is
   required (indexer, `skip`, `take`, `round` precision), so `(1|2|3)[3.0 div 2]`, `take(5.0 div 2)`,

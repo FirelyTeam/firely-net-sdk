@@ -115,6 +115,39 @@ internal static class InvokeeFactory
 
 
     /// <summary>
+    /// Wraps a function that works on the items in the focus as nodes, not on their values. A primitive without
+    /// a value (e.g. one with only extensions) is still an item, so only a focus without items gives empty.
+    /// </summary>
+    internal static Invokee WrapForItems<A, R>(Func<A, R> func)
+    {
+        return (Closure ctx, IEnumerable<Invokee> args) =>
+        {
+            var focus = args.First()(ctx, EmptyArgs);
+            ctx.focus = focus;
+            if (!focus.Any()) return [];
+
+            return Typecasts.CastTo<FocusCollection>(func(Typecasts.CastTo<A>(focus)));
+        };
+    }
+
+    /// <inheritdoc cref="WrapForItems{A,R}"/>
+    /// <remarks>The argument is used as a value, so it uses the normal null propagation.</remarks>
+    internal static Invokee WrapForItems<A, B, R>(Func<A, B, R> func)
+    {
+        return (Closure ctx, IEnumerable<Invokee> args) =>
+        {
+            var focus = args.First()(ctx, EmptyArgs);
+            ctx.focus = focus;
+            if (!focus.Any()) return [];
+
+            var argA = args.Skip(1).First()(ctx, EmptyArgs);
+            if (PROPAGATE_EMPTY(argA)) return [];
+
+            return Typecasts.CastTo<FocusCollection>(func(Typecasts.CastTo<A>(focus), Typecasts.CastTo<B>(argA)));
+        };
+    }
+
+    /// <summary>
     /// Wraps a function that is only supposed to propagate null in the focus, not in the other arguments.
     /// </summary>
     internal static Invokee WrapWithPropNullForFocus<A, B, C, R>(Func<A, B, C, R> func)

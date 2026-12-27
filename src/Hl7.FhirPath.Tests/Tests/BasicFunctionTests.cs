@@ -97,6 +97,17 @@ namespace Hl7.FhirPath.Tests
         }
 
         [TestMethod]
+        public void TypeOperatorsDoNotNeedAFocus()
+        {
+            // The scalar(string) overload evaluates with an empty focus
+            Assert.AreEqual(true, scalar("1 is Integer"));
+            Assert.AreEqual(false, scalar("1 is String"));
+            Assert.AreEqual(1, scalar("1 as Integer"));
+            Assert.IsNull(scalar("{} is Integer"));
+            Assert.IsNull(scalar("{} as Integer"));
+        }
+
+        [TestMethod]
         public void TestQuantityAddAndSubtract()
         {
             isB("(1 'mg' + 2 'mg') = 3 'mg'");
