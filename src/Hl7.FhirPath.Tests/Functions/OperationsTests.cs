@@ -89,6 +89,38 @@ namespace HL7.FhirPath.Tests
                     ("(@2026-03 - 4.5 weeks) = @2026-03", true, false),
                     ("(@2012-02-27 + 1.9 weeks) = @2012-03-05", true, false),
 
+                    // Partial dateTimes without a time: time-based quantities are converted to whole days (24 hours), and from there
+                    // to months (30 days) or years (365 days), ignoring the remainder.
+                    ("(@2015-02-04T + 25 hours) = @2015-02-05T", true, false),
+                    ("(@2015-02-04T + 23 hours) = @2015-02-04T", true, false),
+                    ("(@2015-02-04T + 23.9 hours) = @2015-02-04T", true, false),
+                    ("(@2015-02-04T + 24 'h') = @2015-02-05T", true, false),
+                    ("(@2015-02-04T - 1 hour) = @2015-02-04T", true, false),
+                    ("(@2015-02-04T - 24 hours) = @2015-02-03T", true, false),
+                    ("(@2015-02-04T - 47 hours) = @2015-02-03T", true, false),
+                    ("(@2015-02-28T + 24 hours) = @2015-03-01T", true, false),
+                    ("(@2015-02-04T + 1439 minutes) = @2015-02-04T", true, false),
+                    ("(@2015-02-04T + 1440 minutes) = @2015-02-05T", true, false),
+                    ("(@2015-02-04T + 1440 'min') = @2015-02-05T", true, false),
+                    ("(@2015-02-04T + 86399 seconds) = @2015-02-04T", true, false),
+                    ("(@2015-02-04T + 86399.9999999999999999999999 's') = @2015-02-04T", true, false),
+                    ("(@2015-02-04T + 86400 seconds) = @2015-02-05T", true, false),
+                    ("(@2015-02-04T + 86400 's') = @2015-02-05T", true, false),
+                    ("(@2015-02-04T + 86399999 milliseconds) = @2015-02-04T", true, false),
+                    ("(@2015-02-04T + 86400000 milliseconds) = @2015-02-05T", true, false),
+                    ("(@2015-02-04T - 86400000 'ms') = @2015-02-03T", true, false),
+                    ("(@2015-02T + 1000 hours) = @2015-03T", true, false),
+                    ("(@2015-02T + 719 hours) = @2015-02T", true, false),
+                    ("(@2015-02T + 720 hours) = @2015-03T", true, false),
+                    ("(@2015-02T - 720 hours) = @2015-01T", true, false),
+                    ("(@2015-12T + 43200 minutes) = @2016-01T", true, false),
+                    ("(@2015-02T + 2592000 seconds) = @2015-03T", true, false),
+                    ("(@2016T + 8759 hours) = @2016T", true, false),
+                    ("(@2016T + 8760 hours) = @2017T", true, false),
+                    ("(@2016T - 8760 hours) = @2015T", true, false),
+                    ("(@2016T + 31536000 seconds) = @2017T", true, false),
+                    ("(@2016T + 31536000000.0 milliseconds) = @2017T", true, false),
+
                     ("(@2012-02-13T10:45:31.1 + 30 minutes) = @2012-02-13T11:15:31.1", true, false),
                     ("(@2012-02-13T10:45:31.1 + 25 hours) = @2012-02-14T11:45:31.1", true, false),
                     ("(@2012-02-13T10:45:31.1 + 25 hours + 9 seconds) = @2012-02-14T11:45:40.1", true, false),
@@ -285,6 +317,15 @@ namespace HL7.FhirPath.Tests
                 dummy.IsBoolean(expression, expected.Value)
                     .Should().BeTrue(because: $"The expression was supposed to result in {expected}.");
             }
+        }
+
+        [TestMethod]
+        [DataRow("@2015-02-04 + 25 hours")]
+        [DataRow("@2015-02 + 1000 hours")]
+        public void AddingTimeBasedQuantityToDateIsAnError(string expression)
+        {
+            var act = () => ElementNode.ForPrimitive(true).Select(expression).ToList();
+            act.Should().Throw<InvalidOperationException>().WithMessage("*'hour' is not a valid time-valued unit*");
         }
 
         [TestMethod]
