@@ -197,21 +197,9 @@ public class Date : Any, IComparable, ICqlEquatable, ICqlOrderable
         {
             // we can ignore precision, as the precision will "trim" it anyway, and if we add 13 months, then the year can tick over nicely
             "years" or "year" => dateValue._value.AddYears((int)value),
-            "month" or "months" => dateValue.Precision == DateTimePrecision.Year
-                ? dateValue._value.AddYears((int)(value / 12))
-                : dateValue._value.AddMonths((int)value),
-            "week" or "weeks" or "wk" => dateValue.Precision switch
-            {
-                DateTimePrecision.Year => dateValue._value.AddYears((int)(value / 52)),
-                DateTimePrecision.Month => dateValue._value.AddMonths((int)(value * 7 / 30)),
-                _ => dateValue._value.AddDays(((int)value) * 7)
-            },
-            "day" or "days" or "d" => dateValue.Precision switch
-            {
-                DateTimePrecision.Year => dateValue._value.AddYears((int)(value / 365)),
-                DateTimePrecision.Month => dateValue._value.AddMonths((int)(value / 30)),
-                _ => dateValue._value.AddDays((int)value)
-            },
+            "month" or "months" => DateTime.AddCalendarMonths(dateValue._value, dateValue.Precision, value),
+            "week" or "weeks" or "wk" => DateTime.AddCalendarWeeks(dateValue._value, dateValue.Precision, value),
+            "day" or "days" or "d" => DateTime.AddCalendarDays(dateValue._value, dateValue.Precision, value),
             _ => throw new ArgumentException($"'{unit}' is not a valid time-valued unit", nameof(unit)),
         };
         var result = FromDateTimeOffset(dto, dateValue.Precision);
