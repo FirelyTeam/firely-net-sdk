@@ -87,10 +87,11 @@ public static class SymbolTableInit
         t.Add("binary.*", (object f, int a, int b) => nullOnOverflow(() => checked(a * b)), doNullProp: true);
         t.Add("binary.*", (object f, long a, long b) => nullOnOverflow(() => checked(a * b)), doNullProp: true);
         // Decimal arithmetic that overflows results in empty, not an error (FHIRPath §6.3).
-        t.Add("binary.*", (object f, decimal a, decimal b) => nullOnOverflow(() => a * b), doNullProp: true);
+        // Only * and / can underflow: + and - never give 0 unless the exact result is 0.
+        t.Add("binary.*", (object f, decimal a, decimal b) => nullOnOverflow(() => a * b).NullOnUnderflow(exactlyZero: a == 0 || b == 0), doNullProp: true);
         // t.Add("binary.*", (object f, P.Quantity a, P.Quantity b) => a * b, doNullProp: true);
 
-        t.Add("binary./", (object f, decimal a, decimal b) => b != 0 ? nullOnOverflow(() => a / b) : (decimal?)null, doNullProp: true);
+        t.Add("binary./", (object f, decimal a, decimal b) => b != 0 ? nullOnOverflow(() => a / b).NullOnUnderflow(exactlyZero: a == 0) : (decimal?)null, doNullProp: true);
         // t.Add("binary./", (object f, P.Quantity a, P.Quantity b) => a / b, doNullProp: true);
 
         t.Add("binary.+", (object f, int a, int b) => nullOnOverflow(() => checked(a + b)), doNullProp: true);

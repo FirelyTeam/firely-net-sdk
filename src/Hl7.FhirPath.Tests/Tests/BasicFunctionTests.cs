@@ -510,6 +510,17 @@ namespace Hl7.FhirPath.Tests
         }
 
         [TestMethod]
+        public void TestDecimalUnderflowOnElement()
+        {
+            var element = new FhirDecimal(0.0000000000000000000000000001m).ToPocoNode();
+
+            Assert.AreEqual(true, scalar(element, "($this * 0.1).empty()"));
+            Assert.AreEqual(true, scalar(element, "($this / 10).empty()"));
+            Assert.AreEqual(true, scalar(element, "$this.power(2).empty()"));
+            Assert.AreEqual(true, scalar(element, "($this * 10) = 0.000000000000000000000000001"));
+        }
+
+        [TestMethod]
         public void TestStringJoin()
         {
             var dummy = PocoNode.FromList<FhirString>(["This ", "is ", "one ", "sentence", "."]);

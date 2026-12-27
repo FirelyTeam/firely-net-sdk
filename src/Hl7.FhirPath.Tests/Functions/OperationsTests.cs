@@ -221,6 +221,23 @@ namespace HL7.FhirPath.Tests
                     ("-79228162514264337593543950335.0 + 1 = -79228162514264337593543950334.0", true, false),
                 }.Select(t => new object[] { t.expression, t.expected, t.invalid });
 
+        // FHIRPath §6.6: operations that cause arithmetic underflow result in empty ({}). Rounding of a non-zero
+        // result is not underflow. https://github.com/FirelyTeam/firely-net-sdk/issues/3809
+        private static IEnumerable<object[]> ArithmeticUnderflowTestcases() =>
+            new (string expression, bool? expected, bool invalid)[]
+                {
+                    ("0.0000000000000000000000000001 * 0.1", null, false),
+                    ("-0.0000000000000000000000000001 * 0.1", null, false),
+                    ("0.0000000000000000000000000001 * 0.1 = 0", null, false),
+                    ("0.0000000000000000000000000001 / 10", null, false),
+                    ("1 / 79228162514264337593543950335.0", null, false),
+                    ("0.0000000000000000000000000006 * 0.1 = 0.0000000000000000000000000001", true, false), // rounded, but not to 0
+                    ("0.0000000000000000000000000001 * 0 = 0", true, false),
+                    ("0 * 0.0000000000000000000000000001 = 0", true, false),
+                    ("0 / 79228162514264337593543950335.0 = 0", true, false),
+                    ("0.0000000000000000000000000001 - 0.0000000000000000000000000001 = 0", true, false),
+                }.Select(t => new object[] { t.expression, t.expected, t.invalid });
+
         public static IEnumerable<object[]> AllFunctionTestcases()
         {
             return
@@ -228,6 +245,7 @@ namespace HL7.FhirPath.Tests
                 .Union(EmptyCollectionOperatorTestcases())
                 .Union(MembershipOperatorTestcases())
                 .Union(ArithmeticOverflowTestcases())
+                .Union(ArithmeticUnderflowTestcases())
                 .Union(EqualityOperatorTestcases())
                 .Union(EquivalenceOperatorTestcases())
                 .Union(GreaterThanOperatorTestcases())
