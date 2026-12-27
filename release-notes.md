@@ -18,7 +18,9 @@
 - FHIRPath `repeat()` now adds an item only once when several input items project to equal values, as the spec
   requires (`Patient.name.repeat('test')` gave `'test'` once per name, now once). Code that counted or indexed the
   result of such a `repeat()` will see fewer items.
-  `=`, `!=`, `distinct()`, `union` and `repeat()` no longer throw on a FHIR Quantity that has a comparator or no value
+  See issue [#3694](https://github.com/FirelyTeam/firely-net-sdk/issues/3694).
+- `=`, `!=` and the functions that compare items (`distinct()`, `isDistinct()`, `union`, `intersect()`, `exclude()`,
+  `subsetOf()`, `in`/`contains` and `repeat()`) no longer throw on a FHIR Quantity that has a comparator or no value
   (e.g. `<5 mg/L`): such quantities are compared on all their child elements, so `<5 mg/L` = `<5 mg/L` is true and
   `<5 mg/L` = `5 mg/L` is false. An invariant that threw on these quantities now evaluates.
   See issue [#3694](https://github.com/FirelyTeam/firely-net-sdk/issues/3694).

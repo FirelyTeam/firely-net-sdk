@@ -101,6 +101,20 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
             // Quantities that can't be converted to a System.Quantity are compared structurally
             observation.IsTrue("Observation.component[0].value = Observation.component[1].value").Should().BeTrue();
             observation.IsTrue("Observation.component[0].value != Observation.component[2].value").Should().BeTrue();
+            observation.IsTrue("Observation.component[0].value != 5 'mg/L'").Should().BeTrue();
+
+            var noValue = new Observation
+            {
+                Component =
+                [
+                    new Observation.ComponentComponent { Value = new Quantity { Unit = "mg/L" } },
+                    new Observation.ComponentComponent { Value = new Quantity { ValueElement = new FhirDecimal { Extension = [new Extension("http://hl7.org/fhir/StructureDefinition/data-absent-reason", new Code("unknown"))] }, Unit = "mg/L" } },
+                    new Observation.ComponentComponent { Value = new Quantity { ValueElement = new FhirDecimal { Extension = [new Extension("http://hl7.org/fhir/StructureDefinition/data-absent-reason", new Code("unknown"))] }, Unit = "mg/L" } },
+                ]
+            };
+
+            noValue.IsTrue("Observation.component[1].value = Observation.component[2].value").Should().BeTrue();
+            noValue.IsTrue("Observation.component[0].value != Observation.component[1].value").Should().BeTrue();
         }
 
         [TestMethod]
