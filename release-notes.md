@@ -18,6 +18,11 @@
 - FHIRPath now parses long literals such as `1L`. A `ConstantExpression` with a `long` value, such as
   `new ConstantExpression(5L)`, now prints as `5L` instead of `5` in `EchoVisitor` and `CanonicalVisitor`.
   See issue [#3748](https://github.com/FirelyTeam/firely-net-sdk/issues/3748).
+- FHIRPath `+` and `-` now work on two quantities with the same unit (System quantities and FHIR Quantity
+  elements), and add a duration to a Time or subtract one from it. `DateTime.TruncateToDate()` (and so `toDate()`) no longer keeps the timezone offset.
+  A Date or Time plus or minus a FHIR Quantity element no longer throws a cast error, and `abs()` and unary minus
+  on a quantity keep its unit system (so `(1 year).abs() = 1 year`).
+  See issues [#3791](https://github.com/FirelyTeam/firely-net-sdk/issues/3791) and [#3755](https://github.com/FirelyTeam/firely-net-sdk/issues/3755).
 - Integer and Long `+`, `-`, `*`, `div` and unary `-` now return empty when the result overflows, as the FHIRPath spec
   requires. Before, the result wrapped around (e.g. `2147483647 + 1` gave `-2147483648`), and the minimum value `div -1` threw.
   `mod` with `-1` now returns `0` instead of throwing for the minimum value.

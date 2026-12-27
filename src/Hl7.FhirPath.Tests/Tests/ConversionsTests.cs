@@ -152,7 +152,7 @@ namespace Hl7.FhirPath.Tests
             var then2 = P.DateTime.Parse("2019-01-11T15:47:00");
             var bd = P.Date.Parse("1972-11-30");
             var inputs = create("1972-11", bd, then, then2);
-            var vals = new[] { P.Date.Parse("1972-11"), bd, P.Date.Parse("2019-01-11+01:00"), P.Date.Parse("2019-01-11")  };
+            var vals = new[] { P.Date.Parse("1972-11"), bd, P.Date.Parse("2019-01-11"), P.Date.Parse("2019-01-11")  };
 
             inputs.Zip(vals, (i, v) => (i, v))
                 .ToList()
@@ -165,6 +165,11 @@ namespace Hl7.FhirPath.Tests
 
             Assert.AreEqual(bd, ElementNode.ForPrimitive(true).Scalar("'1972-11-30'.toDate()"));
             Assert.IsNull(ElementNode.ForPrimitive(true).Scalar("{}.toDate()"));
+
+            // A Date has no timezone, so toDate() keeps the year, month and day and drops the offset
+            Assert.AreEqual("2024-01-15", ElementNode.ForPrimitive(true).Scalar("@2024-01-15T23:30:00-05:00.toDate()").ToString());
+            Assert.AreEqual(true, ElementNode.ForPrimitive(true).Scalar("@2024-01-15T23:30:00-05:00.toDate() = @2024-01-15"));
+            Assert.AreEqual(true, ElementNode.ForPrimitive(true).Scalar("@2024-01-15T23:30:00Z.toDate() = @2024-01-15"));
         }
 
 
