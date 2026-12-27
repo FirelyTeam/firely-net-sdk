@@ -462,6 +462,46 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
             reversed.Name.Add(new HumanName { GivenElement = [new FhirString("a"), valueless] });
             Assert.AreEqual(false, reversed.Scalar("Patient.name.given = 'a'"));
         }
+
+        // Verifies https://github.com/FirelyTeam/firely-net-sdk/issues/3822
+        [TestMethod]
+        [DataRow("Patient.name[0].given.join(',')", "a")] // value-less item first
+        [DataRow("Patient.name[1].given.join(',')", "b,c")] // value-less item in the middle
+        [DataRow("Patient.name[1].given.join()", "bc")]
+        [DataRow("Patient.name[2].given.join(',')", "d")] // value-less item last
+        [DataRow("Patient.name.given.join(',')", "a,b,c,d")]
+        [DataRow("(Patient.name[0].given | Patient.active).join(',')", "a")] // a value-less item of another type
+        // Empty when no item has a value
+        [DataRow("Patient.name[0].given[0].join(',')", null)]
+        [DataRow("Patient.name.given.where(hasValue().not()).join(',')", null)]
+        [DataRow("Patient.name.given.where(hasValue().not()).join()", null)]
+        [DataRow("Patient.contact.name.given.join(',')", null)]
+        public void JoinSkipsItemsWithoutValue(string expression, string expected)
+        {
+            var patient = new Patient { ActiveElement = valueless(new FhirBoolean()) };
+            patient.Name.Add(new HumanName { GivenElement = [valueless(new FhirString()), new FhirString("a")] });
+            patient.Name.Add(new HumanName { GivenElement = [new FhirString("b"), valueless(new FhirString()), new FhirString("c")] });
+            patient.Name.Add(new HumanName { GivenElement = [new FhirString("d"), valueless(new FhirString())] });
+
+            Assert.AreEqual(expected, patient.Scalar(expression));
+
+            static T valueless<T>(T primitive) where T : PrimitiveType
+            {
+                primitive.AddExtension("http://example.org/ext", new FhirString("test"));
+                return primitive;
+            }
+        }
+
+        [TestMethod]
+        [DataRow("(Patient.name.given | 1).join(',')")]
+        [DataRow("Patient.name.join(',')")] // a complex item has no value, but it is not a string
+        public void JoinStillNeedsStrings(string expression)
+        {
+            var patient = new Patient();
+            patient.Name.Add(new HumanName { GivenElement = [new FhirString("a")] });
+
+            Assert.ThrowsExactly<InvalidOperationException>(() => patient.Scalar(expression));
+        }
     }
 
     [TestClass]

@@ -131,15 +131,17 @@ namespace Hl7.FhirPath.Functions
 
         public static string FpJoin(this IEnumerable<PocoNode> collection, string separator = null)
         {
-            //if the collection is empty return the empty result
-            if (!collection.Any())
-                return string.Empty;
+            // Skip primitives without a value (e.g. one with only extensions), as the Java reference engine does.
+            var values = collection.Where(n => n is not PrimitiveNode { Value: null }).Select(n => n.GetValue()).ToList();
 
-            //only join collections with string values inside
-            if (!collection.All(c => c.GetValue() is string))
+            // If no item has a value, the result is empty
+            if (values.Count == 0)
+                return null;
+
+            // Only join string values. A complex item has no value either, but it is not a string.
+            if (!values.All(v => v is string))
                 throw Error.InvalidOperation("Join function can only be performed on string collections.");
 
-            var values = collection.Select(n => n.GetValue());
             return string.Join(separator, values);
         }
     }

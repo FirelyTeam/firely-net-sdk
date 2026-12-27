@@ -524,7 +524,7 @@ namespace Hl7.FhirPath.Tests
 
             dummy = PocoNode.FromList<FhirString>([]);
             result = dummy.FpJoin(string.Empty);
-            Assert.AreEqual(string.Empty, result);
+            Assert.IsNull(result);
 
             dummy = PocoNode.FromList<FhirString>(["This", "is", "a", "separated", "sentence."]);
             result = dummy.FpJoin(";");
