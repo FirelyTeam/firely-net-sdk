@@ -95,7 +95,7 @@ public class DateTime : Any, IComparable, ICqlEquatable, ICqlOrderable
     }
 
     /// <summary>
-    /// Adds a time-based quantity (hours, minutes, seconds or milliseconds) to a date/time value that is less precise than the quantity,
+    /// Adds a time-based quantity (hours, minutes, seconds or milliseconds) to a date/time value that cannot hold the full quantity,
     /// by converting it to the highest precision of the value and ignoring the remainder. For example, <c>@2015-02-04T10:00 - 1 second</c>
     /// gives <c>@2015-02-04T10:00</c> (0 whole minutes) and <c>@2015-02-04T10 + 90 minutes</c> gives <c>@2015-02-04T11</c>.
     /// If the value has no time component, the quantity is converted to whole days (see <see cref="AddCalendarDays"/>):

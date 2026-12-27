@@ -161,6 +161,7 @@ namespace HL7.FhirPath.Tests
                     ("(@2015-02-04T10:00:00 - 1000 'ms') = @2015-02-04T09:59:59", true, false),
                     ("(@2015-02-04T10:00:00 - 0.5 's') = @2015-02-04T10:00:00", true, false),
                     ("(@2015-01-01T00:00 - 1 second) = @2015-01-01T00:00", true, false),
+                    ("(@0001-01-01T00:00 - 1 second) = @0001-01-01T00:00", true, false),
                     ("(@2015-01-01T00:00 - 60 seconds) = @2014-12-31T23:59", true, false),
 
                     ("(@2012-02-13T10:45:31.1 + 30 minutes) = @2012-02-13T11:15:31.1", true, false),
@@ -373,6 +374,9 @@ namespace HL7.FhirPath.Tests
         [TestMethod]
         [DataRow("@9999-12-31T + 24 hours")]
         [DataRow("@0001-01T - 720 hours")]
+        [DataRow("@0001-01-01T00:00 - 60 seconds")]
+        [DataRow("@9999-12-31T23 + 60 minutes")]
+        [DataRow("@2015-02-04T10:00 + 80000000000000000000000000.0 's'")]
         public void AddingTimeBasedQuantityOutOfRangeIsAnError(string expression)
         {
             var act = () => ElementNode.ForPrimitive(true).Select(expression).ToList();
