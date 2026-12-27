@@ -316,6 +316,9 @@ namespace Hl7.Fhir.ElementModel.Tests
         [DataRow("2015-02-04-05:00", 25, "hours", "2015-02-05-05:00")]
         [DataRow("2015-02-04+05:00", -1, "hour", "2015-02-04+05:00")]
         [DataRow("2015-12Z", 1000, "hours", "2016-01+00:00")]
+        [DataRow("2015-02-04+14:00", 1440, "minutes", "2015-02-05+14:00")]
+        [DataRow("2015-03-31-12:00", -86400, "s", "2015-03-30-12:00")]
+        [DataRow("2015-02-04+05:00", 86400000, "ms", "2015-02-05+05:00")]
         public void CanAddToPartialDateTime(string input, int value, string unit, string expected)
         {
             var result = P.DateTime.Parse(input) + new P.Quantity(value, unit);

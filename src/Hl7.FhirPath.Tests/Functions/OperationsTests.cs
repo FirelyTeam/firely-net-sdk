@@ -120,6 +120,12 @@ namespace HL7.FhirPath.Tests
                     ("(@2016T - 8760 hours) = @2015T", true, false),
                     ("(@2016T + 31536000 seconds) = @2017T", true, false),
                     ("(@2016T + 31536000000.0 milliseconds) = @2017T", true, false),
+                    ("(@2015-02-04T - 23.9 hours) = @2015-02-04T", true, false),
+                    ("(@2015-02-04T + 0.5 's') = @2015-02-04T", true, false),
+                    ("(@2015-12-31T + 24 hours) = @2016-01-01T", true, false),
+                    ("(@2015-02T - 719 hours) = @2015-02T", true, false),
+                    ("(@2015-02T + 2592000000.0 'ms') = @2015-03T", true, false),
+                    ("(@2016T - 8759 hours) = @2016T", true, false),
 
                     ("(@2012-02-13T10:45:31.1 + 30 minutes) = @2012-02-13T11:15:31.1", true, false),
                     ("(@2012-02-13T10:45:31.1 + 25 hours) = @2012-02-14T11:45:31.1", true, false),
@@ -326,6 +332,15 @@ namespace HL7.FhirPath.Tests
         {
             var act = () => ElementNode.ForPrimitive(true).Select(expression).ToList();
             act.Should().Throw<InvalidOperationException>().WithMessage("*'hour' is not a valid time-valued unit*");
+        }
+
+        [TestMethod]
+        [DataRow("@9999-12-31T + 24 hours")]
+        [DataRow("@0001-01T - 720 hours")]
+        public void AddingTimeBasedQuantityOutOfRangeIsAnError(string expression)
+        {
+            var act = () => ElementNode.ForPrimitive(true).Select(expression).ToList();
+            act.Should().Throw<Exception>();
         }
 
         [TestMethod]
