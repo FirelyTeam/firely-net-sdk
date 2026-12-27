@@ -225,33 +225,22 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
 
         if (other is not Quantity otherQ) throw NotSameTypeComparison(this, other);
 
-        if (IsDuration && otherQ.IsDuration)
-        {
-            result = doDurationComparison(otherQ, comparisonType);
-            return result is not null;
-        }
-
         // Cannot compare quantities with different systems or units.
-        if (System != otherQ.System || Unit != otherQ.Unit)
+        if (!hasSameUnit(otherQ, comparisonType))
         {
             result = null;
             return false;
         }
 
-        result = decimal.Compare(Math.Round(Value, 8), Math.Round(otherQ.Value, 8)); // aligns with Decimal
+        result = decimal.Compare(Value, otherQ.Value); // aligns with Decimal
         return true;
     }
 
-    private int? doDurationComparison(Quantity other, QuantityComparison comparisonType)
-    {
-        var l = normalizeToUcum(this, comparisonType);
-        var r = normalizeToUcum(other, comparisonType);
-
-        if (l.Unit != r.Unit)
-            return null;
-
-        return decimal.Compare(Math.Round(l.Value, 8), Math.Round(r.Value, 8)); // aligns with Decimal
-    }
+    // Units are not converted, so when the units are the same, the values can be compared as they are.
+    private bool hasSameUnit(Quantity other, QuantityComparison comparisonType) =>
+        IsDuration && other.IsDuration
+            ? normalizeToUcum(this, comparisonType).Unit == normalizeToUcum(other, comparisonType).Unit
+            : System == other.System && Unit == other.Unit;
 
     private static Quantity normalizeToUcum(Quantity orig, QuantityComparison comparisonType)
     {
@@ -296,10 +285,10 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
         TryCompareTo(other, CQL_EQUIVALENCE_COMPARISON, out result);
 
     // Consistent with Equals(): durations compare on their UCUM unit, other quantities need the same system
-    // and unit, and values compare rounded to 8 decimal places.
+    // and unit, and values compare exactly, ignoring trailing zeroes (as decimal's own hash does).
     public override int GetHashCode() => IsDuration
-        ? ((IsDefiniteDuration ? Unit : ucumDurationUnit(Unit, CQL_EQUALS_COMPARISON) ?? Unit), Math.Round(Value, 8)).GetHashCode()
-        : (System, Unit, Math.Round(Value, 8)).GetHashCode();
+        ? ((IsDefiniteDuration ? Unit : ucumDurationUnit(Unit, CQL_EQUALS_COMPARISON) ?? Unit), Value).GetHashCode()
+        : (System, Unit, Value).GetHashCode();
 
     public override string ToString() => $"{Value.ToString(CultureInfo.InvariantCulture)} '{Unit}'";
 
@@ -308,7 +297,9 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
 
     // Note that, in contrast to equals, this will return false if operators cannot be compared (as described by the spec)
     bool ICqlEquatable.IsEquivalentTo(Any? other) =>
-        other is not null && TryEquals(other, CQL_EQUIVALENCE_COMPARISON, out var result) && result.Value;
+        other is Quantity q && hasSameUnit(q, CQL_EQUIVALENCE_COMPARISON) &&
+        // As for decimals, the values are rounded to the precision of the least precise one.
+        new Decimal(Value).Equals(new Decimal(q.Value), Decimal.CQL_EQUIVALENCE_COMPARISON);
 
     int? ICqlOrderable.CompareTo(Any? other) =>
         other is not null && TryCompareTo(other, out var result)

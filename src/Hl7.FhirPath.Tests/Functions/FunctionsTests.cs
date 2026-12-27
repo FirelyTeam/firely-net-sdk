@@ -112,13 +112,13 @@ namespace HL7.FhirPath.Tests
                     ("(-1 | -1.0).count() = 1", true, false),
                     ("(-5000000000L | -5000000000.0).count() = 1", true, false),
                     ("((-1).combine(-1.0)).distinct().count() = 1", true, false),
-                    ("(1.0 = 1.000000001) and (1.0 | 1.000000001).count() = 1", true, false),
+                    ("(1.0 = 1.000000001) or (1.0 | 1.000000001).count() = 1", false, false),
                     ("(1.0 | 1.01).count() = 2", true, false),
                     // #3760: quantities are deduplicated as = says
                     ("(4 'g' | 4 'g' | 4.0 'g').count() = 1", true, false),
                     ("(4 'g' | 5 'g').count() = 2", true, false),
                     ("(1 'kg' | 1 'm').count() = 2", true, false),
-                    ("(1 'g' | 1.000000001 'g').count() = 1", true, false),
+                    ("(1 'g' | 1.000000001 'g').count() = 2", true, false),
                     ("(1 week | 1 'wk').count() = 1", true, false),
                     ("(2 days | 2 'd' | 2 day).count() = 1", true, false),
                     ("(1 year | 1 'a').count() = 2", true, false),
@@ -627,13 +627,51 @@ namespace HL7.FhirPath.Tests
 
             // Equal quantities still hash alike, also between a FHIR Quantity and a quantity literal
             hash(new(4m, "g")).Should().Be(hash(new(4.000m, "g")));
-            hash(new(1m, "g")).Should().Be(hash(new(1.000000001m, "g")));
+            hash(new(1m, "g")).Should().NotBe(hash(new(1.000000001m, "g")));
             fhirHash(new Quantity(4m, "g")).Should().Be(hash(new(4m, "g")));
 
             // .NET's own hash for the System type follows the same rule
             new Hl7.Fhir.ElementModel.Types.Quantity(1m, "g").GetHashCode()
-                .Should().Be(new Hl7.Fhir.ElementModel.Types.Quantity(1.000000001m, "g").GetHashCode());
+                .Should().Be(new Hl7.Fhir.ElementModel.Types.Quantity(1.000m, "g").GetHashCode());
         }
+
+        // #3757: = and the ordering operators compare all digits; only ~ rounds, to the least precise operand.
+        [TestMethod]
+        [DataRow("0.000000001 = 0.000000004", false)]
+        [DataRow("0.000000001 != 0.000000004", true)]
+        [DataRow("0.000000001 < 0.000000002", true)]
+        [DataRow("0.000000002 <= 0.000000001", false)]
+        [DataRow("0.000000002 > 0.000000001", true)]
+        [DataRow("0.000000001 >= 0.000000002", false)]
+        [DataRow("0.000000001 = 0.00000000100", true)]
+        [DataRow("1 = 1.000000001", false)]
+        [DataRow("1 < 1.000000001", true)]
+        [DataRow("1.0 / 3 * 3 = 1", false)]
+        [DataRow("1.0 / 3 * 3 ~ 1", true)]
+        [DataRow("0.000000001 ~ 0.000000004", false)]
+        [DataRow("0.000000001 ~ 0.0000000012", true)]
+        [DataRow("1 ~ 1.000000001", true)]
+        [DataRow("0.000000001 'g' = 0.000000004 'g'", false)]
+        [DataRow("0.000000001 'g' < 0.000000002 'g'", true)]
+        [DataRow("0.000000002 'g' <= 0.000000001 'g'", false)]
+        [DataRow("0.000000002 'g' > 0.000000001 'g'", true)]
+        [DataRow("0.000000001 'g' >= 0.000000002 'g'", false)]
+        [DataRow("0.000000001 'g' = 0.00000000100 'g'", true)]
+        [DataRow("0.000000001 seconds = 0.000000004 's'", false)]
+        [DataRow("0.000000001 seconds < 0.000000004 's'", true)]
+        [DataRow("0.000000001 'g' ~ 0.000000004 'g'", false)]
+        [DataRow("1 'g' ~ 1.000000001 'g'", true)]
+        [DataRow("1 'g' ~ 1.01 'g'", true)]
+        [DataRow("1.0 'g' ~ 1.1 'g'", true)]
+        [DataRow("1.1 'g' ~ 1.2 'g'", false)]
+        [DataRow("1 year ~ 1.01 'a'", true)]
+        [DataRow("1 'g' ~ 1 'm'", false)]
+        [DataRow("(0.000000001 | 0.000000004).count() = 2", true)]
+        [DataRow("(0.000000001 | 0.00000000100).count() = 1", true)]
+        [DataRow("(0.000000001 'g' | 0.000000004 'g').count() = 2", true)]
+        [DataRow("(0.000000001 'g' | 0.00000000100 'g').count() = 1", true)]
+        public void ComparesDecimalsAndQuantitiesAtFullPrecision(string expression, bool expected) =>
+            ElementNode.ForPrimitive(true).Scalar(expression).Should().Be(expected);
 
         /// <summary>
         /// Tests issue https://github.com/FirelyTeam/firely-net-sdk/issues/2018
