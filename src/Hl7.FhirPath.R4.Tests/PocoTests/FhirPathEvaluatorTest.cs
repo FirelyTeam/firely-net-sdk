@@ -563,6 +563,10 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
             Assert.AreEqual(false, patient.Scalar($"{other} = {valueless}"));
             Assert.AreEqual(true, patient.Scalar($"{valueless} != {other}"));
             Assert.AreEqual(true, patient.Scalar($"{other} != {valueless}"));
+
+            // The same holds for an item in a collection
+            Assert.AreEqual(false, patient.Scalar($"{valueless}.combine('x') = {other}.combine('x')"));
+            Assert.AreEqual(false, patient.Scalar($"{other}.combine('x') = {valueless}.combine('x')"));
         }
 
         [TestMethod]
@@ -608,11 +612,12 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
                 Deceased = withReason(new FhirDateTime(), right)
             };
 
-            foreach (var (a, b) in new[] { ("Patient.name.family", "Patient.name.given"), ("Patient.birthDate", "Patient.deceased") })
+            foreach (var (a, b) in new[] { ("Patient.name.family", "Patient.name.given"), ("Patient.birthDate", "Patient.deceased"), ("Patient.birthDate", "Patient.name.given") })
             {
                 Assert.AreEqual(expected, patient.Scalar($"{a} = {b}"));
                 Assert.AreEqual(expected, patient.Scalar($"{b} = {a}"));
                 Assert.AreEqual(!expected, patient.Scalar($"{a} != {b}"));
+                Assert.AreEqual(expected, patient.Scalar($"{a}.combine('x') = {b}.combine('x')"));
                 Assert.AreEqual(true, patient.Scalar($"{a} = {a}"));
                 Assert.AreEqual(false, patient.Scalar($"{a} != {a}"));
 
@@ -620,6 +625,35 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
                 Assert.AreEqual(expected, patient.Scalar($"{a} in {b}"));
                 Assert.AreEqual(expected ? 1 : 2, patient.Scalar($"{a}.combine({b}).distinct().count()"));
             }
+        }
+
+        [TestMethod]
+        public void ValuelessPrimitivesWithOnlyAnIdAreComparedByTheirId()
+        {
+            var patient = new Patient
+            {
+                Name = [new HumanName { FamilyElement = new FhirString { ElementId = "a" }, GivenElement = [new FhirString { ElementId = "a" }] }],
+                BirthDateElement = new Date { ElementId = "b" }
+            };
+
+            Assert.AreEqual(true, patient.Scalar("Patient.name.family = Patient.name.given"));
+            Assert.AreEqual(false, patient.Scalar("Patient.name.family = Patient.birthDate"));
+        }
+
+        [TestMethod]
+        public void EqualityOnAValuelessOrEmptyInput()
+        {
+            var valueless = new FhirString();
+            valueless.AddExtension("http://example.org/ext", new FhirString("test"));
+
+            Assert.AreEqual(false, valueless.Scalar("$this = 'a'"));
+            Assert.AreEqual(true, valueless.Scalar("$this != 'a'"));
+            Assert.AreEqual(true, valueless.Scalar("$this = $this"));
+
+            var compiler = new FhirPathCompiler();
+            Assert.AreEqual(true, compiler.Compile("1 = 1").Scalar(null, new FhirEvaluationContext()));
+            Assert.AreEqual(false, compiler.Compile("1 != 1").Scalar(null, new FhirEvaluationContext()));
+            Assert.IsNull(compiler.Compile("{} = 1").Scalar(null, new FhirEvaluationContext()));
         }
 
         [TestMethod]

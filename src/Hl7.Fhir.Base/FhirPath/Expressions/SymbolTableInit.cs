@@ -277,18 +277,9 @@ public static class SymbolTableInit
         });
     }
 
-    // The = operator (and != is its negation). Two primitives without a value are compared by their extensions and
-    // id, as for a complex type. The Java engine ignores those: it treats any two value-less primitives as equal.
-    private static bool? equalityOperator(IEnumerable<PocoNode> left, IEnumerable<PocoNode> right)
-    {
-        if (!left.Any() || !right.Any()) return null;
-        if (isSingleValueless(left) != isSingleValueless(right)) return false;
-
-        return left.IsEqualTo(right);
-
-        static bool isSingleValueless(IEnumerable<PocoNode> items) =>
-            items.First() is PrimitiveNode { Value: null } && !items.Skip(1).Any();
-    }
+    // The = operator (and != is its negation)
+    private static bool? equalityOperator(IEnumerable<PocoNode> left, IEnumerable<PocoNode> right) =>
+        left.Any() && right.Any() ? left.IsEqualTo(right) : null;
 
     // FHIRPath: operations that cause arithmetic overflow or underflow result in empty.
     private static T? nullOnOverflow<T>(Func<T> op) where T : struct

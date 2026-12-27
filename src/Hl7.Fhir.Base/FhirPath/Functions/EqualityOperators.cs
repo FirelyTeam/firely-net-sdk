@@ -63,6 +63,10 @@ namespace Hl7.FhirPath.Functions
 
             if (compareNames && (left.Name != right.Name)) return false;
 
+            // A primitive without a value is not equal to a value or a complex type. Two of them are compared by their
+            // extensions and id below. The Java engine ignores those and treats any two value-less primitives as equal.
+            if (isValueless(left) != isValueless(right)) return false;
+
             var l = left.Value;
             var r = right.Value;
 
@@ -92,6 +96,8 @@ namespace Hl7.FhirPath.Functions
                 return false;
             }
         }
+
+        private static bool isValueless(ITypedElement element) => element is PrimitiveNode { Value: null };
 
         public static bool? IsEqualTo(P.Any? left, P.Any? right)
         {

@@ -59,7 +59,7 @@
   See issue [#3821](https://github.com/FirelyTeam/firely-net-sdk/issues/3821).
 - **Breaking:** `=` and `!=` no longer return empty for a primitive without a value (e.g. one with only a
   data-absent-reason extension). Compared to a value, `=` gives `false` and `!=` gives `true`. Two primitives without
-  a value are compared by their extensions and id. An operand without items still gives empty.
+  a value are compared by their extensions and id, whatever their types are. An operand without items still gives empty.
   **This can change the outcome of existing invariants** on such elements:
   - `Predicate()` treats an empty result as true, so an invariant like `code.exists() implies system = %ucum` now
     fails where it passed. In R4 core this affects `age-1`, `bdl-1`, `bdl-2`, `cpb-3`, `drt-1`, `grp-1`, `msq-3`,
