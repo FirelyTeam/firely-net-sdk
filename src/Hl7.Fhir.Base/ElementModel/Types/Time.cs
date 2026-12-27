@@ -103,26 +103,25 @@ public class Time : Any, IComparable, ICqlEquatable, ICqlOrderable
 
     private static Time add(Time timeValue, decimal value, string unit)
     {
-        // The decimal part of hours and minutes is ignored. Seconds and milliseconds are one precision,
-        // so for these the result keeps whole milliseconds.
+        // The decimal part of hours and minutes is ignored. For seconds and milliseconds, whole milliseconds are kept.
         var millis = unit switch
         {
             "hour" or "hours" or "h" => decimal.Truncate(value) % 24 * MILLIS_PER_HOUR,
             "minute" or "minutes" or "min" => decimal.Truncate(value) % (24 * 60) * MILLIS_PER_MINUTE,
-            "s" or "second" or "seconds" => decimal.Truncate(value % (24 * 60 * 60) * 1000),
+            "s" or "second" or "seconds" => decimal.Truncate(value % (24 * 60 * 60) * MILLIS_PER_SECOND),
             "ms" or "millisecond" or "milliseconds" => decimal.Truncate(value % MILLIS_PER_DAY),
             _ => throw new ArgumentException($"'{unit}' is not a valid unit to add to a time, only hours, minutes, seconds and milliseconds are", nameof(unit)),
         };
 
-        // Convert the duration to the precision of the time first, so @T10:00 - 30 seconds is @T10:00.
-        var precision = timeValue.Precision;
-        millis = precision switch
+        // Convert the duration to the precision of the time first, so @T10:00 - 30 seconds is @T10:00
+        // and @T10:00:00 - 1 'ms' is @T10:00:00.
+        millis = timeValue.Precision switch
         {
             DateTimePrecision.Hour => decimal.Truncate(millis / MILLIS_PER_HOUR) * MILLIS_PER_HOUR,
             DateTimePrecision.Minute => decimal.Truncate(millis / MILLIS_PER_MINUTE) * MILLIS_PER_MINUTE,
+            DateTimePrecision.Second => decimal.Truncate(millis / MILLIS_PER_SECOND) * MILLIS_PER_SECOND,
             _ => millis
         };
-        if (precision == DateTimePrecision.Second && millis % 1000 != 0) precision = DateTimePrecision.Fraction;
 
         // Time is cyclic: wrap around midnight. Rebuild on the same date Parse uses, so that the result
         // equals (and hashes like) the same time written directly, and stays in the DateTimeOffset range.
@@ -131,10 +130,11 @@ public class Time : Any, IComparable, ICqlEquatable, ICqlOrderable
         if (ticks < 0) ticks += ticksPerDay;
 
         var dto = new DateTimeOffset(2016, 1, 1, 0, 0, 0, timeValue._value.Offset).AddTicks(ticks);
-        return FromDateTimeOffset(dto, precision, timeValue.HasOffset);
+        return FromDateTimeOffset(dto, timeValue.Precision, timeValue.HasOffset);
     }
 
-    private const decimal MILLIS_PER_MINUTE = 60 * 1000;
+    private const decimal MILLIS_PER_SECOND = 1000;
+    private const decimal MILLIS_PER_MINUTE = 60 * MILLIS_PER_SECOND;
     private const decimal MILLIS_PER_HOUR = 60 * MILLIS_PER_MINUTE;
     private const decimal MILLIS_PER_DAY = 24 * MILLIS_PER_HOUR;
 

@@ -22,7 +22,11 @@
   elements), and add a duration to a Time or subtract one from it. `DateTime.TruncateToDate()` (and so `toDate()`) no longer keeps the timezone offset.
   A Date or Time plus or minus a FHIR Quantity element no longer throws a cast error, and `abs()` and unary minus
   on a quantity keep its unit system (so `(1 year).abs() = 1 year`).
-  See issues [#3791](https://github.com/FirelyTeam/firely-net-sdk/issues/3791) and [#3755](https://github.com/FirelyTeam/firely-net-sdk/issues/3755).
+  A duration more precise than the Time is first converted to the precision of the Time, ignoring the remainder:
+  `@T10:00:00 + 1.5 seconds` is `@T10:00:01` and `@T10:00:00 - 1 'ms'` is `@T10:00:00`. A Time written with
+  milliseconds (`@T10:00:00.000`) keeps them.
+  See issues [#3791](https://github.com/FirelyTeam/firely-net-sdk/issues/3791), [#3755](https://github.com/FirelyTeam/firely-net-sdk/issues/3755)
+  and [#3830](https://github.com/FirelyTeam/firely-net-sdk/issues/3830).
 - Integer and Long `+`, `-`, `*`, `div` and unary `-` now return empty when the result overflows, as the FHIRPath spec
   requires. Before, the result wrapped around (e.g. `2147483647 + 1` gave `-2147483648`), and the minimum value `div -1` threw.
   `mod` with `-1` now returns `0` instead of throwing for the minimum value.
