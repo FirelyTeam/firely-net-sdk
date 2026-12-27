@@ -37,8 +37,15 @@
   See issue [#3741](https://github.com/FirelyTeam/firely-net-sdk/issues/3741).
 - Operators and functions that return empty for an empty operand now only treat a primitive without a value
   (e.g. one with only extensions) as empty when it is the single item. A collection of more items is no longer
-  treated as empty because its first item has no value, so `Patient.name.given = 'a'` with a value-less and a
-  `'a'` given name now returns `false` instead of empty.
+  treated as empty because its first item has no value. This affects every function and operator that
+  propagates empty, not only `=`. With a value-less given name followed by `'a'`, these returned empty before:
+  - `Patient.name.given = 'a'` now returns `false`. `Predicate()` treats an empty result as true, so
+    `patient.Predicate("Patient.name.given = 'a'")` now returns false where it returned true.
+  - Expressions that need a single item now throw, such as `given > 'a'`, `given.upper()`, `given.length()`,
+    `given.toString()`, `given.startsWith('a')`, `given is string`, `given.single()` and `given.not()`.
+    `given.join(',')` now throws "Join function can only be performed on string collections".
+  - `first()`, `last()`, `tail()`, `skip()`, `take()`, `[i]`, `ofType()`, `extension()` and `children()` now
+    return items.
   See issue [#3743](https://github.com/FirelyTeam/firely-net-sdk/issues/3743).
 - Functions that work on items instead of values no longer return empty for a single primitive without a value
   (e.g. one with only a data-absent-reason extension): `extension()`, `children()`, `descendants()`, `first()`,
