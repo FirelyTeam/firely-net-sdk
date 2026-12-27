@@ -134,7 +134,8 @@ namespace HL7.FhirPath.Tests
                     ("(1.combine(1)).isDistinct()", false, false),
                     ("(1.combine(1.0)).isDistinct()", false, false),
                     ("(1.combine(1L)).isDistinct()", false, false),
-                    ("((-1).combine(-1.0)).isDistinct()", false, false)
+                    ("((-1).combine(-1.0)).isDistinct()", false, false),
+                    ("(-1 | -2).intersect(-1.0).count() = 1", true, false)
                 }.Select(t => new object[] { t.expression, t.expected, t.invalid });
 
 

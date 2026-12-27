@@ -448,6 +448,13 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
             Assert.AreEqual(2, patient.Scalar("Patient.name.given.distinct().count()"));
             Assert.AreEqual(false, patient.Scalar("Patient.name.given.isDistinct()"));
             Assert.AreEqual(2, patient.Scalar("(Patient.name.given | Patient.name.given).count()"));
+
+            // Only an id, no extension
+            var withId = new FhirString("a") { ElementId = "g1" };
+            var idPatient = new Patient();
+            idPatient.Name.Add(new HumanName { GivenElement = [new FhirString("a"), withId] });
+            Assert.AreEqual(1, idPatient.Scalar("Patient.name.given.distinct().count()"));
+            Assert.AreEqual(1, idPatient.Scalar("Patient.name.given.intersect(Patient.name.given).count()"));
         }
     }
 
