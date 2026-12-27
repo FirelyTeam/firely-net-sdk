@@ -56,7 +56,11 @@ public class DateTime : Any, IComparable, ICqlEquatable, ICqlOrderable
 
     public static DateTime Today(bool includeOffset = true) => new(DateTimeOffset.Now, DateTimePrecision.Day, includeOffset);
 
-    public Date TruncateToDate() => Date.FromDateTimeOffset(_value, Precision > DateTimePrecision.Day ? DateTimePrecision.Day : Precision, HasOffset);
+    /// <summary>
+    /// Returns the year, month and day of this datetime as a <see cref="Date"/>. A date has no timezone,
+    /// so the offset is dropped without converting the datetime to another timezone first.
+    /// </summary>
+    public Date TruncateToDate() => Date.FromDateTimeOffset(_value, Precision > DateTimePrecision.Day ? DateTimePrecision.Day : Precision);
 
     /// <summary>
     /// Whether this DateTime represents a precise instant in time, according to FHIR rules.

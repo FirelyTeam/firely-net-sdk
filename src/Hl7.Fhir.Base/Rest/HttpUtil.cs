@@ -133,12 +133,12 @@ namespace Hl7.Fhir.Rest
 
             if (me.IsAbsoluteUri)
             {
-                if (other.Authority.ToLower() != me.Authority.ToLower())
+                if (other.Authority.ToLowerInvariant() != me.Authority.ToLowerInvariant())
                     return false;
             }
 
-            var meSegments = me.OriginalString.TrimEnd('/').ToLower().Split('/');
-            var otherSegments = other.OriginalString.TrimEnd('/').ToLower().Split('/');
+            var meSegments = me.OriginalString.TrimEnd('/').ToLowerInvariant().Split('/');
+            var otherSegments = other.OriginalString.TrimEnd('/').ToLowerInvariant().Split('/');
 
             var otherLength = otherSegments.Length;
 
