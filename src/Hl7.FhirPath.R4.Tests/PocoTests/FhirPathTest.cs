@@ -104,6 +104,48 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
         }
 
         [TestMethod]
+        [DataRow("%lessThan5 ~ %lessThan5", true)]
+        [DataRow("%lessThan5 ~ %lessThan5WithZero", true)] // the values are compared as decimals
+        [DataRow("%lessThan5 ~ %lessThan6", false)]
+        [DataRow("%lessThan5 ~ %greaterThan5", false)]
+        [DataRow("%lessThan5 ~ %exactly5", false)] // Java ignores the comparator and gives true
+        [DataRow("%exactly5 ~ %lessThan5", false)]
+        [DataRow("%lessThan5 ~ 5 'mg'", false)]
+        [DataRow("5 'mg' ~ %lessThan5", false)]
+        [DataRow("%exactly5 ~ 5 'mg'", true)]
+        [DataRow("%noValue ~ %noValue", true)]
+        [DataRow("%noValue ~ %exactly5", false)]
+        [DataRow("%noValue ~ %lessThan5", false)]
+        [DataRow("%component ~ %component", true)] // nested quantities
+        [DataRow("%component ~ %componentExactly5", false)]
+        public void TestEquivalenceOfQuantitiesWithComparatorOrWithoutValue(string expression, bool expected)
+        {
+            static Quantity mg(decimal? value, Quantity.QuantityComparator? comparator = null) =>
+                new() { Value = value, Comparator = comparator, Unit = "mg", System = "http://unitsofmeasure.org", Code = "mg" };
+
+            var elements = new Dictionary<string, Base>
+            {
+                ["lessThan5"] = mg(5, Quantity.QuantityComparator.LessThan),
+                ["lessThan5WithZero"] = mg(5.0m, Quantity.QuantityComparator.LessThan),
+                ["lessThan6"] = mg(6, Quantity.QuantityComparator.LessThan),
+                ["greaterThan5"] = mg(5, Quantity.QuantityComparator.GreaterThan),
+                ["exactly5"] = mg(5),
+                ["noValue"] = mg(null),
+                ["component"] = new Observation.ComponentComponent { Value = mg(5, Quantity.QuantityComparator.LessThan) },
+                ["componentExactly5"] = new Observation.ComponentComponent { Value = mg(5) },
+            };
+
+            var context = new FhirEvaluationContext
+            {
+                Environment = elements.ToDictionary(e => e.Key, e => (IEnumerable<PocoNode>)[e.Value.ToPocoNode()])
+            };
+            var focus = new Observation();
+
+            focus.Scalar(expression, context).Should().Be(expected);
+            focus.Scalar(expression.Replace("~", "!~"), context).Should().Be(!expected);
+        }
+
+        [TestMethod]
         public void TestFhirPathPolymporphism()
         {
             var patient = new Patient() { Active = false };
