@@ -435,34 +435,6 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
             Assert.AreEqual("", emptyPat.Scalar("name & gender"));
         }
 
-        // Verifies https://github.com/FirelyTeam/firely-net-sdk/issues/3743
-        [TestMethod]
-        public void EmptyPropagationOnlyForASingleValuelessPrimitive()
-        {
-            var valueless = new FhirString();
-            valueless.AddExtension("http://example.org/ext", new FhirString("test"));
-
-            // A single primitive without a value is treated as empty
-            var single = new Patient();
-            single.Name.Add(new HumanName { GivenElement = [valueless] });
-            Assert.IsNull(single.Scalar("Patient.name.given = 'a'"));
-            Assert.IsNull(single.Scalar("'a' = Patient.name.given"));
-
-            // A collection of more than one item is not, even when its first item has no value
-            var two = new Patient();
-            two.Name.Add(new HumanName { GivenElement = [valueless, new FhirString("a")] });
-            Assert.AreEqual(false, two.Scalar("Patient.name.given = 'a'"));
-            Assert.AreEqual(false, two.Scalar("'a' = Patient.name.given"));
-            Assert.AreEqual(2, two.Scalar("Patient.name.given.count()"));
-            Assert.AreEqual("a", two.Scalar("Patient.name.given.last()"));
-            Assert.Throws<InvalidOperationException>(() => two.Scalar("Patient.name.given.upper()"));
-
-            // A collection with a value-less primitive after the first item was already handled this way
-            var reversed = new Patient();
-            reversed.Name.Add(new HumanName { GivenElement = [new FhirString("a"), valueless] });
-            Assert.AreEqual(false, reversed.Scalar("Patient.name.given = 'a'"));
-        }
-
         // Verifies https://github.com/FirelyTeam/firely-net-sdk/issues/3822
         [TestMethod]
         [DataRow("Patient.name[0].given.join(',')", "a")] // value-less item first
@@ -501,6 +473,44 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
             patient.Name.Add(new HumanName { GivenElement = [new FhirString("a")] });
 
             Assert.ThrowsExactly<InvalidOperationException>(() => patient.Scalar(expression));
+        }
+
+        [TestMethod]
+        public void JoinWithValuelessFirstItemIsNoLongerEmptyInPredicate()
+        {
+            var patient = new Patient();
+            patient.Name.Add(new HumanName { GivenElement = [new FhirString(), new FhirString("a")] });
+
+            Assert.IsFalse(patient.Predicate("Patient.name.given.join(',') = 'x'"));
+            Assert.IsTrue(patient.Predicate("Patient.name.given.join(',') = 'a'"));
+        }
+
+        // Verifies https://github.com/FirelyTeam/firely-net-sdk/issues/3743
+        [TestMethod]
+        public void EmptyPropagationOnlyForASingleValuelessPrimitive()
+        {
+            var valueless = new FhirString();
+            valueless.AddExtension("http://example.org/ext", new FhirString("test"));
+
+            // A single primitive without a value is treated as empty
+            var single = new Patient();
+            single.Name.Add(new HumanName { GivenElement = [valueless] });
+            Assert.IsNull(single.Scalar("Patient.name.given = 'a'"));
+            Assert.IsNull(single.Scalar("'a' = Patient.name.given"));
+
+            // A collection of more than one item is not, even when its first item has no value
+            var two = new Patient();
+            two.Name.Add(new HumanName { GivenElement = [valueless, new FhirString("a")] });
+            Assert.AreEqual(false, two.Scalar("Patient.name.given = 'a'"));
+            Assert.AreEqual(false, two.Scalar("'a' = Patient.name.given"));
+            Assert.AreEqual(2, two.Scalar("Patient.name.given.count()"));
+            Assert.AreEqual("a", two.Scalar("Patient.name.given.last()"));
+            Assert.Throws<InvalidOperationException>(() => two.Scalar("Patient.name.given.upper()"));
+
+            // A collection with a value-less primitive after the first item was already handled this way
+            var reversed = new Patient();
+            reversed.Name.Add(new HumanName { GivenElement = [new FhirString("a"), valueless] });
+            Assert.AreEqual(false, reversed.Scalar("Patient.name.given = 'a'"));
         }
     }
 
