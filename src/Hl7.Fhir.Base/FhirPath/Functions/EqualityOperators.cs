@@ -350,9 +350,10 @@ namespace Hl7.FhirPath.Functions
                 return result;
             }
 
-            // A value element can be present with only extensions (e.g. data-absent-reason), so check its value.
+            // A value element can be present with only extensions (e.g. data-absent-reason), or hold a value that
+            // is not a decimal (leniently parsed), so check its type.
             private static bool isComparableQuantity(ITypedElement element) =>
-                element.Children("value").FirstOrDefault()?.Value is not null &&
+                element.Children("value").FirstOrDefault()?.Value is decimal or P.Decimal &&
                 !element.Children("comparator").Any();
         }
 

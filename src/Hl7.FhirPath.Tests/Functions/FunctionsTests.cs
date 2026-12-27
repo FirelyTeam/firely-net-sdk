@@ -619,6 +619,28 @@ namespace HL7.FhirPath.Tests
             // .NET's own hash for the System type follows the same rule
             new Hl7.Fhir.ElementModel.Types.Quantity(1m, "g").GetHashCode()
                 .Should().Be(new Hl7.Fhir.ElementModel.Types.Quantity(1.000000001m, "g").GetHashCode());
+            Hl7.Fhir.ElementModel.Types.Quantity.ForCalendarDuration(1, "week").GetHashCode()
+                .Should().Be(new Hl7.Fhir.ElementModel.Types.Quantity(1, "wk").GetHashCode());
+
+            // FHIR Quantities with unit text only, or no unit, take other paths in the conversion
+            fhirHash(new Quantity { Value = 1m, Unit = "year" }).Should().Be(hash(Hl7.Fhir.ElementModel.Types.Quantity.ForCalendarDuration(1, "year")));
+            fhirHash(new Quantity { Value = 2m, Unit = "mg" }).Should().Be(fhirHash(new Quantity { Value = 2.0m, Unit = "mg" }));
+            fhirHash(new Quantity { Value = 3m }).Should().Be(hash(new(3m)));
+        }
+
+        // #3760: a single malformed quantity (a value that is not a decimal, e.g. leniently parsed from "12.5")
+        // must not make the hash throw; only comparing it with another comparable quantity may.
+        [TestMethod]
+        public void QuantityHashOfMalformedValueDoesNotThrow()
+        {
+            var provider = ModelInspector.Base;
+            var malformed = ElementNode.Root(provider, "Quantity");
+            malformed.Add(provider, "value", "12.5", "decimal");
+
+            var comparer = Hl7.FhirPath.Functions.EqualityOperators.TypedElementEqualityComparer;
+            Action act = () => comparer.GetHashCode(malformed);
+            act.Should().NotThrow();
+            new ITypedElement[] { malformed }.Distinct(comparer).Should().HaveCount(1);
         }
 
         /// <summary>
