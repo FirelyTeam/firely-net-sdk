@@ -26,7 +26,7 @@ public enum DecimalComparison
 
     /// <summary>
     /// Comparison is done on values rounded to the scale of the
-    /// least precise operand. Implies <see cref="DecimalComparison.IgnoreTrailingZeroes" />.
+    /// least precise operand, with halves rounded away from zero. Implies <see cref="DecimalComparison.IgnoreTrailingZeroes" />.
     /// </summary>
     RoundToSmallestScale
 }

@@ -53,4 +53,8 @@
   `skip(5.0 div 2)` and `round(5.0 div 2)` now throw, and `toInteger()`/`toLong()` on it return empty.
   It returns empty instead of throwing when the quotient is outside the decimal range.
   See issue [#3796](https://github.com/FirelyTeam/firely-net-sdk/issues/3796).
+- `~` and `!~` on decimals now round halves away from zero, as the FHIRPath specification defines for `round()`, instead of
+  to the nearest even digit. So `0.5 ~ 1`, `2.5 ~ 3` and `-2.5 ~ -3` are now true, and `0.5 ~ 0` and `2.5 ~ 2` are now false.
+  `Decimal.Equals()` with `DecimalComparison.RoundToSmallestScale` follows the same rule.
+  See issue [#3831](https://github.com/FirelyTeam/firely-net-sdk/issues/3831).
 

@@ -178,6 +178,21 @@ namespace Hl7.Fhir.ElementModel.Tests
                 (4m, null, false),
                 (1.2m/1.8m, 0.66666667m, true),
 
+                // halves round away from zero (#3831)
+                (0.5m, 1m, true),
+                (0.5m, 0m, false),
+                (1.5m, 2m, true),
+                (2.5m, 3m, true),
+                (2.5m, 2m, false),
+                (3m, 2.5m, true),
+                (2.4999m, 2m, true),
+                (-0.5m, -1m, true),
+                (-0.5m, 0m, false),
+                (-2.5m, -3m, true),
+                (-2.5m, -2m, false),
+                (0.125m, 0.13m, true),
+                (0.125m, 0.12m, false),
+
                 ("left", "left", true),
                 ("left", "right", false),
                 ("left", " left", false),

@@ -82,8 +82,9 @@ public class Decimal(decimal value = 0) : Any, IComparable, ICqlEquatable, ICqlO
         static bool scaleEq(decimal a, decimal b)
         {
             var roundPrec = Math.Min(Scale(a, true), Scale(b, true));
-            var lr = Math.Round(a, roundPrec);
-            var rr = Math.Round(b, roundPrec);
+            // Halves round away from zero, as the FHIRPath and CQL specs define for round().
+            var lr = Math.Round(a, roundPrec, MidpointRounding.AwayFromZero);
+            var rr = Math.Round(b, roundPrec, MidpointRounding.AwayFromZero);
             return eq(lr, rr);
         }
 

@@ -325,6 +325,19 @@ namespace Hl7.FhirPath.Tests
             isB(@"@T13:45:02 != @T14:45:02");
         }
 
+        // Verifies https://github.com/FirelyTeam/firely-net-sdk/issues/3831
+        [TestMethod]
+        public void TestDecimalEquivalenceRoundsHalvesAwayFromZero()
+        {
+            isB("0.5 ~ 1");
+            isB("2.5 ~ 3");
+            isB("3 ~ 2.5");
+            isB("2.5 !~ 2");
+            isB("-2.5 ~ -3");
+            isB("-2.5 !~ -2");
+            isB("(0.5 | 2.5) ~ (3 | 1)");
+        }
+
         [TestMethod]
         public void TestDateTimeEquivalence()
         {
