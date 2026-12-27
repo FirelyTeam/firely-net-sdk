@@ -46,4 +46,13 @@
   Callers will see this: a comparison with such a result, like `10.power(-40) = 0`, is now empty instead of true or
   false, and `~ 0` is now false instead of true. `Predicate()` treats an empty result as true and `IsTrue()` treats it as false.
   See issue [#3809](https://github.com/FirelyTeam/firely-net-sdk/issues/3809).
+- `ceiling()`, `floor()` and `truncate()` now return an Integer instead of a Decimal, as the FHIRPath specification requires,
+  and also accept a Quantity, such as `(5.5 'mg').floor()` giving `5 'mg'`. A result outside the Integer range is now empty,
+  such as `3000000000.5.floor()`. Callers will see this: `1.5.floor() is Decimal` is now false, `Scalar()` returns an `int`,
+  and arithmetic between such a result and another Integer is now Integer arithmetic, which gives empty beyond the Integer range.
+  See issue [#3778](https://github.com/FirelyTeam/firely-net-sdk/issues/3778).
+- `exp()` now returns empty when the result is too large or too small for a .NET decimal. Before, `100.exp()` threw and
+  `(-100).exp()` gave `0`. `ln()` and `log()` of zero or a negative number, and `log()` with a base that is zero, negative or 1,
+  still throw, but now with a message that names the problem. `Predicate()` treats an empty result as true and `IsTrue()` treats it as false.
+  See issue [#3778](https://github.com/FirelyTeam/firely-net-sdk/issues/3778).
 

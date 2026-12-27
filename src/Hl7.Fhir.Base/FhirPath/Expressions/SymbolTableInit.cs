@@ -189,16 +189,21 @@ public static class SymbolTableInit
         t.Add("abs", (long f) => f == long.MinValue ? (long?)null : Math.Abs(f), doNullProp: true);
         t.Add("abs", (decimal f) => Math.Abs(f), doNullProp: true);
         t.Add("abs", (P.Quantity f) => new P.Quantity(Math.Abs(f.Value), f.Unit, f.System), doNullProp: true);
-        t.Add("ceiling", (decimal f) => Math.Ceiling(f), doNullProp: true);
-        t.Add("exp", (decimal f) => Math.Exp((double)f), doNullProp: true);
-        t.Add("floor", (decimal f) => Math.Floor(f), doNullProp: true);
-        t.Add("ln", (decimal f) => Math.Log((double)f), doNullProp: true);
-        t.Add("log", (decimal f, decimal @base) => Math.Log((double)f, (double)@base), doNullProp: true);
+        // ceiling(), floor() and truncate() of a Decimal give an Integer, or empty if the result is outside the Integer range.
+        // A Quantity has a Decimal value, so for a Quantity the result is not limited to the Integer range.
+        t.Add("ceiling", (decimal f) => nullOnOverflow(() => (int)Math.Ceiling(f)), doNullProp: true);
+        t.Add("ceiling", (P.Quantity f) => new P.Quantity(Math.Ceiling(f.Value), f.Unit, f.System), doNullProp: true);
+        t.Add("exp", (decimal f) => f.Exp(), doNullProp: true);
+        t.Add("floor", (decimal f) => nullOnOverflow(() => (int)Math.Floor(f)), doNullProp: true);
+        t.Add("floor", (P.Quantity f) => new P.Quantity(Math.Floor(f.Value), f.Unit, f.System), doNullProp: true);
+        t.Add("ln", (decimal f) => f.Ln(), doNullProp: true);
+        t.Add("log", (decimal f, decimal @base) => f.Log(@base), doNullProp: true);
         t.Add("power", (decimal f, decimal exponent) => f.Power(exponent), doNullProp: true);
         t.Add("round", (decimal f, long precision) => Math.Round(f, (int)precision), doNullProp: true);
         t.Add("round", (decimal f) => Math.Round(f), doNullProp: true);
         t.Add("sqrt", (decimal f) => f.Sqrt(), doNullProp: true);
-        t.Add("truncate", (decimal f) => Math.Truncate(f), doNullProp: true);
+        t.Add("truncate", (decimal f) => nullOnOverflow(() => (int)Math.Truncate(f)), doNullProp: true);
+        t.Add("truncate", (P.Quantity f) => new P.Quantity(Math.Truncate(f.Value), f.Unit, f.System), doNullProp: true);
 
         // The next two functions existed pre-normative, so we have kept them.
         t.Add("is", (PocoNode f, string name) => f.Is(name), doNullProp: true);
