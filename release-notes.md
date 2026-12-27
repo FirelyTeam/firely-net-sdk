@@ -44,6 +44,6 @@
 - Decimal `*`, `/` and `power()` now return empty instead of `0` when the result is not zero but too small for a .NET
   decimal, such as `0.0000000000000000000000000001 * 0.1` and `10.power(-40)`, as the FHIRPath specification requires.
   Callers will see this: a comparison with such a result, like `10.power(-40) = 0`, is now empty instead of true or
-  false. `Predicate()` treats an empty result as true and `IsTrue()` treats it as false.
+  false, and `~ 0` is now false instead of true. `Predicate()` treats an empty result as true and `IsTrue()` treats it as false.
   See issue [#3809](https://github.com/FirelyTeam/firely-net-sdk/issues/3809).
 
