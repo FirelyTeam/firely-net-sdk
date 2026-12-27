@@ -454,6 +454,8 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
             Assert.AreEqual(false, two.Scalar("Patient.name.given = 'a'"));
             Assert.AreEqual(false, two.Scalar("'a' = Patient.name.given"));
             Assert.AreEqual(2, two.Scalar("Patient.name.given.count()"));
+            Assert.AreEqual("a", two.Scalar("Patient.name.given.last()"));
+            Assert.Throws<InvalidOperationException>(() => two.Scalar("Patient.name.given.upper()"));
 
             // A collection with a value-less primitive after the first item was already handled this way
             var reversed = new Patient();
