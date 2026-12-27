@@ -61,7 +61,7 @@ namespace Hl7.Fhir.Utility
             if (string.IsNullOrEmpty(s)) return string.Empty;
 
             // Return char and concat substring.
-            return char.ToUpper(s[0]) + s.Substring(1);
+            return char.ToUpperInvariant(s[0]) + s.Substring(1);
         }
 
         public static string Uncapitalize(this string s)
@@ -69,7 +69,7 @@ namespace Hl7.Fhir.Utility
             if (string.IsNullOrEmpty(s)) return string.Empty;
 
             // Return char and concat substring.
-            return char.ToLower(s[0]) + s.Substring(1);
+            return char.ToLowerInvariant(s[0]) + s.Substring(1);
         }
 
         internal static string[] SplitNotInQuotes(this string value, char separator)
