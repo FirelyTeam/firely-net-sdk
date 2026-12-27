@@ -48,9 +48,8 @@
   `skip(5.0 div 2)` and `round(5.0 div 2)` now throw, and `toInteger()`/`toLong()` on it return empty.
   It returns empty instead of throwing when the quotient is outside the decimal range.
   See issue [#3796](https://github.com/FirelyTeam/firely-net-sdk/issues/3796).
-- `=`, `!=`, `~` and `!~` no longer throw on a FHIR Quantity with a comparator or without a value. Such a quantity is
-  compared on all of its child elements, so `<5 mg` equals another `<5 mg`, but not `5 mg` or the literal `5 'mg'`.
-  Such a comparison with another quantity or a literal gives `false`, not empty. Functions that compare items, such as
-  `distinct()`, `union()` and `repeat()`, no longer throw on two such quantities either.
-  `Predicate()` and `IsTrue()` now return a result for such an expression where they threw.
+- `~` and `!~` no longer throw on a FHIR Quantity with a comparator or without a value. As for `=`, such a quantity is
+  compared on all its child elements, so `<5 mg` is equivalent to another `<5 mg`, but not to `5 mg` or the literal
+  `5 'mg'`. Unit codes are case-sensitive. `Predicate()` and `IsTrue()` now return a result for such an expression
+  where they threw.
   See issue [#3749](https://github.com/FirelyTeam/firely-net-sdk/issues/3749).
