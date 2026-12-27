@@ -95,16 +95,30 @@ public class DateTime : Any, IComparable, ICqlEquatable, ICqlOrderable
     }
 
     /// <summary>
-    /// Adds a time-based quantity (hours, minutes, seconds or milliseconds) to a date/time value that has no time component,
-    /// by converting it to whole days (see <see cref="AddCalendarDays"/>) and ignoring the remainder. For example,
+    /// Adds a time-based quantity (hours, minutes, seconds or milliseconds) to a date/time value that is less precise than the quantity,
+    /// by converting it to the highest precision of the value and ignoring the remainder. For example, <c>@2015-02-04T10:00 - 1 second</c>
+    /// gives <c>@2015-02-04T10:00</c> (0 whole minutes) and <c>@2015-02-04T10 + 90 minutes</c> gives <c>@2015-02-04T11</c>.
+    /// If the value has no time component, the quantity is converted to whole days (see <see cref="AddCalendarDays"/>):
     /// <c>@2015-02-04T + 25 hours</c> gives <c>@2015-02-05T</c>, and <c>@2015-02T + 1000 hours</c> (41 days) gives <c>@2015-03T</c>.
     /// </summary>
     /// <remarks>This follows FHIRPath 3.1.0 (Date/Time Arithmetic): the quantity is converted "to the highest precision in the
     /// partial (truncating any decimal fraction)" before it is added. The Java reference engine instead adds the time to the
-    /// start of the partial value, so there <c>@2015-02-04T - 1 hour</c> gives the previous day; here it is 0 whole days.</remarks>
-    private static DateTimeOffset addCalendarTime(DateTimeOffset value, DateTimePrecision precision, decimal quantity, int unitsPerDay) =>
-        // Truncate before dividing: the division rounds, and could otherwise round a quantity just under a whole day up.
-        AddCalendarDays(value, precision, decimal.Truncate(quantity) / unitsPerDay);
+    /// start of the partial value, so there <c>@2015-02-04T10:00 - 1 second</c> gives 09:59, and <c>@2015-02-04T - 1 hour</c> the previous day.</remarks>
+    private static DateTimeOffset addConvertedTime(DateTimeOffset value, DateTimePrecision precision, decimal quantity, int unitsPerDay)
+    {
+        // Truncate before dividing: the division rounds, and could otherwise round a quantity just under a whole unit up.
+        var wholeQuantity = decimal.Truncate(quantity);
+
+        return precision switch
+        {
+            DateTimePrecision.Second => value.AddSeconds(convertTo(SECONDS_PER_DAY)),
+            DateTimePrecision.Minute => value.AddMinutes(convertTo(MINUTES_PER_DAY)),
+            DateTimePrecision.Hour => value.AddHours(convertTo(HOURS_PER_DAY)),
+            _ => AddCalendarDays(value, precision, wholeQuantity / unitsPerDay)
+        };
+
+        double convertTo(int targetUnitsPerDay) => (double)decimal.Truncate(wholeQuantity / (unitsPerDay / targetUnitsPerDay));
+    }
 
     /// <summary>
     /// Rounds the contents of a <see cref="DateTimeOffset"/> to the given precision, unused precision if filled out
@@ -306,27 +320,23 @@ public class DateTime : Any, IComparable, ICqlEquatable, ICqlOrderable
             "week" or "weeks" or "wk" => AddCalendarWeeks(dateTimeValue._value, dateTimeValue.Precision, value),
             "day" or "days" or "d" => AddCalendarDays(dateTimeValue._value, dateTimeValue.Precision, value),
 
-            // If the value has no time component, a time-based quantity is converted to whole days.
+            // If the value is less precise than a time-based quantity, the quantity is first converted to the value's precision.
             // Otherwise it is added to the time: calendar semantics apply above seconds, so the decimal part of an hour or minute quantity is ignored.
             // Seconds and milliseconds are definite durations, applied to the millisecond (e.g. + 0.1 's' adds 100 ms,
             // + 1.5 'ms' adds 1 ms), as the Java R5 engine does. Unlike Java, which computes the fraction in double
             // (+ 2.3 's' adds 2299 ms there), this is exact. A value with seconds precision only gets whole seconds, also from a ms quantity.
-            "hour" or "hours" or "h" => dateTimeValue.Precision > DateTimePrecision.Day
+            "hour" or "hours" or "h" => dateTimeValue.Precision >= DateTimePrecision.Hour
                 ? dateTimeValue._value.AddHours((double)decimal.Truncate(value))
-                : addCalendarTime(dateTimeValue._value, dateTimeValue.Precision, value, HOURS_PER_DAY),
-            "minute" or "minutes" or "min" => dateTimeValue.Precision > DateTimePrecision.Day
+                : addConvertedTime(dateTimeValue._value, dateTimeValue.Precision, value, HOURS_PER_DAY),
+            "minute" or "minutes" or "min" => dateTimeValue.Precision >= DateTimePrecision.Minute
                 ? dateTimeValue._value.AddMinutes((double)decimal.Truncate(value))
-                : addCalendarTime(dateTimeValue._value, dateTimeValue.Precision, value, MINUTES_PER_DAY),
-            "s" or "second" or "seconds" => dateTimeValue.Precision > DateTimePrecision.Day
-                ? dateTimeValue.Precision == DateTimePrecision.Second
-                    ? dateTimeValue._value.AddSeconds((double)decimal.Truncate(value))
-                    : dateTimeValue._value.AddMilliseconds((double)decimal.Truncate(value * 1000))
-                : addCalendarTime(dateTimeValue._value, dateTimeValue.Precision, value, SECONDS_PER_DAY),
-            "ms" or "millisecond" or "milliseconds" => dateTimeValue.Precision > DateTimePrecision.Day
-                ? dateTimeValue.Precision == DateTimePrecision.Second
-                    ? dateTimeValue._value.AddSeconds((double)decimal.Truncate(value / 1000))
-                    : dateTimeValue._value.AddMilliseconds((double)decimal.Truncate(value))
-                : addCalendarTime(dateTimeValue._value, dateTimeValue.Precision, value, MILLISECONDS_PER_DAY),
+                : addConvertedTime(dateTimeValue._value, dateTimeValue.Precision, value, MINUTES_PER_DAY),
+            "s" or "second" or "seconds" => dateTimeValue.Precision == DateTimePrecision.Fraction
+                ? dateTimeValue._value.AddMilliseconds((double)decimal.Truncate(value * 1000))
+                : addConvertedTime(dateTimeValue._value, dateTimeValue.Precision, value, SECONDS_PER_DAY),
+            "ms" or "millisecond" or "milliseconds" => dateTimeValue.Precision == DateTimePrecision.Fraction
+                ? dateTimeValue._value.AddMilliseconds((double)decimal.Truncate(value))
+                : addConvertedTime(dateTimeValue._value, dateTimeValue.Precision, value, MILLISECONDS_PER_DAY),
             _ => throw new ArgumentException($"'{unit}' is not a valid time-valued unit", nameof(unit)),
         };
 
