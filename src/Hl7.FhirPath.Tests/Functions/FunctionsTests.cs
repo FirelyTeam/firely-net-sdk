@@ -448,6 +448,7 @@ namespace HL7.FhirPath.Tests
                     ("(5.5 'mg').floor() = 5 'mg'", true, false),
                     ("(-5.5 'mg').floor() = -6 'mg'", true, false),
                     ("(1.5 years).floor() = 1 year", true, false),
+                    ("(@2020-01-01 + (1.5 years).floor()) = @2021-01-01", true, false),
                     ("(3000000000.5 'mg').floor() = 3000000000.0 'mg'", true, false),
                     ("((1 'mg') | (2 'mg')).floor()", true, true), // should throw an error
 
@@ -478,6 +479,7 @@ namespace HL7.FhirPath.Tests
                     ("0.log(2)", true, true), // should throw an error
                     ("(-1).log(2)", true, true), // should throw an error
                     ("2.log(0)", true, true), // should throw an error
+                    ("1.log(0)", true, true), // should throw an error
                     ("2.log(-2)", true, true), // should throw an error
                     ("2.log(1)", true, true), // should throw an error
                     ("1.log(1.0)", true, true), // should throw an error
@@ -635,6 +637,21 @@ namespace HL7.FhirPath.Tests
             var node = input.ToTypedElement(ModelInspector.Base);
 
             node.Scalar(expression).Should().Be(expected);
+        }
+
+        [TestMethod]
+        [DataRow("ceiling()")]
+        [DataRow("floor()")]
+        [DataRow("truncate()")]
+        public void RoundingFunctionsRejectOtherFhirElements(string expression)
+        {
+            DataType[] inputs = [new FhirString("a"), new HumanName { Family = "a" }, new Quantity { Unit = "mg" }];
+
+            foreach (var input in inputs)
+            {
+                Action act = () => input.ToTypedElement(ModelInspector.Base).Scalar(expression);
+                act.Should().Throw<Exception>();
+            }
         }
 
         [TestMethod]
