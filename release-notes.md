@@ -43,6 +43,7 @@
   See issue [#3796](https://github.com/FirelyTeam/firely-net-sdk/issues/3796).
 - `=`, `!=`, `~` and `!~` no longer throw on a FHIR Quantity with a comparator or without a value. Such a quantity is
   compared on all of its child elements, so `<5 mg` equals another `<5 mg`, but not `5 mg` or the literal `5 'mg'`.
-  Functions that compare items, such as `distinct()`, `union()` and `repeat()`, no longer throw on it either.
+  Such a comparison with another quantity or a literal gives `false`, not empty. Functions that compare items, such as
+  `distinct()`, `union()` and `repeat()`, no longer throw on two such quantities either.
   `Predicate()` and `IsTrue()` now return a result for such an expression where they threw.
   See issue [#3749](https://github.com/FirelyTeam/firely-net-sdk/issues/3749).

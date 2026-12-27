@@ -116,9 +116,33 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
         [DataRow("%noValue ~ %noValue", true)]
         [DataRow("%noValue ~ %exactly5", false)]
         [DataRow("%noValue ~ %lessThan5", false)]
+        [DataRow("%lessThan5 ~ %lessThan5Megagram", false)] // unit codes are case-sensitive
+        [DataRow("%lessThan5 ~ {}", false)]
         [DataRow("%component ~ %component", true)] // nested quantities
         [DataRow("%component ~ %componentExactly5", false)]
         public void TestEquivalenceOfQuantitiesWithComparatorOrWithoutValue(string expression, bool expected)
+        {
+            evaluateWithQuantities(expression).Should().Be(expected);
+            evaluateWithQuantities(expression.Replace("~", "!~")).Should().Be(!expected);
+        }
+
+        [TestMethod]
+        [DataRow("%lessThan5 = %lessThan5WithZero", true)]
+        [DataRow("%lessThan5 = %exactly5", false)] // Java ignores the comparator and gives true
+        [DataRow("%lessThan5 = 5 'mg'", false)]
+        [DataRow("%lessThan5 != 5 'mg'", true)]
+        [DataRow("%lessThan5 = %lessThan5Megagram", false)]
+        [DataRow("%noValue = %noValue", true)]
+        [DataRow("%noValue = %exactly5", false)]
+        [DataRow("%lessThan5 in (%exactly5 | %lessThan5)", true)]
+        [DataRow("(%exactly5 | %lessThan6) contains %lessThan5", false)]
+        [DataRow("(%exactly5 | %lessThan5).intersect(%lessThan5 | %lessThan6).count() = 1", true)]
+        [DataRow("%comparatorExtension = %exactly5", true)] // extensions on primitives are not compared
+        [DataRow("(%comparatorExtension | %exactly5).count() = 1", true)]
+        public void TestEqualityOfQuantitiesWithComparatorOrWithoutValue(string expression, bool expected) =>
+            evaluateWithQuantities(expression).Should().Be(expected);
+
+        private static object evaluateWithQuantities(string expression)
         {
             static Quantity mg(decimal? value, Quantity.QuantityComparator? comparator = null) =>
                 new() { Value = value, Comparator = comparator, Unit = "mg", System = "http://unitsofmeasure.org", Code = "mg" };
@@ -131,6 +155,12 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
                 ["greaterThan5"] = mg(5, Quantity.QuantityComparator.GreaterThan),
                 ["exactly5"] = mg(5),
                 ["noValue"] = mg(null),
+                ["lessThan5Megagram"] = new Quantity { Value = 5, Comparator = Quantity.QuantityComparator.LessThan, Unit = "Mg", System = "http://unitsofmeasure.org", Code = "Mg" },
+                ["comparatorExtension"] = new Quantity
+                {
+                    Value = 5, Unit = "mg", System = "http://unitsofmeasure.org", Code = "mg",
+                    ComparatorElement = new Code<Quantity.QuantityComparator> { Extension = [new Extension("http://example.org/ext", new FhirString("x"))] }
+                },
                 ["component"] = new Observation.ComponentComponent { Value = mg(5, Quantity.QuantityComparator.LessThan) },
                 ["componentExactly5"] = new Observation.ComponentComponent { Value = mg(5) },
             };
@@ -139,10 +169,8 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
             {
                 Environment = elements.ToDictionary(e => e.Key, e => (IEnumerable<PocoNode>)[e.Value.ToPocoNode()])
             };
-            var focus = new Observation();
 
-            focus.Scalar(expression, context).Should().Be(expected);
-            focus.Scalar(expression.Replace("~", "!~"), context).Should().Be(!expected);
+            return new Observation().Scalar(expression, context);
         }
 
         [TestMethod]
