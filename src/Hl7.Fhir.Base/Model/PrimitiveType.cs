@@ -82,7 +82,8 @@ public partial class PrimitiveType : P.IToSystemPrimitive
         {
             return this switch
             {
-                Instant { Value: { } ins } => P.DateTime.FromDateTimeOffset(ins),
+                // Parse the text rather than converting Value, a DateTimeOffset that has lost the written precision.
+                Instant { JsonValue: string ins } when P.DateTime.TryParse(ins, out var parsed) && parsed.IsInstant => parsed,
                 Time { Value: { } time } => P.Time.Parse(time),
                 Date { Value: { } dt } => P.Date.Parse(dt),
                 FhirDateTime { Value: { } fdt } => P.DateTime.Parse(fdt),
@@ -94,7 +95,7 @@ public partial class PrimitiveType : P.IToSystemPrimitive
                 { } prim => prim.JsonValue
             };
         }
-        // The Value getters of instant, integer64 and the integer types validate JsonValue and throw a CodedValidationException,
+        // The Value getters of integer64 and the integer types validate JsonValue and throw a CodedValidationException,
         // where the date and time types throw a FormatException from Parse. Both mean the same: an unparseable literal.
         catch (Exception e) when (e is FormatException or CodedValidationException)
         {
