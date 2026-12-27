@@ -35,10 +35,14 @@
   `patient.Predicate("gender in ('male' | 'female')")` now returns true where it returned false.
   `IsBoolean(expr, false)` now returns false where it returned true; `IsTrue` is unchanged.
   See issue [#3741](https://github.com/FirelyTeam/firely-net-sdk/issues/3741).
-- `distinct()`, `isDistinct()`, `union`/`|`, `intersect()` and `repeat()` now treat DateTime and Time values that
-  differ only below a millisecond as one item and keep the first, as `=` already did. For example,
-  `(@T10:00:00.1234 | @T10:00:00.1235).count()` is now 1 instead of 2. The results of `=`, `<` and `>` do not change.
-  In .NET, `GetHashCode()` of the system types `DateTime` and `Time` now agrees with `Equals()` in the same way.
+- `distinct()`, `isDistinct()`, `union`/`|`, `intersect()` and `repeat()` now treat DateTime, instant and
+  Time values that differ only below a millisecond as one item, as `=` already did. For example,
+  `(@T10:00:00.1234 | @T10:00:00.1235).count()` is now 1 instead of 2, and `isDistinct()` on such values is now
+  `false`, so a constraint that uses it can start to fail. The results of `=`, `<` and `>` do not change.
+  In .NET, `GetHashCode()` of the system types `DateTime` and `Time` now agrees with `Equals()`: it ignores digits
+  below a millisecond and, for `Time`, the date it was created from. `DateTime.Equals()` still throws for values that
+  cannot be compared, such as one with and one without an offset. A `HashSet` or `Dictionary` with both can now throw
+  when they differ only below a millisecond, as it already did when they had the same digits.
   See issue [#3823](https://github.com/FirelyTeam/firely-net-sdk/issues/3823).
 - `div` now returns a Decimal instead of a Long when either operand is a Decimal, as the FHIRPath specification
   requires, such as `5.5 div 0.7` giving `7` as a Decimal. The result can no longer be used where an Integer is
