@@ -18,6 +18,11 @@
 - FHIRPath now parses long literals such as `1L`. A `ConstantExpression` with a `long` value, such as
   `new ConstantExpression(5L)`, now prints as `5L` instead of `5` in `EchoVisitor` and `CanonicalVisitor`.
   See issue [#3748](https://github.com/FirelyTeam/firely-net-sdk/issues/3748).
+- FHIRPath `+` and `-` now work on two quantities with the same unit (System quantities and FHIR Quantity
+  elements), and add a duration to a Time or subtract one from it. `DateTime.TruncateToDate()` (and so `toDate()`) no longer keeps the timezone offset.
+  A Date or Time plus or minus a FHIR Quantity element no longer throws a cast error, and `abs()` and unary minus
+  on a quantity keep its unit system (so `(1 year).abs() = 1 year`).
+  See issues [#3791](https://github.com/FirelyTeam/firely-net-sdk/issues/3791) and [#3755](https://github.com/FirelyTeam/firely-net-sdk/issues/3755).
 - Integer and Long `+`, `-`, `*`, `div` and unary `-` now return empty when the result overflows, as the FHIRPath spec
   requires. Before, the result wrapped around (e.g. `2147483647 + 1` gave `-2147483648`), and the minimum value `div -1` threw.
   `mod` with `-1` now returns `0` instead of throwing for the minimum value.
@@ -30,4 +35,32 @@
   `patient.Predicate("gender in ('male' | 'female')")` now returns true where it returned false.
   `IsBoolean(expr, false)` now returns false where it returned true; `IsTrue` is unchanged.
   See issue [#3741](https://github.com/FirelyTeam/firely-net-sdk/issues/3741).
+- Operators and functions that return empty for an empty operand now only treat a primitive without a value
+  (e.g. one with only extensions) as empty when it is the single item. A collection of more items is no longer
+  treated as empty because its first item has no value. This affects every function and operator that
+  propagates empty, not only `=`. With a value-less given name followed by `'a'`, these returned empty before:
+  - `Patient.name.given = 'a'` now returns `false`. `Predicate()` treats an empty result as true, so
+    `patient.Predicate("Patient.name.given = 'a'")` now returns false where it returned true.
+  - Expressions that need a single item now throw, such as `given > 'a'`, `given.upper()`, `given.length()`,
+    `given.toString()`, `given.startsWith('a')`, `given is string`, `given.single()` and `given.not()`.
+    `given.join(',')` now throws "Join function can only be performed on string collections".
+  - `first()`, `last()`, `tail()`, `skip()`, `take()`, `[i]`, `ofType()`, `extension()` and `children()` now
+    return items.
+  See issue [#3743](https://github.com/FirelyTeam/firely-net-sdk/issues/3743).
+- Functions that work on items instead of values no longer return empty for a single primitive without a value
+  (e.g. one with only a data-absent-reason extension): `extension()`, `children()`, `descendants()`, `first()`,
+  `last()`, `single()`, `skip()`, `take()`, the indexer, `ofType()`, and the `as` and `is` operators and functions.
+  So `Patient.name.given.extension(url)` now finds the extension, and `Patient.name.given is string` gives `true`.
+  Callers will see this: `Predicate()` treats an empty result as true, so for such a name
+  `patient.Predicate("Patient.name.given.first().empty()")` and `patient.Predicate("Patient.name.given is boolean")`
+  now return false where they returned true, and `IsTrue("Patient.name.given is string")` now returns true.
+  An `is` or `as` operator is now also evaluated when the input of the expression (or `$this`) is empty or has no
+  value, so `(1 | 2) is Integer` now throws there too instead of returning empty, as `is` needs a single item.
+  See issue [#3821](https://github.com/FirelyTeam/firely-net-sdk/issues/3821).
+- `div` now returns a Decimal instead of a Long when either operand is a Decimal, as the FHIRPath specification
+  requires, such as `5.5 div 0.7` giving `7` as a Decimal. The result can no longer be used where an Integer is
+  required (indexer, `skip`, `take`, `round` precision), so `(1|2|3)[3.0 div 2]`, `take(5.0 div 2)`,
+  `skip(5.0 div 2)` and `round(5.0 div 2)` now throw, and `toInteger()`/`toLong()` on it return empty.
+  It returns empty instead of throwing when the quotient is outside the decimal range.
+  See issue [#3796](https://github.com/FirelyTeam/firely-net-sdk/issues/3796).
 

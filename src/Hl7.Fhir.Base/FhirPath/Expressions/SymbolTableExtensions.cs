@@ -58,6 +58,17 @@ public static class SymbolTableExtensions
                 InvokeeFactory.Wrap(func, doNullProp));
     }
 
+    /// <summary>
+    /// Adds a function that works on the items in the focus as nodes, not on their values. It returns empty when
+    /// the focus has no items, but unlike with <c>doNullProp</c>, a primitive without a value counts as an item.
+    /// </summary>
+    internal static void AddForItems<A, R>(this SymbolTable table, string name, Func<A, R> func) =>
+        table.Add(new CallSignature(name, typeof(R), typeof(A)), InvokeeFactory.WrapForItems(func));
+
+    /// <inheritdoc cref="AddForItems{A,R}"/>
+    internal static void AddForItems<A, B, R>(this SymbolTable table, string name, Func<A, B, R> func) =>
+        table.Add(new CallSignature(name, typeof(R), typeof(A), typeof(B)), InvokeeFactory.WrapForItems(func));
+
     public static void AddLogic(this SymbolTable table, string name, Func<Func<bool?>, Func<bool?>, bool?> func)
     {
         table.Add(new CallSignature(name, typeof(bool?), typeof(object), typeof(Func<bool?>), typeof(Func<bool?>)),
