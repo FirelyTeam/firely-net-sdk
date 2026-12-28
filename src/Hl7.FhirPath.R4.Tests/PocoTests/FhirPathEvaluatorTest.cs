@@ -462,6 +462,95 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
             reversed.Name.Add(new HumanName { GivenElement = [new FhirString("a"), valueless] });
             Assert.AreEqual(false, reversed.Scalar("Patient.name.given = 'a'"));
         }
+
+        private static Patient patientWithValuelessGivenName()
+        {
+            var valueless = new FhirString();
+            valueless.AddExtension("http://example.org/ext", new FhirString("test"));
+
+            var patient = new Patient();
+            patient.Name.Add(new HumanName { GivenElement = [valueless] });
+            return patient;
+        }
+
+        // Verifies https://github.com/FirelyTeam/firely-net-sdk/issues/3821
+        [TestMethod]
+        [DataRow("extension('http://example.org/ext')", 1)]
+        [DataRow("extension('http://example.org/other')", 0)]
+        [DataRow("children()", 1)]
+        [DataRow("descendants()", 3)] // the extension, its url and its value
+        [DataRow("first()", 1)]
+        [DataRow("last()", 1)]
+        [DataRow("single()", 1)]
+        [DataRow("tail()", 0)]
+        [DataRow("skip(0)", 1)]
+        [DataRow("skip(1)", 0)]
+        [DataRow("take(1)", 1)]
+        [DataRow("take(0)", 0)]
+        [DataRow("ofType(string)", 1)]
+        [DataRow("ofType(boolean)", 0)]
+        [DataRow("as(string)", 1)]
+        [DataRow("as(boolean)", 0)]
+        [DataRow("where($this is string)", 1)]
+        [DataRow("select($this as string)", 1)]
+        [DataRow("first().extension('http://example.org/ext')", 1)]
+        // An argument is used as a value, so an empty or value-less one still gives empty
+        [DataRow("skip({})", 0)]
+        [DataRow("take({})", 0)]
+        [DataRow("extension({})", 0)]
+        [DataRow("extension(%context.name.given)", 0)]
+        public void NodeFunctionsKeepASingleValuelessPrimitive(string function, int expected) =>
+            Assert.AreEqual(expected, patientWithValuelessGivenName().Select($"Patient.name.given.{function}").Count());
+
+        [TestMethod]
+        [DataRow("Patient.name.given[0].exists()", true)]
+        [DataRow("Patient.name.given[1].exists()", false)]
+        [DataRow("(Patient.name.given as string).exists()", true)]
+        [DataRow("(Patient.name.given as boolean).exists()", false)]
+        [DataRow("Patient.name.given is string", true)]
+        [DataRow("Patient.name.given is boolean", false)]
+        [DataRow("Patient.name.given.is(string)", true)]
+        [DataRow("Patient.name.given.is(boolean)", false)]
+        [DataRow("Patient.name.given.select($this is string)", true)]
+        [DataRow("Patient.name.given.select(1 is Integer)", true)]
+        // Functions and operators that use the value still give empty
+        [DataRow("Patient.name.given.upper()", null)]
+        [DataRow("Patient.name.given.first().upper()", null)]
+        [DataRow("Patient.name.given.toString()", null)]
+        [DataRow("Patient.name.given > 'a'", null)]
+        public void TypeOperatorsAndIndexerKeepASingleValuelessPrimitive(string expression, bool? expected) =>
+            Assert.AreEqual(expected, patientWithValuelessGivenName().Scalar(expression));
+
+        [TestMethod]
+        [DataRow(".children()")]
+        [DataRow(".descendants()")]
+        [DataRow(".first()")]
+        [DataRow(".last()")]
+        [DataRow(".single()")]
+        [DataRow(".tail()")]
+        [DataRow(".skip(0)")]
+        [DataRow(".take(1)")]
+        [DataRow(".ofType(string)")]
+        [DataRow(".as(string)")]
+        [DataRow(".is(string)")]
+        [DataRow(".extension('http://example.org/ext')")]
+        [DataRow("[0]")]
+        [DataRow(" is string")]
+        [DataRow(" as string")]
+        public void NodeFunctionsGiveEmptyWithoutItems(string function) =>
+            Assert.AreEqual(0, patientWithValuelessGivenName().Select($"Patient.contact.name.given{function}").Count());
+
+        [TestMethod]
+        public void SingleAndIsStillNeedASingleItem()
+        {
+            var patient = patientWithValuelessGivenName();
+            patient.Name[0].GivenElement.Add(new FhirString("a"));
+
+            Assert.ThrowsExactly<InvalidOperationException>(() => patient.Scalar("Patient.name.given.single()"));
+            Assert.ThrowsExactly<InvalidOperationException>(() => patient.Scalar("Patient.name.given is string"));
+            Assert.ThrowsExactly<InvalidOperationException>(() => patient.Scalar("Patient.name.given.is(string)"));
+            Assert.ThrowsExactly<InvalidOperationException>(() => patient.Scalar("Patient.name.given.select((1 | 2) is Integer)"));
+        }
     }
 
     [TestClass]
