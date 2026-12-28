@@ -49,6 +49,121 @@ namespace HL7.FhirPath.Tests
                     ("(@2016-08 - 30 weeks) = @2016-01", true, false),
                     ("(@2016-08 - 31 weeks) = @2016-01", true, false),
 
+                    // FHIRPath 3.1.0, Date/Time Arithmetic: examples from the specification
+                    ("(@1973-12-25 + 7 days) = @1974-01-01", true, false),
+                    ("(@1973-12-25 + 7.9 days) = @1974-01-01", true, false),
+                    ("(@1973-12-25 + 1 week) = @1974-01-01", true, false),
+                    ("(@2019-03-01 + 24 months) = @2021-03-01", true, false),
+                    ("(@2014 + 24 months) = @2016", true, false),
+                    ("(@2014 + 11 months) = @2014", true, false),
+                    ("(@2026-02 + 5 weeks) = @2026-03", true, false),
+                    ("(@2026-02 + 4 weeks) = @2026-02", true, false),
+                    ("(@2014 - 24 months) = @2012", true, false),
+                    ("(@2019-03-01 - 24 months) = @2017-03-01", true, false),
+                    ("(@2014 - 1 month) = @2014", true, false),
+                    ("(@2026-02 - 1 day) = @2026-02", true, false),
+
+                    // Partial dates: weeks are converted to days (7 per week), then to years (365 days)
+                    // or months (30 days), ignoring the remainder and the decimal part of the quantity.
+                    ("(@2015 + 52 weeks) = @2015", true, false),
+                    ("(@2015 + 53 weeks) = @2016", true, false),
+                    ("(@2015 - 52 weeks) = @2015", true, false),
+                    ("(@2015 - 53 weeks) = @2014", true, false),
+                    ("(@2015 + 52.9 weeks) = @2015", true, false),
+                    ("(@2015 + 104 weeks) = @2016", true, false),
+                    ("(@2026-02 + 4.5 weeks) = @2026-02", true, false),
+                    ("(@2026-02 + 29 days) = @2026-02", true, false),
+                    ("(@2026-02 + 30 days) = @2026-03", true, false),
+                    ("(@2015T + 52 weeks) = @2015T", true, false),
+                    ("(@2015T + 53 weeks) = @2016T", true, false),
+                    ("(@2016T + 365 days) = @2017T", true, false),
+                    ("(@2026-02T + 4 weeks) = @2026-02T", true, false),
+                    ("(@2026-02T + 5 weeks) = @2026-03T", true, false),
+                    ("(@2026-02T - 1 day) = @2026-02T", true, false),
+                    ("(@2015T - 53 weeks) = @2014T", true, false),
+                    ("(@2015 + 53 'wk') = @2016", true, false),
+                    ("(@2026-02 + 30 'd') = @2026-03", true, false),
+                    ("(@2026-12 + 5 weeks) = @2027-01", true, false),
+                    ("(@2026-02 + 365 days) = @2027-02", true, false),
+                    ("(@2015 - 52.9 weeks) = @2015", true, false),
+                    ("(@2026-03 - 4.5 weeks) = @2026-03", true, false),
+                    ("(@2012-02-27 + 1.9 weeks) = @2012-03-05", true, false),
+
+                    // Partial dateTimes without a time: time-based quantities are converted to whole days (24 hours), and from there
+                    // to months (30 days) or years (365 days), ignoring the remainder.
+                    ("(@2015-02-04T + 25 hours) = @2015-02-05T", true, false),
+                    ("(@2015-02-04T + 23 hours) = @2015-02-04T", true, false),
+                    ("(@2015-02-04T + 23.9 hours) = @2015-02-04T", true, false),
+                    ("(@2015-02-04T + 24 'h') = @2015-02-05T", true, false),
+                    ("(@2015-02-04T - 1 hour) = @2015-02-04T", true, false),
+                    ("(@2015-02-04T - 24 hours) = @2015-02-03T", true, false),
+                    ("(@2015-02-04T - 47 hours) = @2015-02-03T", true, false),
+                    ("(@2015-02-28T + 24 hours) = @2015-03-01T", true, false),
+                    ("(@2015-02-04T + 1439 minutes) = @2015-02-04T", true, false),
+                    ("(@2015-02-04T + 1440 minutes) = @2015-02-05T", true, false),
+                    ("(@2015-02-04T + 1440 'min') = @2015-02-05T", true, false),
+                    ("(@2015-02-04T + 86399 seconds) = @2015-02-04T", true, false),
+                    ("(@2015-02-04T + 86399.9999999999999999999999 's') = @2015-02-04T", true, false),
+                    ("(@2015-02-04T + 86400 seconds) = @2015-02-05T", true, false),
+                    ("(@2015-02-04T + 86400 's') = @2015-02-05T", true, false),
+                    ("(@2015-02-04T + 86399999 milliseconds) = @2015-02-04T", true, false),
+                    ("(@2015-02-04T + 86400000 milliseconds) = @2015-02-05T", true, false),
+                    ("(@2015-02-04T - 86400000 'ms') = @2015-02-03T", true, false),
+                    ("(@2015-02T + 1000 hours) = @2015-03T", true, false),
+                    ("(@2015-02T + 719 hours) = @2015-02T", true, false),
+                    ("(@2015-02T + 720 hours) = @2015-03T", true, false),
+                    ("(@2015-02T - 720 hours) = @2015-01T", true, false),
+                    ("(@2015-12T + 43200 minutes) = @2016-01T", true, false),
+                    ("(@2015-02T + 2592000 seconds) = @2015-03T", true, false),
+                    ("(@2016T + 8759 hours) = @2016T", true, false),
+                    ("(@2016T + 8760 hours) = @2017T", true, false),
+                    ("(@2016T - 8760 hours) = @2015T", true, false),
+                    ("(@2016T + 31536000 seconds) = @2017T", true, false),
+                    ("(@2016T + 31536000000.0 milliseconds) = @2017T", true, false),
+                    ("(@2015-02-04T - 23.9 hours) = @2015-02-04T", true, false),
+                    ("(@2015-02-04T + 0.5 's') = @2015-02-04T", true, false),
+                    ("(@2015-12-31T + 24 hours) = @2016-01-01T", true, false),
+                    ("(@2015-02T - 719 hours) = @2015-02T", true, false),
+                    ("(@2015-02T + 2592000000.0 'ms') = @2015-03T", true, false),
+                    ("(@2016T - 8759 hours) = @2016T", true, false),
+
+                    // DateTimes with hour, minute or second precision: a more precise quantity is converted to that precision, ignoring the remainder.
+                    ("(@2015-02-04T10:00 - 1 second) = @2015-02-04T10:00", true, false),
+                    ("(@2015-02-04T10:00 - 1 's') = @2015-02-04T10:00", true, false),
+                    ("(@2015-02-04T10:00 - 0.5 's') = @2015-02-04T10:00", true, false),
+                    ("(@2015-02-04T10:00 - 59 seconds) = @2015-02-04T10:00", true, false),
+                    ("(@2015-02-04T10:00 - 59.9999999999999999999999999 's') = @2015-02-04T10:00", true, false),
+                    ("(@2015-02-04T10:00 - 60 seconds) = @2015-02-04T09:59", true, false),
+                    ("(@2015-02-04T10:00 - 90 seconds) = @2015-02-04T09:59", true, false),
+                    ("(@2015-02-04T10:00 + 59 seconds) = @2015-02-04T10:00", true, false),
+                    ("(@2015-02-04T10:00 + 60 's') = @2015-02-04T10:01", true, false),
+                    ("(@2015-02-04T10:00 + 119.9 's') = @2015-02-04T10:01", true, false),
+                    ("(@2015-02-04T10:00 - 1 millisecond) = @2015-02-04T10:00", true, false),
+                    ("(@2015-02-04T10:00 - 59999 'ms') = @2015-02-04T10:00", true, false),
+                    ("(@2015-02-04T10:00 - 60000 'ms') = @2015-02-04T09:59", true, false),
+                    ("(@2015-02-04T10:00 + 60000 milliseconds) = @2015-02-04T10:01", true, false),
+                    ("(@2015-02-04T10:00 - 1.9 minutes) = @2015-02-04T09:59", true, false),
+                    ("(@2015-02-04T10:00 - 1 hour) = @2015-02-04T09:00", true, false),
+                    ("(@2015-02-04T10 - 1 minute) = @2015-02-04T10", true, false),
+                    ("(@2015-02-04T10 - 59 'min') = @2015-02-04T10", true, false),
+                    ("(@2015-02-04T10 - 60 minutes) = @2015-02-04T09", true, false),
+                    ("(@2015-02-04T10 - 90 minutes) = @2015-02-04T09", true, false),
+                    ("(@2015-02-04T10 + 119 minutes) = @2015-02-04T11", true, false),
+                    ("(@2015-02-04T10 - 1 second) = @2015-02-04T10", true, false),
+                    ("(@2015-02-04T10 - 3599 seconds) = @2015-02-04T10", true, false),
+                    ("(@2015-02-04T10 - 3600 seconds) = @2015-02-04T09", true, false),
+                    ("(@2015-02-04T10 + 3600 's') = @2015-02-04T11", true, false),
+                    ("(@2015-02-04T10 - 1 'ms') = @2015-02-04T10", true, false),
+                    ("(@2015-02-04T10 - 3599999 'ms') = @2015-02-04T10", true, false),
+                    ("(@2015-02-04T10 - 3600000 'ms') = @2015-02-04T09", true, false),
+                    ("(@2015-02-04T10 - 1.9 hours) = @2015-02-04T09", true, false),
+                    ("(@2015-02-04T10:00:00 - 999 'ms') = @2015-02-04T10:00:00", true, false),
+                    ("(@2015-02-04T10:00:00 - 1000 'ms') = @2015-02-04T09:59:59", true, false),
+                    ("(@2015-02-04T10:00:00 - 0.5 's') = @2015-02-04T10:00:00", true, false),
+                    ("(@2015-01-01T00:00 - 1 second) = @2015-01-01T00:00", true, false),
+                    ("(@0001-01-01T00:00 - 1 second) = @0001-01-01T00:00", true, false),
+                    ("(@2015-01-01T00:00 - 60 seconds) = @2014-12-31T23:59", true, false),
+
                     ("(@2012-02-13T10:45:31.1 + 30 minutes) = @2012-02-13T11:15:31.1", true, false),
                     ("(@2012-02-13T10:45:31.1 + 25 hours) = @2012-02-14T11:45:31.1", true, false),
                     ("(@2012-02-13T10:45:31.1 + 25 hours + 9 seconds) = @2012-02-14T11:45:40.1", true, false),
@@ -260,6 +375,27 @@ namespace HL7.FhirPath.Tests
                 dummy.IsBoolean(expression, expected.Value)
                     .Should().BeTrue(because: $"The expression was supposed to result in {expected}.");
             }
+        }
+
+        [TestMethod]
+        [DataRow("@2015-02-04 + 25 hours")]
+        [DataRow("@2015-02 + 1000 hours")]
+        public void AddingTimeBasedQuantityToDateIsAnError(string expression)
+        {
+            var act = () => ElementNode.ForPrimitive(true).Select(expression).ToList();
+            act.Should().Throw<InvalidOperationException>().WithMessage("*'hour' is not a valid time-valued unit*");
+        }
+
+        [TestMethod]
+        [DataRow("@9999-12-31T + 24 hours")]
+        [DataRow("@0001-01T - 720 hours")]
+        [DataRow("@0001-01-01T00:00 - 60 seconds")]
+        [DataRow("@9999-12-31T23 + 60 minutes")]
+        [DataRow("@2015-02-04T10:00 + 80000000000000000000000000.0 's'")]
+        public void AddingTimeBasedQuantityOutOfRangeIsAnError(string expression)
+        {
+            var act = () => ElementNode.ForPrimitive(true).Select(expression).ToList();
+            act.Should().Throw<Exception>();
         }
 
         [TestMethod]

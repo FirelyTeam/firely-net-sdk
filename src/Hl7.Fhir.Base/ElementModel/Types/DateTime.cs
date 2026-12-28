@@ -32,6 +32,95 @@ public class DateTime : Any, IComparable, ICqlEquatable, ICqlOrderable
     public static string FormatDateTimeOffset(DateTimeOffset dto) => dto.ToString(FMT_FULL, CultureInfo.InvariantCulture);
 
     /// <summary>
+    /// The number of days in a standard calendar year, used to convert a day-based quantity to years when it is
+    /// added to a date/time value that only has a year (FHIRPath 3.1.0, Date/Time Arithmetic).
+    /// </summary>
+    internal const int DAYS_PER_YEAR = 365;
+
+    /// <summary>
+    /// The number of days in a standard calendar month, used to convert a day-based quantity to months when it is
+    /// added to a date/time value that only has a year and a month (FHIRPath 3.1.0, Date/Time Arithmetic).
+    /// </summary>
+    internal const int DAYS_PER_MONTH = 30;
+
+    /// <summary>
+    /// The number of days in a calendar week.
+    /// </summary>
+    internal const int DAYS_PER_WEEK = 7;
+
+    private const int HOURS_PER_DAY = 24;
+    private const int MINUTES_PER_DAY = HOURS_PER_DAY * 60;
+    private const int SECONDS_PER_DAY = MINUTES_PER_DAY * 60;
+    private const int MILLISECONDS_PER_DAY = SECONDS_PER_DAY * 1000;
+
+    /// <summary>
+    /// Adds a number of calendar weeks to a date/time value with the given precision, by converting them to days
+    /// (see <see cref="AddCalendarDays"/>). The decimal part of <paramref name="weeks"/> is ignored before converting,
+    /// as FHIRPath ignores the decimal portion of all quantities above seconds: <c>@2026-02 + 4.5 weeks</c> is 28 days
+    /// and gives <c>@2026-02</c>, and <c>@2015 + 52 weeks</c> is 364 days and gives <c>@2015</c>.
+    /// </summary>
+    internal static DateTimeOffset AddCalendarWeeks(DateTimeOffset value, DateTimePrecision precision, decimal weeks) =>
+        AddCalendarDays(value, precision, decimal.Truncate(weeks) * DAYS_PER_WEEK);
+
+    /// <summary>
+    /// Adds a number of calendar months to a date/time value with the given precision. The decimal part of
+    /// <paramref name="months"/> is ignored. If the value only has a year, the months are converted directly
+    /// to whole years (12 months per year), and the remainder is ignored: <c>@2014 + 23 months</c> gives <c>@2015</c>.
+    /// </summary>
+    internal static DateTimeOffset AddCalendarMonths(DateTimeOffset value, DateTimePrecision precision, decimal months) =>
+        precision == DateTimePrecision.Year
+            ? value.AddYears((int)(months / 12))
+            : value.AddMonths((int)months);
+
+    /// <summary>
+    /// Adds a number of calendar days to a date/time value with the given precision. The decimal part of
+    /// <paramref name="days"/> is ignored. If the value has no day, the days are converted to the highest
+    /// precision it has, using a standard year of <see cref="DAYS_PER_YEAR"/> days and a standard month of
+    /// <see cref="DAYS_PER_MONTH"/> days, and the remainder is ignored. For example, <c>@2016 + 365 days</c> gives
+    /// <c>@2017</c>, and <c>@2026-02 + 4 weeks</c> (28 days) gives <c>@2026-02</c>.
+    /// </summary>
+    /// <remarks>This follows FHIRPath 3.1.0 (Date/Time Arithmetic): "convert the quantity to days, then to years
+    /// (chaining as needed)". The Java reference engine instead adds real calendar days and keeps the input's precision,
+    /// which gives <c>@2016</c> for <c>@2016 + 365 days</c>, contradicting the examples in the specification.</remarks>
+    internal static DateTimeOffset AddCalendarDays(DateTimeOffset value, DateTimePrecision precision, decimal days)
+    {
+        var wholeDays = decimal.Truncate(days);
+
+        return precision switch
+        {
+            DateTimePrecision.Year => value.AddYears((int)(wholeDays / DAYS_PER_YEAR)),
+            DateTimePrecision.Month => value.AddMonths((int)(wholeDays / DAYS_PER_MONTH)),
+            _ => value.AddDays((int)wholeDays)
+        };
+    }
+
+    /// <summary>
+    /// Adds a time-based quantity (hours, minutes, seconds or milliseconds) to a date/time value that cannot hold the full quantity,
+    /// by converting it to the highest precision of the value and ignoring the remainder. For example, <c>@2015-02-04T10:00 - 1 second</c>
+    /// gives <c>@2015-02-04T10:00</c> (0 whole minutes) and <c>@2015-02-04T10 + 90 minutes</c> gives <c>@2015-02-04T11</c>.
+    /// If the value has no time component, the quantity is converted to whole days (see <see cref="AddCalendarDays"/>):
+    /// <c>@2015-02-04T + 25 hours</c> gives <c>@2015-02-05T</c>, and <c>@2015-02T + 1000 hours</c> (41 days) gives <c>@2015-03T</c>.
+    /// </summary>
+    /// <remarks>This follows FHIRPath 3.1.0 (Date/Time Arithmetic): the quantity is converted "to the highest precision in the
+    /// partial (truncating any decimal fraction)" before it is added. The Java reference engine instead adds the time to the
+    /// start of the partial value, so there <c>@2015-02-04T10:00 - 1 second</c> gives 09:59, and <c>@2015-02-04T - 1 hour</c> the previous day.</remarks>
+    private static DateTimeOffset addConvertedTime(DateTimeOffset value, DateTimePrecision precision, decimal quantity, int unitsPerDay)
+    {
+        // Truncate before dividing: the division rounds, and could otherwise round a quantity just under a whole unit up.
+        var wholeQuantity = decimal.Truncate(quantity);
+
+        return precision switch
+        {
+            DateTimePrecision.Second => value.AddSeconds(convertTo(SECONDS_PER_DAY)),
+            DateTimePrecision.Minute => value.AddMinutes(convertTo(MINUTES_PER_DAY)),
+            DateTimePrecision.Hour => value.AddHours(convertTo(HOURS_PER_DAY)),
+            _ => AddCalendarDays(value, precision, wholeQuantity / unitsPerDay)
+        };
+
+        double convertTo(int targetUnitsPerDay) => (double)decimal.Truncate(wholeQuantity / (unitsPerDay / targetUnitsPerDay));
+    }
+
+    /// <summary>
     /// Rounds the contents of a <see cref="DateTimeOffset"/> to the given precision, unused precision if filled out
     /// as midnight, the first of january, GMT.
     /// </summary>
@@ -227,58 +316,66 @@ public class DateTime : Any, IComparable, ICqlEquatable, ICqlOrderable
         {
             // we can ignore precision, as the precision will "trim" it anyway, and if we add 13 months, then the year can tick over nicely
             "years" or "year" => dateTimeValue._value.AddYears((int)value),
-            "month" or "months" => dateTimeValue.Precision == DateTimePrecision.Year
-                ? dateTimeValue._value.AddYears((int)(value / 12))
-                : dateTimeValue._value.AddMonths((int)value),
-            "week" or "weeks" or "wk" => dateTimeValue.Precision switch
-            {
-                DateTimePrecision.Year => dateTimeValue._value.AddYears((int)(value / 52)),
-                DateTimePrecision.Month => dateTimeValue._value.AddMonths((int)(value * 7 / 30)),
-                _ => dateTimeValue._value.AddDays(((int)value) * 7)
-            },
-            "day" or "days" or "d" => dateTimeValue.Precision switch
-            {
-                DateTimePrecision.Year => dateTimeValue._value.AddYears((int)(value / 365)),
-                DateTimePrecision.Month => dateTimeValue._value.AddMonths((int)(value / 30)),
-                _ => dateTimeValue._value.AddDays((int)value)
-            },
+            "month" or "months" => AddCalendarMonths(dateTimeValue._value, dateTimeValue.Precision, value),
+            "week" or "weeks" or "wk" => AddCalendarWeeks(dateTimeValue._value, dateTimeValue.Precision, value),
+            "day" or "days" or "d" => AddCalendarDays(dateTimeValue._value, dateTimeValue.Precision, value),
 
-            // NOT ignoring precision on time based stuff if there is no time component
-            // if no time component, don't modify result
-            "hour" or "hours" or "h" => dateTimeValue.Precision > DateTimePrecision.Day
-                ? dateTimeValue._value.AddHours((double)value)
-                : dateTimeValue._value,
-            "minute" or "minutes" or "min" => dateTimeValue.Precision > DateTimePrecision.Day
-                ? dateTimeValue._value.AddMinutes((double)value)
-                : dateTimeValue._value,
-            "s" or "second" or "seconds" => dateTimeValue.Precision > DateTimePrecision.Day
-                ? dateTimeValue._value.AddSeconds((double)value)
-                : dateTimeValue._value,
-            "ms" or "millisecond" or "milliseconds" => dateTimeValue.Precision > DateTimePrecision.Day
-                ? dateTimeValue._value.AddMilliseconds((double)value)
-                : dateTimeValue._value,
+            // If the value is less precise than a time-based quantity, the quantity is first converted to the value's precision.
+            // Otherwise it is added to the time: calendar semantics apply above seconds, so the decimal part of an hour or minute quantity is ignored.
+            // Seconds and milliseconds are definite durations, applied to the millisecond (e.g. + 0.1 's' adds 100 ms,
+            // + 1.5 'ms' adds 1 ms), as the Java R5 engine does. Unlike Java, which computes the fraction in double
+            // (+ 2.3 's' adds 2299 ms there), this is exact. A value with seconds precision only gets whole seconds, also from a ms quantity.
+            "hour" or "hours" or "h" => dateTimeValue.Precision >= DateTimePrecision.Hour
+                ? dateTimeValue._value.AddHours((double)decimal.Truncate(value))
+                : addConvertedTime(dateTimeValue._value, dateTimeValue.Precision, value, HOURS_PER_DAY),
+            "minute" or "minutes" or "min" => dateTimeValue.Precision >= DateTimePrecision.Minute
+                ? dateTimeValue._value.AddMinutes((double)decimal.Truncate(value))
+                : addConvertedTime(dateTimeValue._value, dateTimeValue.Precision, value, MINUTES_PER_DAY),
+            "s" or "second" or "seconds" => dateTimeValue.Precision == DateTimePrecision.Fraction
+                ? dateTimeValue._value.AddMilliseconds((double)decimal.Truncate(value * 1000))
+                : addConvertedTime(dateTimeValue._value, dateTimeValue.Precision, value, SECONDS_PER_DAY),
+            "ms" or "millisecond" or "milliseconds" => dateTimeValue.Precision == DateTimePrecision.Fraction
+                ? dateTimeValue._value.AddMilliseconds((double)decimal.Truncate(value))
+                : addConvertedTime(dateTimeValue._value, dateTimeValue.Precision, value, MILLISECONDS_PER_DAY),
             _ => throw new ArgumentException($"'{unit}' is not a valid time-valued unit", nameof(unit)),
         };
 
-        var resultRepresentation = dto.ToString(FMT_FULL, CultureInfo.InvariantCulture);
-        var originalRepresentation = dateTimeValue.ToString();
+        if (dateTimeValue.Precision >= DateTimePrecision.Second)
+            return Parse(formatWithSecondsOrFraction(dto, dateTimeValue));
 
-        if (resultRepresentation.Length > originalRepresentation.Length)
-        {
-            // need to trim appropriately.
-            if (dateTimeValue.Precision <= DateTimePrecision.Minute)
-                resultRepresentation = resultRepresentation.Substring(0, originalRepresentation.Length);
-            else
-            {
-                if (!dateTimeValue.HasOffset)
-                {
-                    // trim the offset from it
-                    resultRepresentation = dto.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFFF");
-                }
-            }
-        }
+        // Format at the input's precision (and offset, if any). Cutting the full representation
+        // to the length of the input does not work when the input has an offset, since the
+        // offset then sits where the full representation has the seconds.
+        return Parse(ToStringWithPrecision(dto, dateTimeValue.Precision, dateTimeValue.HasOffset));
+    }
 
-        return Parse(resultRepresentation);
+    /// <summary>
+    /// Formats the result of date/time arithmetic on a datetime with seconds or fraction precision, so that it keeps
+    /// the precision and offset of the input: the fraction keeps as many digits as the input had, up to the 7 that
+    /// the value can hold (<c>.000</c> + 1 second gives <c>.000</c>), and gets more only when needed to keep the value
+    /// (<c>.1</c> + 13 ms gives <c>.113</c>).
+    /// </summary>
+    private static string formatWithSecondsOrFraction(DateTimeOffset dto, DateTime original)
+    {
+        const int MAX_FRACTION_DIGITS = 7;
+
+        var fractionTicks = dto.Ticks % TimeSpan.TicksPerSecond;
+        var significantDigits = MAX_FRACTION_DIGITS;
+        for (var t = fractionTicks; significantDigits > 0 && t % 10 == 0; t /= 10)
+            significantDigits--;
+
+        // A Fraction value keeps at least one fraction digit, so the result keeps Fraction precision. FractionDigits is only
+        // meaningful for a parsed value; other values are written without trailing zeros. The value holds at most 7 digits
+        // (one tick), so the output stops there rather than inventing digits a longer input had.
+        var minimumDigits = original.Precision != DateTimePrecision.Fraction ? 0
+            : original.OriginalParsedString is not null ? Math.Min(Math.Max(original.FractionDigits, 1), MAX_FRACTION_DIGITS)
+            : 1;
+        var digits = Math.Max(minimumDigits, significantDigits);
+
+        var format = "yyyy-MM-dd'T'HH:mm:ss" + (digits > 0 ? "." + new string('f', digits) : "");
+        var result = dto.ToString(format, CultureInfo.InvariantCulture);
+
+        return original.HasOffset ? result + dto.ToString("zzz", CultureInfo.InvariantCulture) : result;
     }
 
     /// <summary>
