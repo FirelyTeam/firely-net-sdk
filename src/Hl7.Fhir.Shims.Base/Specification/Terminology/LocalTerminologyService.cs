@@ -214,7 +214,8 @@ public class LocalTerminologyService : BaseTerminologyService
         {
             try
             {
-                // Imported value sets are still expanded in place, so this is serialized like the other expansions.
+                // The resolver is not guaranteed to be safe for concurrent use, and other requests may be expanding the
+                // resolved value sets in place, so this is serialized like the other expansions.
                 await SEMAPHORE.WaitAsync().ConfigureAwait(false);
                 try
                 {

@@ -44,6 +44,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Terminology\LanguageTerminologyServiceTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Terminology\LocalTerminologyServiceTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Terminology\MimeTypeTerminologyServiceTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Terminology\ResolverOwnedValueSetsTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Terminology\SharedExpansionTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Terminology\TerminologyValidationHelpersTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Terminology\ValueSetExtensionsTests.cs" />

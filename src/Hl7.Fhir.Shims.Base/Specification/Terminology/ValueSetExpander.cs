@@ -22,6 +22,11 @@ namespace Hl7.Fhir.Specification.Terminology
     /// <summary>
     /// Expands valuesets by processing their <c>include</c> and <c>exclude</c> filters. Will create an in-place expansion.
     /// </summary>
+    /// <remarks>
+    /// The <c>expansion</c> of the value set passed to <see cref="ExpandAsync(ValueSet)"/> is set once, when the expansion
+    /// succeeds, and is left as it was when it fails. The value sets it imports, resolved through
+    /// <see cref="ValueSetExpanderSettings.ValueSetSource"/>, are not changed.
+    /// </remarks>
     public class ValueSetExpander
     {
         /// <summary>
@@ -72,7 +77,7 @@ namespace Hl7.Fhir.Specification.Terminology
         /// </summary>
         /// <param name="source"></param>
         /// <returns></returns>
-        public Tasks.Task ExpandAsync(ValueSet source) => expandAsync(source, parametersFromSettings(), new());
+        public Tasks.Task ExpandAsync(ValueSet source) => expandAsync(source, parametersFromSettings());
 
         /// <summary>
         /// Expand the <c>include</c> and <c>exclude</c> filters, applying the $expand parameters of the request. Creates the
@@ -96,7 +101,7 @@ namespace Hl7.Fhir.Specification.Terminology
             if (unsupported.Count > 0)
                 throw FhirOperationException.NotSupported($"The parameter(s) {string.Join(", ", unsupported)} are not supported by the ValueSet expander.");
 
-            await expandAsync(source, parameters, new()).ConfigureAwait(false);
+            await expandAsync(source, parameters).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -140,32 +145,43 @@ namespace Hl7.Fhir.Specification.Terminology
 
         private static bool excludeNotForUI(ExpandParameters parameters) => parameters.ExcludeNotForUI?.Value == true;
 
-        // Imported value sets are expanded with the settings only, as before, since the expander stores their expansion in
-        // place and later expansions reuse it. Flattening and leaving out not-for-UI codes is applied to the imported codes instead.
-        private ExpandParameters importParameters() => parametersFromSettings();
+        // The state of one ExpandAsync call.
+        private sealed class ExpansionState
+        {
+            // The value sets that are being expanded, from the argument of ExpandAsync to the current import.
+            public Stack<ValueSet> InclusionChain { get; } = new();
 
-        private async Tasks.Task expandAsync(ValueSet source, ExpandParameters parameters, Stack<string> inclusionChain)
+            // The expansions made for imported value sets, by instance and by whether they include designations. They are kept
+            // here since they are not stored in the value sets, so an import that is used more than once is expanded once.
+            public Dictionary<(ValueSet valueSet, bool designations), ValueSet.ExpansionComponent> ImportedExpansions { get; } = new();
+        }
+
+        private async Tasks.Task expandAsync(ValueSet source, ExpandParameters parameters)
         {
             // Note we are expanding the valueset in-place, so it's up to the caller to decide whether
             // to clone the valueset, depending on store and performance requirements.
-            source.Expansion = ValueSet.ExpansionComponent.Create();
-            setExpansionParameters(source.Expansion, parameters);
+            // The expansion is assigned when it is complete, so nobody sees a partial one and a failure changes nothing.
+            source.Expansion = await createExpansion(source, parameters, new()).ConfigureAwait(false);
+        }
 
+        // Expands the value set without changing it. The entries of the result may be shared with the expansions of imported
+        // value sets, so they must not be changed (see handleExclude).
+        private async Tasks.Task<ValueSet.ExpansionComponent> createExpansion(ValueSet source, ExpandParameters parameters, ExpansionState state)
+        {
+            var expansion = ValueSet.ExpansionComponent.Create();
+            setExpansionParameters(expansion, parameters);
+
+            state.InclusionChain.Push(source);
             try
             {
-                inclusionChain.Push(source.Url!);
-                await handleCompose(source, parameters, inclusionChain).ConfigureAwait(false);
-            }
-            catch (Exception)
-            {
-                // Expansion failed - remove (partial) expansion
-                source.Expansion = null;
-                throw;
+                await handleCompose(source, expansion, parameters, state).ConfigureAwait(false);
             }
             finally
             {
-                inclusionChain.Pop();
+                state.InclusionChain.Pop();
             }
+
+            return expansion;
         }
 
         private static void setExpansionParameters(ValueSet.ExpansionComponent ec, ExpandParameters parameters)
@@ -184,18 +200,18 @@ namespace Hl7.Fhir.Specification.Terminology
             }
         }
 
-        private async Tasks.Task handleCompose(ValueSet source, ExpandParameters parameters, Stack<string> inclusionChain)
+        private async Tasks.Task handleCompose(ValueSet source, ValueSet.ExpansionComponent expansion, ExpandParameters parameters, ExpansionState state)
         {
             if (source.Compose == null) return;
 
-            await handleInclude(source, parameters, inclusionChain).ConfigureAwait(false);
-            await handleExclude(source, parameters, inclusionChain).ConfigureAwait(false);
+            await handleInclude(source, expansion, parameters, state).ConfigureAwait(false);
+            await handleExclude(source, expansion, state).ConfigureAwait(false);
 
             if (source.Compose.Include.Any())
-                source.Expansion!.Total = CountCodes(source.Expansion.Contains);
+                expansion.Total = CountCodes(expansion.Contains);
 
             //This is expensive, but we should not have any duplicates
-            //TODO something like: source.Expansion.Contains = source.Expansion.Contains.Distinct
+            //TODO something like: expansion.Contains = expansion.Contains.Distinct
         }
 
 
@@ -219,7 +235,7 @@ namespace Hl7.Fhir.Specification.Terminology
         // * The "System" group (system + filter + concepts).
         // * The "ValueSet" group (valueset)
         // The results of both of these parts are then intersected.
-        private async Tasks.Task<List<ValueSet.ContainsComponent>> processConceptSet(ValueSet.ConceptSetComponent conceptSet, ExpandParameters parameters, Stack<string> inclusionChain)
+        private async Tasks.Task<List<ValueSet.ContainsComponent>> processConceptSet(ValueSet.ConceptSetComponent conceptSet, ExpandParameters parameters, ExpansionState state)
         {
             // vsd-1
             if (!conceptSet.ValueSetElement.Any() && conceptSet.System == null)
@@ -229,7 +245,7 @@ namespace Hl7.Fhir.Specification.Terminology
             var systemResult = await processSystemGroup(conceptSet, parameters).ConfigureAwait(false);
 
             // Process the ValueSet group
-            var valueSetResult = await processValueSetGroup(conceptSet, parameters, inclusionChain).ConfigureAwait(false);
+            var valueSetResult = await processValueSetGroup(conceptSet, parameters, state).ConfigureAwait(false);
 
             // > For each compose.include: (...) Add the intersection of the result set from the system(step 1) and all of the result sets from the value sets(step 2) to the expansion.
             // Most of the time, the expansion contains stuff from either the system (+enumerated concepts) or the valuesets.
@@ -251,7 +267,7 @@ namespace Hl7.Fhir.Specification.Terminology
 
         // > For each valueSet, find the referenced value set by ValueSet.url, expand that
         // > to produce a collection of result sets.This means that expansion across imports is a recursive process.
-        private async Tasks.Task<List<ValueSet.ContainsComponent>> processValueSetGroup(ValueSet.ConceptSetComponent conceptSet, ExpandParameters parameters, Stack<string> inclusionChain)
+        private async Tasks.Task<List<ValueSet.ContainsComponent>> processValueSetGroup(ValueSet.ConceptSetComponent conceptSet, ExpandParameters parameters, ExpansionState state)
         {
             var result = new List<ValueSet.ContainsComponent>();
 
@@ -261,7 +277,7 @@ namespace Hl7.Fhir.Specification.Terminology
                 // "all the referenced sets" means we need to calculate the intersection of the expanded valuesets.
                 // These are expanded sequentially (rather than in parallel) since the caller-supplied
                 // ValueSetSource used to resolve them is not guaranteed to be safe for concurrent use, and
-                // the recursive expansion below shares the (non-thread-safe) inclusionChain across calls.
+                // the recursive expansion below shares the (non-thread-safe) state across calls.
                 var canonicals = conceptSet.ValueSet!.Where(vs => vs is not null).ToList();
 
                 // Intersections and the system filter work on every code, so nested codes are flattened first.
@@ -287,7 +303,7 @@ namespace Hl7.Fhir.Specification.Terminology
 
                 async Tasks.Task<IEnumerable<ValueSet.ContainsComponent>> expandValueSetAndFilterOnSystem(string canonical)
                 {
-                    var expansion = await getExpansionForValueSet(canonical, parameters, inclusionChain).ConfigureAwait(false);
+                    var expansion = await getExpansionForValueSet(canonical, parameters, state).ConfigureAwait(false);
                     return filterOnSystem(flatten ? FlattenContains(expansion) : expansion);
                 }
             }
@@ -487,43 +503,58 @@ namespace Hl7.Fhir.Specification.Terminology
             dest.AddRange(added);
         }
 
-        private async Tasks.Task handleInclude(ValueSet source, ExpandParameters parameters, Stack<string> inclusionChain)
+        private async Tasks.Task handleInclude(ValueSet source, ValueSet.ExpansionComponent expansion, ExpandParameters parameters, ExpansionState state)
         {
             if (source.Compose?.Include.Any() != true) return;
 
             int csIndex = 0;
             foreach (var include in source.Compose.Include)
             {
-                var includedConcepts = await processConceptSet(include, parameters, inclusionChain).ConfigureAwait(false);
+                var includedConcepts = await processConceptSet(include, parameters, state).ConfigureAwait(false);
 
                 // Yes, exclusion could make this smaller again, but alas, before we have processed those we might have run out of memory
-                addCapped(source.Expansion!.Contains, includedConcepts, $"Inclusion of {includedConcepts.CountConcepts()} concepts from conceptset #{csIndex}' to  " +
-                        $"valueset '{source.Url}' ({source.Expansion.Contains.CountConcepts()} concepts) would be larger than the set maximum size ({Settings.MaxExpansionSize})");
+                addCapped(expansion.Contains, includedConcepts, $"Inclusion of {includedConcepts.CountConcepts()} concepts from conceptset #{csIndex}' to  " +
+                        $"valueset '{source.Url}' ({expansion.Contains.CountConcepts()} concepts) would be larger than the set maximum size ({Settings.MaxExpansionSize})");
 
                 csIndex += 1;
             }
         }
 
-        private async Tasks.Task handleExclude(ValueSet source, ExpandParameters parameters, Stack<string> inclusionChain)
+        private async Tasks.Task handleExclude(ValueSet source, ValueSet.ExpansionComponent expansion, ExpansionState state)
         {
             if (source.Compose?.Exclude.Any() != true) return;
 
             // Excluded codes are matched on system and code, whatever their shape, and a not-for-UI code that is excluded
-            // must still be removed, so the exclusions are processed with neutral parameters.
-            var excludeParameters = importParameters();
+            // must still be removed, so the exclusions are processed with the settings only.
+            var excludeParameters = parametersFromSettings();
+
+            // Remove() changes the nested lists, and those may belong to an imported value set.
+            expansion.Contains = copyNested(expansion.Contains);
 
             foreach (var exclude in source.Compose.Exclude)
             {
-                var excludedConcepts = await processConceptSet(exclude, excludeParameters, inclusionChain).ConfigureAwait(false);
+                var excludedConcepts = await processConceptSet(exclude, excludeParameters, state).ConfigureAwait(false);
 
-                source.Expansion!.Contains.Remove(excludedConcepts);
+                expansion.Contains.Remove(excludedConcepts);
             }
         }
 
-        private async Tasks.Task<IEnumerable<ValueSet.ContainsComponent>> getExpansionForValueSet(string uri, ExpandParameters parameters, Stack<string> inclusionChain)
+        // Returns a new list in which every entry with nested entries is copied, at every level. Entries without nested
+        // entries are not copied, since removing codes does not change them.
+        private static List<ValueSet.ContainsComponent> copyNested(IEnumerable<ValueSet.ContainsComponent> contains) =>
+            contains.Select(entry =>
+            {
+                if (!entry.Contains.Any()) return entry;
+
+                var copy = entry.WithoutChildren();
+                copy.Contains = copyNested(entry.Contains);
+                return copy;
+            }).ToList();
+
+        private async Tasks.Task<IEnumerable<ValueSet.ContainsComponent>> getExpansionForValueSet(string uri, ExpandParameters parameters, ExpansionState state)
         {
-            if (inclusionChain.Contains(uri))
-                throw new TerminologyServiceException($"ValueSet expansion encountered a cycling dependency from {inclusionChain.Peek()} back to {uri}.");
+            if (state.InclusionChain.Any(vs => vs.Url == uri))
+                throw cyclingDependency();
 
             if (Settings.ValueSetSource == null)
                 throw Error.InvalidOperation($"No valueset resolver available to resolve valueset '{uri}', so the expansion cannot be completed.");
@@ -531,21 +562,33 @@ namespace Hl7.Fhir.Specification.Terminology
             var importedVs = await Settings.ValueSetSource.AsAsync().FindValueSetAsync(uri).ConfigureAwait(false)
                 ?? throw new ValueSetUnknownException($"The ValueSet expander cannot find valueset '{uri}', so the expansion cannot be completed.");
 
-            // When the request asks for designations other than the settings, the import is expanded on a copy with that
-            // option, so the request-specific result is not stored in the resolved value set.
+            // The uri may have a version, so the check above does not find every cycle. This must come before using a stored
+            // expansion, since the value set we return to may still have the expansion that is being replaced.
+            if (state.InclusionChain.Any(vs => isSameValueSet(vs, importedVs)))
+                throw cyclingDependency();
+
+            // Only the designations are part of the import's own expansion. Flattening and leaving out not-for-UI codes is
+            // applied to the imported codes instead. A stored expansion is assumed to be made with the designations of the settings.
             var designations = includeDesignations(parameters);
-            if (designations != Settings.IncludeDesignations && importedVs.Compose is not null)
+            var storedIsUsable = designations == Settings.IncludeDesignations || importedVs.Compose is null;
+            if (storedIsUsable && importedVs.Expansion is { } stored)
+                return stored.Contains;
+
+            // The value set belongs to the resolver, so its new expansion is not stored in it.
+            if (!state.ImportedExpansions.TryGetValue((importedVs, designations), out var expansion))
             {
-                var copy = (ValueSet)importedVs.DeepCopy();
-                await expandAsync(copy, new ExpandParameters { IncludeDesignations = new FhirBoolean(designations) }, inclusionChain).ConfigureAwait(false);
-                return copy.Expansion!.Contains;
+                expansion = await createExpansion(importedVs, new ExpandParameters { IncludeDesignations = new FhirBoolean(designations) }, state).ConfigureAwait(false);
+                state.ImportedExpansions.Add((importedVs, designations), expansion);
             }
 
-            if (!importedVs.HasExpansion) await expandAsync(importedVs, importParameters(), inclusionChain).ConfigureAwait(false);
+            return expansion.Contains;
 
-            return importedVs.HasExpansion
-                ? importedVs.Expansion!.Contains
-                : throw new ValueSetUnknownException($"Expansion returned neither an error, nor an expansion for ValueSet with canonical reference '{uri}'");
+            TerminologyServiceException cyclingDependency() =>
+                new($"ValueSet expansion encountered a cycling dependency from {state.InclusionChain.Peek().Url} back to {uri}.");
+
+            // Another version of a value set is a different value set. A resolver may return a new instance on every call.
+            static bool isSameValueSet(ValueSet a, ValueSet b) =>
+                ReferenceEquals(a, b) || (a.Url is not null && a.Url == b.Url && a.Version == b.Version);
         }
 
         private async Tasks.Task<IEnumerable<ValueSet.ContainsComponent>> getAllConceptsFromCodeSystem(string uri, ExpandParameters parameters)
