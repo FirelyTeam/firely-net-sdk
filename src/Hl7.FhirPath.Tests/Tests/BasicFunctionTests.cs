@@ -194,10 +194,10 @@ namespace Hl7.FhirPath.Tests
             isB("(@T10:00:00 + 1.5 hours) = @T11:00:00");
             isB("(@T10:00:00 + 1.5 minutes) = @T10:01:00");
 
-            // Seconds and milliseconds are one precision, so sub-second results are kept
-            isB("(@T10:00:00 + 500 milliseconds) = @T10:00:00.500");
-            isB("(@T10:00:00 + 1.5 seconds) = @T10:00:01.500");
-            isB("(@T10:00:00 - 1 'ms') = @T09:59:59.999");
+            // A time with milliseconds keeps sub-second results
+            isB("(@T10:00:00.000 + 500 milliseconds) = @T10:00:00.500");
+            isB("(@T10:00:00.000 + 1.5 seconds) = @T10:00:01.500");
+            isB("(@T10:00:00.000 - 1 'ms') = @T09:59:59.999");
             isB("(@T10:00:00.000 + 1.5 'ms') = @T10:00:00.001");
             isB("(@T10:00:00.000 - 1.5 'ms') = @T09:59:59.999");
 
@@ -207,6 +207,36 @@ namespace Hl7.FhirPath.Tests
             isB("(@T10:00 - 90 seconds) = @T09:59");
             isB("(@T10 + 90 minutes) = @T11");
             isB("(@T10 - 90 minutes) = @T09");
+
+            // At seconds precision too. Compare the text, because @T10:00:00 = @T10:00:00.000
+            isB("(@T10:00:00 + 500 milliseconds).toString() = '10:00:00'");
+            isB("(@T10:00:00 + 999 'ms').toString() = '10:00:00'");
+            isB("(@T10:00:00 + 1000 'ms').toString() = '10:00:01'");
+            isB("(@T10:00:00 + 1500 'ms').toString() = '10:00:01'");
+            isB("(@T10:00:00 + 1.5 seconds).toString() = '10:00:01'");
+            isB("(@T10:00:00 + 0.5 's').toString() = '10:00:00'");
+            isB("(@T10:00:00 - 1 'ms').toString() = '10:00:00'");
+            isB("(@T10:00:00 - 999 'ms').toString() = '10:00:00'");
+            isB("(@T10:00:00 - 1000 'ms').toString() = '09:59:59'");
+            isB("(@T10:00:00 - 1.5 seconds).toString() = '09:59:59'");
+            isB("(@T23:59:59 + 1999 'ms').toString() = '00:00:00'");
+            isB("(@T00:00:00 - 1 'ms').toString() = '00:00:00'");
+            isB("(@T10:00:00 + 500 'ms' + 500 'ms').toString() = '10:00:00'");
+
+            // The duration can also be a FHIR Quantity element
+            var millis = new Quantity { Value = 1500m, Code = "ms", System = "http://unitsofmeasure.org" }.ToPocoNode();
+            Assert.IsTrue(millis.IsTrue("(@T10:00:00 + $this).toString() = '10:00:01'"));
+            Assert.IsTrue(millis.IsTrue("(@T10:00:00 - $this).toString() = '09:59:59'"));
+
+            // And the time a FHIR time element
+            var time = new Hl7.Fhir.Model.Time("10:00:00").ToPocoNode();
+            Assert.IsTrue(time.IsTrue("($this + 1500 'ms').toString() = '10:00:01'"));
+            Assert.IsTrue(time.IsTrue("($this - 1 'ms').toString() = '10:00:00'"));
+
+            // The offset is kept. A literal cannot have one, so use the operator directly
+            var withOffset = P.Time.Parse("10:00:00+02:00") - new P.Quantity(1500m, "ms");
+            Assert.AreEqual("09:59:59+02:00", withOffset.ToString());
+            Assert.AreEqual(P.DateTimePrecision.Second, withOffset.Precision);
 
             Assert.Throws<InvalidOperationException>(() => isB("(@T10:00:00 + 1 day).empty()"));
         }
