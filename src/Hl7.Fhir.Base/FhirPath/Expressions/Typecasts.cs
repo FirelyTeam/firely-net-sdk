@@ -86,6 +86,14 @@ namespace Hl7.FhirPath.Expressions
                     return to.IsInstanceOfType(result) ? _ => result : null;
                 }
 
+                // A FHIR Quantity without a value, or with a comparator, has no System.Quantity equivalent. As in the
+                // CQL conversion (FHIRHelpers.ToQuantity), the first is empty and the second is an error.
+                if (f is PocoNode { Poco: Quantity quantity })
+                {
+                    if (!to.IsAssignableFrom(typeof(P.Quantity))) return null;
+                    return quantity.Value is null ? _ => null : _ => quantity.ToSystemQuantity();
+                }
+
                 // A System value of another type (a System.Quantity for a P.DateTime parameter) cannot be cast.
                 if (f is P.Any) return null;
 

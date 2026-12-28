@@ -56,4 +56,9 @@
   `skip(5.0 div 2)` and `round(5.0 div 2)` now throw, and `toInteger()`/`toLong()` on it return empty.
   It returns empty instead of throwing when the quotient is outside the decimal range.
   See issue [#3796](https://github.com/FirelyTeam/firely-net-sdk/issues/3796).
+- `<`, `<=`, `>`, `>=`, `lowBoundary()` and `highBoundary()` now return empty for a FHIR Quantity without a value,
+  instead of throwing. As `Predicate()` treats empty as true, `Predicate("value < 6 'mg'")` now returns true for such
+  a Quantity. For a Quantity with a value and a comparator, such as `<5 mg`, they still throw, as CQL does, now with
+  a message that names the comparator. Use `where(comparator.empty())` to leave such quantities out.
+  See issue [#3834](https://github.com/FirelyTeam/firely-net-sdk/issues/3834).
 
