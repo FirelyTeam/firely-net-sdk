@@ -67,7 +67,8 @@ namespace Hl7.FhirPath.Functions
             var r = right.Value;
 
             // TODO: this is actually a cast with knowledge of FHIR->System mappings, we don't want that here anymore
-            // Convert quantities
+            // Convert quantities. A FHIR Quantity with a comparator or without a value has no System.Quantity
+            // equivalent; it is then compared structurally (below) instead of throwing.
             if (left.InstanceType == "Quantity" && l == null)
                 l = quantityForComparison(left, equivalence: false);
             if (right.InstanceType == "Quantity" && r == null)
@@ -124,8 +125,10 @@ namespace Hl7.FhirPath.Functions
 
             if (quantity is null) return null;
 
-            // ToSystemQuantity() also validates the quantity (value present, no comparator).
-            var systemQuantity = quantity.ToSystemQuantity();
+            // A quantity without a System.Quantity form (a comparator, or no value) is compared structurally.
+            if (!((P.IToSystemPrimitive)quantity).TryConvertToSystemType(out var converted)) return null;
+
+            var systemQuantity = (P.Quantity)converted;
 
             if (!string.IsNullOrEmpty(quantity.Code) || string.IsNullOrEmpty(quantity.Unit))
                 return systemQuantity;
@@ -201,7 +204,7 @@ namespace Hl7.FhirPath.Functions
             var r = right.Value;
 
             // TODO: this is actually a cast with knowledge of FHIR->System mappings, we don't want that here anymore
-            // Convert quantities
+            // Convert quantities. As for =, one with a comparator or without a value is compared structurally (below).
             if (left.InstanceType == "Quantity" && l == null)
                 l = quantityForComparison(left, equivalence: true);
             if (right.InstanceType == "Quantity" && r == null)
@@ -214,6 +217,10 @@ namespace Hl7.FhirPath.Functions
             }
             else if (l == null && r == null)
             {
+                // Strings are equivalent regardless of case, but units are not: 'mg' is not 'Mg'.
+                if (left.InstanceType == "Quantity" && right.InstanceType == "Quantity" && !Equals(unitOf(left), unitOf(right)))
+                    return false;
+
                 // Compare complex types (extensions on primitives are not compared, but handled (=ignored) above
                 var childrenL = left.Children();
                 var childrenR = right.Children();
@@ -225,6 +232,10 @@ namespace Hl7.FhirPath.Functions
                 // Else, we're comparing a complex (without a value) to a primitive which (probably) should return false
                 return false;
             }
+
+            // The unit code, or the unit text of a quantity without a code.
+            static object? unitOf(ITypedElement quantity) =>
+                quantity.Children("code").FirstOrDefault()?.Value ?? quantity.Children("unit").FirstOrDefault()?.Value;
 
             static bool namesAreEquivalent(ITypedElement le, ITypedElement ri)
             {
@@ -351,10 +362,10 @@ namespace Hl7.FhirPath.Functions
 
             private static readonly int QUANTITY_HASH = "Quantity".GetHashCode();
 
-            // A value element can be present with only extensions (e.g. data-absent-reason), so check its value.
+            // A value or comparator element can be present with only extensions (e.g. data-absent-reason), so check its value.
             private static bool isComparableQuantity(ITypedElement element) =>
                 element.Children("value").FirstOrDefault()?.Value is not null &&
-                !element.Children("comparator").Any();
+                element.Children("comparator").FirstOrDefault()?.Value is null;
         }
 
         private class ValueProviderComparer : IComparer<ITypedElement?>

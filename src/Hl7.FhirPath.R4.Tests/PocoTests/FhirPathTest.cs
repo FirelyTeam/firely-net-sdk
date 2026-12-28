@@ -39,6 +39,141 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
         public TestContext TestContext { get; set; }
 
         [TestMethod]
+        public void TestRepeatWithQuantitiesThatCannotBeConvertedToSystemQuantity()
+        {
+            // repeat() compares the projections of different items with each other. A FHIR Quantity
+            // with a comparator or without a value has no System.Quantity equivalent, which should
+            // not make that comparison throw.
+            var observation = new Observation
+            {
+                Component =
+                [
+                    new Observation.ComponentComponent { Value = new Quantity { Value = 5, Comparator = Quantity.QuantityComparator.LessThan, Unit = "mg/L" } },
+                    new Observation.ComponentComponent { Value = new Quantity { Value = 5, Comparator = Quantity.QuantityComparator.LessThan, Unit = "mg/L" } },
+                    new Observation.ComponentComponent { Value = new Quantity { Value = 6, Comparator = Quantity.QuantityComparator.LessThan, Unit = "mg/L" } },
+                    new Observation.ComponentComponent { Value = new Quantity { Unit = "mg/L" } },
+                    new Observation.ComponentComponent { Value = new Quantity { Unit = "mg/L" } },
+                    // A value element with only an extension (e.g. data-absent-reason) is still a quantity without a value
+                    new Observation.ComponentComponent { Value = new Quantity { ValueElement = new FhirDecimal { Extension = [new Extension("http://hl7.org/fhir/StructureDefinition/data-absent-reason", new Code("unknown"))] }, Unit = "mg/L" } },
+                    new Observation.ComponentComponent { Value = new Quantity { ValueElement = new FhirDecimal { Extension = [new Extension("http://hl7.org/fhir/StructureDefinition/data-absent-reason", new Code("unknown"))] }, Unit = "mg/L" } },
+                ]
+            };
+
+            var result = observation.Select("Observation.component.repeat(value)").ToList();
+
+            // Equal quantities ('<5 mg/L', value-less, extension-only value) are each in the result once.
+            // The next round projects Quantity.value, which adds the decimals 5 and 6 and the extension-only decimal.
+            result.Select(r => r.TypeName).Should().Equal("Quantity", "Quantity", "Quantity", "Quantity", "decimal", "decimal", "decimal");
+        }
+
+        [TestMethod]
+        public void TestEqualityOfNestedQuantitiesThatCannotBeConvertedToSystemQuantity()
+        {
+            static Observation.ComponentComponent lessThan5() => new()
+            {
+                Code = new CodeableConcept("http://loinc.org", "1234-5"),
+                Value = new Quantity { Value = 5, Comparator = Quantity.QuantityComparator.LessThan, Unit = "mg/L" }
+            };
+
+            var bundle = new Bundle
+            {
+                Entry =
+                [
+                    new Bundle.EntryComponent { Resource = new Observation { Component = [lessThan5()] } },
+                    new Bundle.EntryComponent { Resource = new Observation { Component = [lessThan5()] } },
+                ]
+            };
+
+            // The components of both Observations are compared in the same repeat() round
+            bundle.Select("Bundle.entry.resource.ofType(Observation).repeat(component)").Should().ContainSingle();
+            bundle.Select("Bundle.entry.resource.ofType(Observation).component.distinct()").Should().ContainSingle();
+
+            var observation = new Observation
+            {
+                Component =
+                [
+                    lessThan5(),
+                    lessThan5(),
+                    new Observation.ComponentComponent { Value = new Quantity { Value = 5, Unit = "mg/L" } },
+                ]
+            };
+
+            // Quantities that can't be converted to a System.Quantity are compared structurally
+            observation.IsTrue("Observation.component[0].value = Observation.component[1].value").Should().BeTrue();
+            observation.IsTrue("Observation.component[0].value != Observation.component[2].value").Should().BeTrue();
+        }
+
+        [TestMethod]
+        [DataRow("%lessThan5 ~ %lessThan5", true)]
+        [DataRow("%lessThan5 ~ %lessThan5WithZero", true)] // the values are compared as decimals
+        [DataRow("%lessThan5 ~ %lessThan6", false)]
+        [DataRow("%lessThan5 ~ %greaterThan5", false)]
+        [DataRow("%lessThan5 ~ %exactly5", false)] // Java ignores the comparator and gives true
+        [DataRow("%exactly5 ~ %lessThan5", false)]
+        [DataRow("%lessThan5 ~ 5 'mg'", false)]
+        [DataRow("5 'mg' ~ %lessThan5", false)]
+        [DataRow("%exactly5 ~ 5 'mg'", true)]
+        [DataRow("%noValue ~ %noValue", true)]
+        [DataRow("%noValue ~ %exactly5", false)]
+        [DataRow("%noValue ~ %lessThan5", false)]
+        [DataRow("%lessThan5 ~ %lessThan5Megagram", false)] // unit codes are case-sensitive
+        [DataRow("%lessThan5 ~ {}", false)]
+        [DataRow("%component ~ %component", true)] // nested quantities
+        [DataRow("%component ~ %componentExactly5", false)]
+        public void TestEquivalenceOfQuantitiesWithComparatorOrWithoutValue(string expression, bool expected)
+        {
+            evaluateWithQuantities(expression).Should().Be(expected);
+            evaluateWithQuantities(expression.Replace("~", "!~")).Should().Be(!expected);
+        }
+
+        [TestMethod]
+        [DataRow("%lessThan5 = %lessThan5WithZero", true)]
+        [DataRow("%lessThan5 = %exactly5", false)] // Java ignores the comparator and gives true
+        [DataRow("%lessThan5 = 5 'mg'", false)]
+        [DataRow("%lessThan5 != 5 'mg'", true)]
+        [DataRow("%lessThan5 = %lessThan5Megagram", false)]
+        [DataRow("%noValue = %noValue", true)]
+        [DataRow("%noValue = %exactly5", false)]
+        [DataRow("%lessThan5 in (%exactly5 | %lessThan5)", true)]
+        [DataRow("(%exactly5 | %lessThan6) contains %lessThan5", false)]
+        [DataRow("(%exactly5 | %lessThan5).intersect(%lessThan5 | %lessThan6).count() = 1", true)]
+        [DataRow("%comparatorExtension = %exactly5", true)] // extensions on primitives are not compared
+        [DataRow("(%comparatorExtension | %exactly5).count() = 1", true)]
+        public void TestEqualityOfQuantitiesWithComparatorOrWithoutValue(string expression, bool expected) =>
+            evaluateWithQuantities(expression).Should().Be(expected);
+
+        private static object evaluateWithQuantities(string expression)
+        {
+            static Quantity mg(decimal? value, Quantity.QuantityComparator? comparator = null) =>
+                new() { Value = value, Comparator = comparator, Unit = "mg", System = "http://unitsofmeasure.org", Code = "mg" };
+
+            var elements = new Dictionary<string, Base>
+            {
+                ["lessThan5"] = mg(5, Quantity.QuantityComparator.LessThan),
+                ["lessThan5WithZero"] = mg(5.0m, Quantity.QuantityComparator.LessThan),
+                ["lessThan6"] = mg(6, Quantity.QuantityComparator.LessThan),
+                ["greaterThan5"] = mg(5, Quantity.QuantityComparator.GreaterThan),
+                ["exactly5"] = mg(5),
+                ["noValue"] = mg(null),
+                ["lessThan5Megagram"] = new Quantity { Value = 5, Comparator = Quantity.QuantityComparator.LessThan, Unit = "Mg", System = "http://unitsofmeasure.org", Code = "Mg" },
+                ["comparatorExtension"] = new Quantity
+                {
+                    Value = 5, Unit = "mg", System = "http://unitsofmeasure.org", Code = "mg",
+                    ComparatorElement = new Code<Quantity.QuantityComparator> { Extension = [new Extension("http://example.org/ext", new FhirString("x"))] }
+                },
+                ["component"] = new Observation.ComponentComponent { Value = mg(5, Quantity.QuantityComparator.LessThan) },
+                ["componentExactly5"] = new Observation.ComponentComponent { Value = mg(5) },
+            };
+
+            var context = new FhirEvaluationContext
+            {
+                Environment = elements.ToDictionary(e => e.Key, e => (IEnumerable<PocoNode>)[e.Value.ToPocoNode()])
+            };
+
+            return new Observation().Scalar(expression, context);
+        }
+
+        [TestMethod]
         public void TestFhirPathPolymporphism()
         {
             var patient = new Patient() { Active = false };

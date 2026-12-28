@@ -15,6 +15,13 @@
   See issue [#3761](https://github.com/FirelyTeam/firely-net-sdk/issues/3761).
 
 **FHIRPath**
+- FHIRPath `repeat()` now adds an item only once when several input items project to equal values, as the spec
+  requires (`Patient.name.repeat('test')` gave `'test'` once per name, now once). Code that counted or indexed the
+  result of such a `repeat()` will see fewer items.
+  `=`, `!=`, `distinct()`, `union` and `repeat()` no longer throw on a FHIR Quantity that has a comparator or no value
+  (e.g. `<5 mg/L`): such quantities are compared on all their child elements, so `<5 mg/L` = `<5 mg/L` is true and
+  `<5 mg/L` = `5 mg/L` is false. An invariant that threw on these quantities now evaluates.
+  See issue [#3694](https://github.com/FirelyTeam/firely-net-sdk/issues/3694).
 - FHIRPath now parses long literals such as `1L`. A `ConstantExpression` with a `long` value, such as
   `new ConstantExpression(5L)`, now prints as `5L` instead of `5` in `EchoVisitor` and `CanonicalVisitor`.
   See issue [#3748](https://github.com/FirelyTeam/firely-net-sdk/issues/3748).
@@ -56,4 +63,8 @@
   `skip(5.0 div 2)` and `round(5.0 div 2)` now throw, and `toInteger()`/`toLong()` on it return empty.
   It returns empty instead of throwing when the quotient is outside the decimal range.
   See issue [#3796](https://github.com/FirelyTeam/firely-net-sdk/issues/3796).
-
+- `~` and `!~` no longer throw on a FHIR Quantity with a comparator or without a value. As for `=`, such a quantity is
+  compared on all its child elements, so `<5 mg` is equivalent to another `<5 mg`, but not to `5 mg` or the literal
+  `5 'mg'`. Unit codes are case-sensitive. `Predicate()` and `IsTrue()` now return a result for such an expression
+  where they threw.
+  See issue [#3749](https://github.com/FirelyTeam/firely-net-sdk/issues/3749).
