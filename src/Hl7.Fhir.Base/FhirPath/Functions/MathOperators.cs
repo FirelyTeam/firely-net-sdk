@@ -23,12 +23,22 @@ namespace Hl7.FhirPath.FhirPath.Functions
 
             try
             {
-                return (decimal)result;
+                // The exact result is only 0 when the base is 0.
+                return NullOnUnderflow((decimal)result, exactlyZero: focus == 0);
             }
             catch (OverflowException)
             {
                 return null;
             }
         }
+
+        /// <summary>
+        /// Returns null (empty) when <paramref name="result"/> is 0 but the exact result is not. A .NET decimal
+        /// does not signal underflow: a result that is too small is silently rounded to 0.
+        /// </summary>
+        /// <param name="result">The calculated result.</param>
+        /// <param name="exactlyZero">Whether the operands make the exact, unrounded result 0.</param>
+        public static decimal? NullOnUnderflow(this decimal? result, bool exactlyZero) =>
+            result == 0 && !exactlyZero ? null : result;
     }
 }
