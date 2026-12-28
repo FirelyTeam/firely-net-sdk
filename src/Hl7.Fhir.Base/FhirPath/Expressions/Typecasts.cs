@@ -34,7 +34,8 @@ namespace Hl7.FhirPath.Expressions
             {
                 if (element is {Poco: Quantity})
                 {
-                    // Need to downcast from a FHIR Quantity to a System.Quantity
+                    // Need to downcast from a FHIR Quantity to a System.Quantity. Without a value there is no
+                    // System.Quantity, so the result is null, as in the CQL conversion (FHIRHelpers.ToQuantity).
                     return ParseQuantity(element);
                 }
                 else
@@ -47,7 +48,7 @@ namespace Hl7.FhirPath.Expressions
 
         internal static P.Quantity ParseQuantity(PocoNode qe)
         {
-            return (qe.Poco as Quantity)?.ToSystemQuantity();
+            return qe.Poco is Quantity { Value: not null } quantity ? quantity.ToSystemQuantity() : null;
         }
 
         private static Cast getImplicitCast(object f, Type to)
@@ -84,6 +85,14 @@ namespace Hl7.FhirPath.Expressions
                     // P.DateTime parameter. Without these checks, `Observation.value + 1 'mg'` picked the
                     // (P.DateTime, P.Quantity) overload of `+` and failed with a cast error.
                     return to.IsInstanceOfType(result) ? _ => result : null;
+                }
+
+                // A FHIR Quantity without a value, or with a comparator, has no System.Quantity equivalent. As in the
+                // CQL conversion (FHIRHelpers.ToQuantity), the first is empty and the second is an error.
+                if (f is PocoNode { Poco: Quantity quantity })
+                {
+                    if (!to.IsAssignableFrom(typeof(P.Quantity))) return null;
+                    return quantity.Value is null ? _ => null : _ => quantity.ToSystemQuantity();
                 }
 
                 // A System value of another type (a System.Quantity for a P.DateTime parameter) cannot be cast.

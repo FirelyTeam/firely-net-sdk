@@ -67,7 +67,7 @@ namespace Hl7.Fhir.FhirPath
             t.Add("highBoundary", (P.Any a) => HighBoundary(a, null), doNullProp: false);
 
             //https://github.com/hapifhir/org.hl7.fhir.core/blob/master/org.hl7.fhir.r5/src/main/java/org/hl7/fhir/r5/utils/FHIRPathEngine.java
-            t.Add("comparable", (P.Quantity l, P.Quantity r) => Comparable(l, r), doNullProp: false);
+            t.Add("comparable", (P.Quantity l, P.Quantity r) => Comparable(l, r), doNullProp: true);
 
             return t;
 
@@ -236,8 +236,8 @@ namespace Hl7.Fhir.FhirPath
         /// </summary>
         /// <param name="l"></param>
         /// <param name="r"></param>
-        /// <returns></returns>
-        internal static bool Comparable(P.Quantity l, P.Quantity r) => l.TryCompareTo(r, out _);
+        /// <returns><c>false</c> if either is <c>null</c>, which stands for a FHIR Quantity without a value.</returns>
+        internal static bool Comparable(P.Quantity? l, P.Quantity? r) => l is not null && r is not null && l.TryCompareTo(r, out _);
 
         /// <summary>
         /// When invoked on a single code-valued element, returns true if the code is a member of the given valueset. 

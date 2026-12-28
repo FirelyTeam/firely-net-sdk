@@ -10,6 +10,7 @@ using FluentAssertions;
 using Hl7.Fhir.Model;
 using Hl7.FhirPath;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System;
 using System.Linq;
 
 namespace Hl7.Fhir.FhirPath.R4.Tests
@@ -38,6 +39,13 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
                 new() { Name = "years-text", Value = new Quantity { Value = 1, Unit = "years" } },
                 new() { Name = "a-code", Value = new Quantity { Value = 1, Code = "a", System = "http://unitsofmeasure.org" } },
                 new() { Name = "with-comparator", Value = new Quantity { Value = 1, Code = "mg", Comparator = Quantity.QuantityComparator.LessThan } },
+                new() { Name = "with-ad-comparator", Value = new Quantity { Value = 1, Code = "mg", Comparator = Quantity.QuantityComparator.Ad } },
+                new() { Name = "extension-only-comparator", Value = new Quantity
+                {
+                    Value = 1, Code = "mg",
+                    ComparatorElement = new Code<Quantity.QuantityComparator> { Extension = [new Extension("http://hl7.org/fhir/StructureDefinition/data-absent-reason", new Code("unknown"))] }
+                } },
+                new() { Name = "no-value-with-comparator", Value = new Quantity { Code = "mg", Comparator = Quantity.QuantityComparator.LessThan } },
                 new() { Name = "no-value", Value = new Quantity { Unit = "mg" } },
                 new() { Name = "absent-value", Value = new Quantity
                 {
@@ -132,6 +140,131 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
             input().Select($"({p("absent-value")} | {p("tablets")}).distinct()").Should().HaveCount(2);
             input().Select($"({p("with-comparator")} | {p("no-value")} | {p("tablets")}).distinct()").Should().HaveCount(3);
         }
+
+        // As in CQL (FHIRHelpers.ToQuantity): without a value there is nothing to compare, but a comparator is an
+        // error. See https://github.com/FirelyTeam/firely-net-sdk/issues/3834
+        [TestMethod]
+        [DataRow("no-value")]
+        [DataRow("absent-value")]
+        [DataRow("no-value-with-comparator")]
+        public void OrderingQuantityWithoutValueIsEmpty(string name)
+        {
+            foreach (var op in new[] { "<", "<=", ">", ">=" })
+            {
+                foreach (var other in new[] { "6 'mg'", "6", p("mg-code"), p(name) })
+                {
+                    input().Select($"{p(name)} {op} {other}").Should().BeEmpty();
+                    input().Select($"{other} {op} {p(name)}").Should().BeEmpty();
+                }
+            }
+        }
+
+        [TestMethod]
+        [DataRow("with-comparator")]
+        [DataRow("with-ad-comparator")]
+        public void OrderingQuantityWithComparatorThrows(string name)
+        {
+            foreach (var op in new[] { "<", "<=", ">", ">=" })
+            {
+                foreach (var other in new[] { "6 'mg'", "6", p("mg-code"), p("no-value"), p(name) })
+                {
+                    shouldThrow($"{p(name)} {op} {other}");
+                    shouldThrow($"{other} {op} {p(name)}");
+                }
+            }
+
+            // The comparator can be filtered out first
+            input().Select($"{p(name)}.where(comparator.empty()) < 6 'mg'").Should().BeEmpty();
+        }
+
+        [TestMethod]
+        public void OrderingQuantityWithoutValuePassesPredicate()
+        {
+            input().Predicate($"{p("no-value")} < 6 'mg'").Should().BeTrue();
+            input().IsTrue($"{p("no-value")} < 6 'mg'").Should().BeFalse();
+        }
+
+        [TestMethod]
+        public void OrderingIgnoresComparatorWithoutValue()
+        {
+            // The comparator element has only an extension, so the quantity still has a System.Quantity equivalent
+            eval($"{p("extension-only-comparator")} < 6 'mg'").Should().BeTrue();
+        }
+
+        [TestMethod]
+        public void BoundariesAndAdditionOfUnconvertibleQuantities()
+        {
+            input().Select($"{p("no-value")}.lowBoundary()").Should().BeEmpty();
+            input().Select($"{p("no-value")}.highBoundary(2)").Should().BeEmpty();
+            shouldThrow($"{p("with-comparator")}.lowBoundary()");
+            shouldThrow($"{p("with-comparator")}.highBoundary(2)");
+            shouldThrow($"{p("with-comparator")} + 1 'mg'");
+        }
+
+        // A quantity without a value has no System.Quantity equivalent, so calculating with it gives empty.
+        // See https://github.com/FirelyTeam/firely-net-sdk/issues/3841
+        [TestMethod]
+        [DataRow("no-value")]
+        [DataRow("absent-value")]
+        [DataRow("no-value-with-comparator")]
+        public void ArithmeticOnQuantityWithoutValueIsEmpty(string name)
+        {
+            foreach (var op in new[] { "+", "-" })
+            {
+                foreach (var other in new[] { "1 'mg'", p("mg-code"), p(name) })
+                {
+                    input().Select($"{p(name)} {op} {other}").Should().BeEmpty();
+                    input().Select($"{other} {op} {p(name)}").Should().BeEmpty();
+                }
+
+                foreach (var date in new[] { "@2020-01-01", "@2020-01-01T10:00:00", "@T10:00:00" })
+                    input().Select($"{date} {op} {p(name)}").Should().BeEmpty();
+
+                input().Select($"{op}({p(name)})").Should().BeEmpty();
+            }
+
+            input().Select($"{p(name)}.abs()").Should().BeEmpty();
+            input().Select($"({p("mg-code")} | {p(name)}).aggregate($this + $total, 0 'mg')").Should().BeEmpty();
+            input().Predicate($"{p(name)} + 1 'mg' = 2 'mg'").Should().BeTrue();
+        }
+
+        [TestMethod]
+        [DataRow("no-value")]
+        [DataRow("absent-value")]
+        [DataRow("no-value-with-comparator")]
+        public void QuantityWithoutValueIsNotComparable(string name)
+        {
+            foreach (var other in new[] { "1 'mg'", p("mg-code"), p(name) })
+            {
+                eval($"{p(name)}.comparable({other})").Should().BeFalse();
+                eval($"({other}).comparable({p(name)})").Should().BeFalse();
+            }
+
+            eval($"{p("mg-code")}.comparable(1 'mg')").Should().BeTrue();
+        }
+
+        [TestMethod]
+        public void ComparableWithEmptyIsEmpty()
+        {
+            input().Select("{}.comparable(1 'mg')").Should().BeEmpty();
+            input().Select("(1 'mg').comparable({})").Should().BeEmpty();
+            input().Select($"{p("no-value")}.comparable({{}})").Should().BeEmpty();
+        }
+
+        [TestMethod]
+        public void ArithmeticOnQuantityWithComparatorThrows()
+        {
+            foreach (var expression in new[]
+                     {
+                         "{0} + 1 'mg'", "1 'mg' - {0}", "@2020-01-01 + {0}", "-({0})", "+({0})", "{0}.abs()",
+                         "{0}.comparable(1 'mg')", "(1 'mg').comparable({0})", "{0} + " + p("no-value"), p("no-value") + " + {0}"
+                     })
+                shouldThrow(string.Format(expression, p("with-comparator")));
+        }
+
+        private static void shouldThrow(string expression) =>
+            FluentActions.Invoking(() => input().Select(expression).ToList()).Should()
+                .Throw<InvalidOperationException>(expression).WithMessage("*Quantity with a comparator*");
 
         [TestMethod]
         public void SetFunctionsMatchFhirQuantityToLiteral()
