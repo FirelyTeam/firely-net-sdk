@@ -86,7 +86,7 @@ public static class SymbolTableInit
 
         t.Add("binary.*", (object f, int a, int b) => nullOnOverflow(() => checked(a * b)), doNullProp: true);
         t.Add("binary.*", (object f, long a, long b) => nullOnOverflow(() => checked(a * b)), doNullProp: true);
-        // Decimal arithmetic that overflows results in empty, not an error (FHIRPath §6.3).
+        // Decimal arithmetic that overflows results in empty, not an error (FHIRPath §6.6, Math).
         t.Add("binary.*", (object f, decimal a, decimal b) => nullOnOverflow(() => a * b), doNullProp: true);
         // t.Add("binary.*", (object f, P.Quantity a, P.Quantity b) => a * b, doNullProp: true);
 
