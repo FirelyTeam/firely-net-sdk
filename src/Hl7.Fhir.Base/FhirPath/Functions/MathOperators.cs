@@ -15,6 +15,8 @@ namespace Hl7.FhirPath.FhirPath.Functions
         {
             var result = Math.Pow((double)focus, (double)exponent);
 
+            // The calculation is done in double, so a result just below decimal.MaxValue
+            // (e.g. 79228162514264337593543950335.0.power(1)) rounds up past it and also gives empty.
             // The exact result is only 0 when the base is 0.
             return toDecimal(result, exactlyZero: focus == 0);
         }
@@ -42,7 +44,7 @@ namespace Hl7.FhirPath.FhirPath.Functions
         private static string format(decimal value) => value.ToString(CultureInfo.InvariantCulture);
 
         /// <summary>
-        /// Converts a result that was calculated as a double. Returns null (empty) if a decimal cannot represent it:
+        /// Converts a result that was calculated as a double. Returns null (empty) if a decimal cannot represent it (FHIRPath §6.6, Math):
         /// NaN (e.g. a negative number to a fractional power), Infinity, or a value that is too large or too small.
         /// </summary>
         /// <param name="result">The calculated result.</param>
