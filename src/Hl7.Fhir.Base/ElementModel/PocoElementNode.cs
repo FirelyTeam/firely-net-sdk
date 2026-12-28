@@ -190,7 +190,8 @@ namespace Hl7.Fhir.ElementModel
             {
                 return Current switch
                 {
-                    Instant { Value: { } ins } => P.DateTime.FromDateTimeOffset(ins),
+                    // Parse the text rather than converting Value, a DateTimeOffset that has lost the written precision.
+                    Instant { JsonValue: string ins } when P.DateTime.TryParse(ins, out var parsed) && parsed.IsInstant => parsed,
                     Time { Value: { } time } => P.Time.Parse(time),
                     Date { Value: { } dt } => P.Date.Parse(dt),
                     FhirDateTime { Value: { } fdt } => P.DateTime.Parse(fdt),

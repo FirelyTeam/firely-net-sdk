@@ -53,4 +53,11 @@
   `skip(5.0 div 2)` and `round(5.0 div 2)` now throw, and `toInteger()`/`toLong()` on it return empty.
   It returns empty instead of throwing when the quotient is outside the decimal range.
   See issue [#3796](https://github.com/FirelyTeam/firely-net-sdk/issues/3796).
+- A FHIR `instant` now keeps the precision it was written with in FHIRPath and in `ITypedElement.Value`, as a `dateTime`
+  already did. `precision()` on `2015-02-07T13:28:17Z` gives 14 instead of 17.
+  Callers will see this: `toString()` and the serialization of `ToTypedElementLegacy()` return the instant as written
+  (`...17.000Z`, not `...17+00:00`), `highBoundary()` of an instant in whole seconds ends at `.999`, and the `P.DateTime` in
+  `Value` has `Second` precision and no `Millis` when no fraction was written. `Value` on a `ToTypedElementLegacy()` node
+  returns the text of an invalid instant instead of throwing. Equality and ordering are unchanged.
+  See issue [#3747](https://github.com/FirelyTeam/firely-net-sdk/issues/3747).
 
