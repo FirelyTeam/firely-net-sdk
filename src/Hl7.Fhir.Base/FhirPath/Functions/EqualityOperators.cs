@@ -67,7 +67,8 @@ namespace Hl7.FhirPath.Functions
             var r = right.Value;
 
             // TODO: this is actually a cast with knowledge of FHIR->System mappings, we don't want that here anymore
-            // Convert quantities
+            // Convert quantities. A FHIR Quantity with a comparator or without a value has no System.Quantity
+            // equivalent; it is then compared structurally (below) instead of throwing.
             if (left.InstanceType == "Quantity" && l == null)
                 l = quantityForComparison(left, equivalence: false);
             if (right.InstanceType == "Quantity" && r == null)
@@ -123,6 +124,9 @@ namespace Hl7.FhirPath.Functions
 #pragma warning restore CS0618 // Type or member is obsolete
 
             if (quantity is null) return null;
+
+            // For =, a quantity without a System.Quantity form (a comparator, or no value) is compared structurally.
+            if (!equivalence && !((P.IToSystemPrimitive)quantity).TryConvertToSystemType(out _)) return null;
 
             // ToSystemQuantity() also validates the quantity (value present, no comparator).
             var systemQuantity = quantity.ToSystemQuantity();
