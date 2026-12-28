@@ -435,6 +435,22 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
             Assert.AreEqual("", emptyPat.Scalar("name & gender"));
         }
 
+        // Verifies https://github.com/FirelyTeam/firely-net-sdk/issues/3823
+        [TestMethod]
+        public void ElementsThatDifferBelowAMillisecondAreDistinctAsOne()
+        {
+            var obs = new Observation
+            {
+                IssuedElement = new Instant(new DateTimeOffset(2020, 1, 1, 10, 0, 0, TimeSpan.Zero).AddTicks(1234)),
+                Effective = new FhirDateTime("2020-01-01T12:00:00.0001239+02:00")
+            };
+
+            Assert.AreEqual(true, obs.Scalar("issued = effective"));
+            Assert.AreEqual(1, obs.Scalar("(issued | effective).count()"));
+            Assert.AreEqual(1, obs.Scalar("issued.combine(effective).distinct().count()"));
+            Assert.AreEqual(false, obs.Scalar("issued.combine(effective).isDistinct()"));
+        }
+
         // Verifies https://github.com/FirelyTeam/firely-net-sdk/issues/3743
         [TestMethod]
         public void EmptyPropagationOnlyForASingleValuelessPrimitive()

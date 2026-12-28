@@ -291,7 +291,7 @@ public class DateTime : Any, IComparable, ICqlEquatable, ICqlOrderable
         ? result.Value
         : throw new ArgumentException("The operands are not equatable.");
 
-    public override int GetHashCode() => _value.GetHashCode();
+    public override int GetHashCode() => GetDateTimePartsHashCode(_value);
 
     public bool TryEquals(Any other, [NotNullWhen(true)] out bool? result)
     {
@@ -374,8 +374,8 @@ public class DateTime : Any, IComparable, ICqlEquatable, ICqlOrderable
 
         if (lPrec < DateTimePrecision.Second ^ rPrec < DateTimePrecision.Second) return null;
 
-        // Note that DateTimeOffset rounds fractional
-        // parts to millis (i.e. 12:00:00.12345 would be rounded to 12:00:00.123),
+        // Note that DateTimeOffset.Millisecond truncates fractional
+        // parts to millis (i.e. 12:00:00.12345 is compared as 12:00:00.123),
         // so I am not going to bother with the subtle decimal comparison semantics in ordering
         // as described by the spec ("Note that for the purposes of comparison, seconds and milliseconds
         // are combined as a single precision using a decimal, with *decimal comparison semantics*.")
@@ -391,6 +391,13 @@ public class DateTime : Any, IComparable, ICqlEquatable, ICqlOrderable
 
         return 0;
     }
+
+    /// <summary>
+    /// Gets a hash code that is the same for all values that <see cref="TryCompareDateTimeParts"/> finds equal:
+    /// it depends only on the UTC instant, truncated to whole milliseconds.
+    /// </summary>
+    internal static int GetDateTimePartsHashCode(DateTimeOffset value) =>
+        (value.UtcTicks / TimeSpan.TicksPerMillisecond).GetHashCode();
 
     public static bool operator <(DateTime a, DateTime b) => a.CompareTo(b) < 0;
     public static bool operator <=(DateTime a, DateTime b) => a.CompareTo(b) <= 0;
