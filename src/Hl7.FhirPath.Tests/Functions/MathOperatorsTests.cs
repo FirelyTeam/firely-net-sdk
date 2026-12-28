@@ -29,6 +29,14 @@ namespace HL7.FhirPath.Tests.Functions
 
             2m.Power(2m).Should().BeOfType(typeof(decimal));
         }
+
+        [TestMethod]
+        public void PowerOutsideDecimalRangeReturnsNull()
+        {
+            decimal.MaxValue.Power(2m).Should().BeNull();
+            2m.Power(1024m).Should().BeNull(); // Math.Pow returns Infinity
+            decimal.MaxValue.Power(0.5m).Should().NotBeNull(); // sqrt(decimal.MaxValue) still fits
+        }
     }
 
 

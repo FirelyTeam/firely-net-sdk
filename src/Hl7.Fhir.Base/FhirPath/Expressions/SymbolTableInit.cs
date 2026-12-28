@@ -87,15 +87,16 @@ public static class SymbolTableInit
 
         t.Add("binary.*", (object f, int a, int b) => nullOnOverflow(() => checked(a * b)), doNullProp: true);
         t.Add("binary.*", (object f, long a, long b) => nullOnOverflow(() => checked(a * b)), doNullProp: true);
-        t.Add("binary.*", (object f, decimal a, decimal b) => a * b, doNullProp: true);
+        // Decimal arithmetic that overflows results in empty, not an error (FHIRPath §6.6, Math).
+        t.Add("binary.*", (object f, decimal a, decimal b) => nullOnOverflow(() => a * b), doNullProp: true);
         // t.Add("binary.*", (object f, P.Quantity a, P.Quantity b) => a * b, doNullProp: true);
 
-        t.Add("binary./", (object f, decimal a, decimal b) => b != 0 ? a / b : (decimal?)null, doNullProp: true);
+        t.Add("binary./", (object f, decimal a, decimal b) => b != 0 ? nullOnOverflow(() => a / b) : (decimal?)null, doNullProp: true);
         // t.Add("binary./", (object f, P.Quantity a, P.Quantity b) => a / b, doNullProp: true);
 
         t.Add("binary.+", (object f, int a, int b) => nullOnOverflow(() => checked(a + b)), doNullProp: true);
         t.Add("binary.+", (object f, long a, long b) => nullOnOverflow(() => checked(a + b)), doNullProp: true);
-        t.Add("binary.+", (object f, decimal a, decimal b) => a + b, doNullProp: true);
+        t.Add("binary.+", (object f, decimal a, decimal b) => nullOnOverflow(() => a + b), doNullProp: true);
         t.Add("binary.+", (object f, string a, string b) => a + b, doNullProp: true);
         t.Add("binary.+", (object f, P.DateTime a, P.Quantity b) => b is null ? null : a + b, doNullProp: true);
         t.Add("binary.+", (object f, P.Date a, P.Quantity b) => b is null ? null : a + b, doNullProp: true);
@@ -104,7 +105,7 @@ public static class SymbolTableInit
 
         t.Add("binary.-", (object f, int a, int b) => nullOnOverflow(() => checked(a - b)), doNullProp: true);
         t.Add("binary.-", (object f, long a, long b) => nullOnOverflow(() => checked(a - b)), doNullProp: true);
-        t.Add("binary.-", (object f, decimal a, decimal b) => a - b, doNullProp: true);
+        t.Add("binary.-", (object f, decimal a, decimal b) => nullOnOverflow(() => a - b), doNullProp: true);
         t.Add("binary.-", (object f, P.DateTime a, P.Quantity b) => b is null ? null : a - b, doNullProp: true);
         t.Add("binary.-", (object f, P.Date a, P.Quantity b) => b is null ? null : a - b, doNullProp: true);
         t.Add("binary.-", (object f, P.Time a, P.Quantity b) => b is null ? null : a - b, doNullProp: true);
