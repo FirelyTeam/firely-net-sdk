@@ -46,10 +46,16 @@
     `patient.Predicate("Patient.name.given = 'a'")` now returns false where it returned true.
   - Expressions that need a single item now throw, such as `given > 'a'`, `given.upper()`, `given.length()`,
     `given.toString()`, `given.startsWith('a')`, `given is string`, `given.single()` and `given.not()`.
-    `given.join(',')` now throws "Join function can only be performed on string collections".
   - `first()`, `last()`, `tail()`, `skip()`, `take()`, `[i]`, `ofType()`, `extension()` and `children()` now
     return items.
   See issue [#3743](https://github.com/FirelyTeam/firely-net-sdk/issues/3743).
+- `join()` now skips primitives without a value (e.g. one with only extensions) instead of throwing
+  "Join function can only be performed on string collections" or returning empty. With a value-less given name and
+  `'a'`, `Patient.name.given.join(',')` now returns `'a'`. The result is empty when no item has a value.
+  Callers will see this: `Predicate()` treats an empty result as true. When the value-less name comes first,
+  `patient.Predicate("Patient.name.given.join(',') = 'x'")` now returns false where it returned true. When a name
+  without a value follows another item, expressions with `join()` now give a result where they threw.
+  See issue [#3822](https://github.com/FirelyTeam/firely-net-sdk/issues/3822).
 - `div` now returns a Decimal instead of a Long when either operand is a Decimal, as the FHIRPath specification
   requires, such as `5.5 div 0.7` giving `7` as a Decimal. The result can no longer be used where an Integer is
   required (indexer, `skip`, `take`, `round` precision), so `(1|2|3)[3.0 div 2]`, `take(5.0 div 2)`,
