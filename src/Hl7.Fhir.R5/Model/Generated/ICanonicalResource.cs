@@ -6,6 +6,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.Serialization;
+using System.Threading;
 using Hl7.Fhir.Introspection;
 using Hl7.Fhir.Serialization;
 using Hl7.Fhir.Specification;
@@ -50,19 +51,19 @@ namespace Hl7.Fhir.Model
   /// <summary>
   /// Common Interface declaration for definitional resources
   /// </summary>
-  public interface ICanonicalResource
+  public interface ICanonicalResource : Hl7.Fhir.Model.IConformanceResource
   {
     /// <summary>
     /// Canonical identifier for this CanonicalResource, represented as an absolute URI (globally unique)
     /// </summary>
     /// <remarks>This uses the native .NET datatype, rather than the FHIR equivalent</remarks>
-    string? Url { get; set; }
+    new string? Url { get; set; }
 
     /// <summary>
     /// Canonical identifier for this CanonicalResource, represented as an absolute URI (globally unique).
     /// </summary>
     [AllowNull]
-    Hl7.Fhir.Model.FhirUri? UrlElement { get; set; }
+    new Hl7.Fhir.Model.FhirUri? UrlElement { get; set; }
 
     /// <summary>
     /// Additional identifier for the CanonicalResource.
@@ -92,13 +93,13 @@ namespace Hl7.Fhir.Model
     /// Name for this CanonicalResource (computer friendly)
     /// </summary>
     /// <remarks>This uses the native .NET datatype, rather than the FHIR equivalent</remarks>
-    string? Name { get; set; }
+    new string? Name { get; set; }
 
     /// <summary>
     /// Name for this CanonicalResource (computer friendly).
     /// </summary>
     [AllowNull]
-    Hl7.Fhir.Model.FhirString? NameElement { get; set; }
+    new Hl7.Fhir.Model.FhirString? NameElement { get; set; }
 
     /// <summary>
     /// Name for this CanonicalResource (human friendly)
@@ -116,73 +117,73 @@ namespace Hl7.Fhir.Model
     /// draft | active | retired | unknown
     /// </summary>
     /// <remarks>This uses the native .NET datatype, rather than the FHIR equivalent</remarks>
-    Hl7.Fhir.Model.PublicationStatus? Status { get; set; }
+    new Hl7.Fhir.Model.PublicationStatus? Status { get; set; }
 
     /// <summary>
     /// draft | active | retired | unknown.
     /// </summary>
     [AllowNull]
-    Code<Hl7.Fhir.Model.PublicationStatus>? StatusElement { get; set; }
+    new Code<Hl7.Fhir.Model.PublicationStatus>? StatusElement { get; set; }
 
     /// <summary>
     /// For testing purposes, not real usage
     /// </summary>
     /// <remarks>This uses the native .NET datatype, rather than the FHIR equivalent</remarks>
-    bool? Experimental { get; set; }
+    new bool? Experimental { get; set; }
 
     /// <summary>
     /// For testing purposes, not real usage.
     /// </summary>
     [AllowNull]
-    Hl7.Fhir.Model.FhirBoolean? ExperimentalElement { get; set; }
+    new Hl7.Fhir.Model.FhirBoolean? ExperimentalElement { get; set; }
 
     /// <summary>
     /// Date last changed
     /// </summary>
     /// <remarks>This uses the native .NET datatype, rather than the FHIR equivalent</remarks>
-    string? Date { get; set; }
+    new string? Date { get; set; }
 
     /// <summary>
     /// Date last changed.
     /// </summary>
     [AllowNull]
-    Hl7.Fhir.Model.FhirDateTime? DateElement { get; set; }
+    new Hl7.Fhir.Model.FhirDateTime? DateElement { get; set; }
 
     /// <summary>
     /// Name of the publisher/steward (organization or individual)
     /// </summary>
     /// <remarks>This uses the native .NET datatype, rather than the FHIR equivalent</remarks>
-    string? Publisher { get; set; }
+    new string? Publisher { get; set; }
 
     /// <summary>
     /// Name of the publisher/steward (organization or individual).
     /// </summary>
     [AllowNull]
-    Hl7.Fhir.Model.FhirString? PublisherElement { get; set; }
+    new Hl7.Fhir.Model.FhirString? PublisherElement { get; set; }
 
     /// <summary>
     /// Contact details for the publisher.
     /// </summary>
     [AllowNull]
-    List<Hl7.Fhir.Model.ContactDetail> Contact { get; set; }
+    new List<Hl7.Fhir.Model.ContactDetail> Contact { get; set; }
 
     /// <summary>
     /// Natural language description of the CanonicalResource
     /// </summary>
     /// <remarks>This uses the native .NET datatype, rather than the FHIR equivalent</remarks>
-    string? Description { get; set; }
+    new string? Description { get; set; }
 
     /// <summary>
     /// Natural language description of the CanonicalResource.
     /// </summary>
     [AllowNull]
-    Hl7.Fhir.Model.Markdown? DescriptionElement { get; set; }
+    new Hl7.Fhir.Model.Markdown? DescriptionElement { get; set; }
 
     /// <summary>
     /// The context that the content is intended to support.
     /// </summary>
     [AllowNull]
-    List<Hl7.Fhir.Model.UsageContext> UseContext { get; set; }
+    new List<Hl7.Fhir.Model.UsageContext> UseContext { get; set; }
 
     /// <summary>
     /// Intended jurisdiction for CanonicalResource (if applicable).
@@ -194,13 +195,13 @@ namespace Hl7.Fhir.Model
     /// Why this CanonicalResource is defined
     /// </summary>
     /// <remarks>This uses the native .NET datatype, rather than the FHIR equivalent</remarks>
-    string? Purpose { get; set; }
+    new string? Purpose { get; set; }
 
     /// <summary>
     /// Why this CanonicalResource is defined.
     /// </summary>
     [AllowNull]
-    Hl7.Fhir.Model.Markdown? PurposeElement { get; set; }
+    new Hl7.Fhir.Model.Markdown? PurposeElement { get; set; }
 
     /// <summary>
     /// Use and/or publishing restrictions

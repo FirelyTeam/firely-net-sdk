@@ -6,6 +6,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.Serialization;
+using System.Threading;
 using Hl7.Fhir.Introspection;
 using Hl7.Fhir.Serialization;
 using Hl7.Fhir.Specification;
@@ -50,19 +51,19 @@ namespace Hl7.Fhir.Model
   /// <summary>
   /// Common Interface declaration for definitional resources
   /// </summary>
-  public interface ICanonicalResource
+  public interface ICanonicalResource : Hl7.Fhir.Model.IConformanceResource
   {
     /// <summary>
     /// Canonical identifier for this CanonicalResource, represented as an absolute URI (globally unique)
     /// </summary>
     /// <remarks>This uses the native .NET datatype, rather than the FHIR equivalent</remarks>
-    string? Url { get; set; }
+    new string? Url { get; set; }
 
     /// <summary>
     /// Canonical identifier for this CanonicalResource, represented as an absolute URI (globally unique).
     /// </summary>
     [AllowNull]
-    Hl7.Fhir.Model.FhirUri? UrlElement { get; set; }
+    new Hl7.Fhir.Model.FhirUri? UrlElement { get; set; }
 
     /// <summary>
     /// Additional identifier for the CanonicalResource.
@@ -92,13 +93,13 @@ namespace Hl7.Fhir.Model
     /// Name for this CanonicalResource (computer friendly)
     /// </summary>
     /// <remarks>This uses the native .NET datatype, rather than the FHIR equivalent</remarks>
-    string? Name { get; set; }
+    new string? Name { get; set; }
 
     /// <summary>
     /// Name for this CanonicalResource (computer friendly).
     /// </summary>
     [AllowNull]
-    Hl7.Fhir.Model.FhirString? NameElement { get; set; }
+    new Hl7.Fhir.Model.FhirString? NameElement { get; set; }
 
     /// <summary>
     /// Name for this CanonicalResource (human friendly)
@@ -116,73 +117,73 @@ namespace Hl7.Fhir.Model
     /// draft | active | retired | unknown
     /// </summary>
     /// <remarks>This uses the native .NET datatype, rather than the FHIR equivalent</remarks>
-    Hl7.Fhir.Model.PublicationStatus? Status { get; set; }
+    new Hl7.Fhir.Model.PublicationStatus? Status { get; set; }
 
     /// <summary>
     /// draft | active | retired | unknown.
     /// </summary>
     [AllowNull]
-    Code<Hl7.Fhir.Model.PublicationStatus>? StatusElement { get; set; }
+    new Code<Hl7.Fhir.Model.PublicationStatus>? StatusElement { get; set; }
 
     /// <summary>
     /// For testing only - never for real usage
     /// </summary>
     /// <remarks>This uses the native .NET datatype, rather than the FHIR equivalent</remarks>
-    bool? Experimental { get; set; }
+    new bool? Experimental { get; set; }
 
     /// <summary>
     /// For testing only - never for real usage.
     /// </summary>
     [AllowNull]
-    Hl7.Fhir.Model.FhirBoolean? ExperimentalElement { get; set; }
+    new Hl7.Fhir.Model.FhirBoolean? ExperimentalElement { get; set; }
 
     /// <summary>
     /// Date last changed
     /// </summary>
     /// <remarks>This uses the native .NET datatype, rather than the FHIR equivalent</remarks>
-    string? Date { get; set; }
+    new string? Date { get; set; }
 
     /// <summary>
     /// Date last changed.
     /// </summary>
     [AllowNull]
-    Hl7.Fhir.Model.FhirDateTime? DateElement { get; set; }
+    new Hl7.Fhir.Model.FhirDateTime? DateElement { get; set; }
 
     /// <summary>
     /// Name of the publisher/steward (organization or individual)
     /// </summary>
     /// <remarks>This uses the native .NET datatype, rather than the FHIR equivalent</remarks>
-    string? Publisher { get; set; }
+    new string? Publisher { get; set; }
 
     /// <summary>
     /// Name of the publisher/steward (organization or individual).
     /// </summary>
     [AllowNull]
-    Hl7.Fhir.Model.FhirString? PublisherElement { get; set; }
+    new Hl7.Fhir.Model.FhirString? PublisherElement { get; set; }
 
     /// <summary>
     /// Contact details for the publisher.
     /// </summary>
     [AllowNull]
-    List<Hl7.Fhir.Model.ContactDetail> Contact { get; set; }
+    new List<Hl7.Fhir.Model.ContactDetail> Contact { get; set; }
 
     /// <summary>
     /// Natural language description of the CanonicalResource
     /// </summary>
     /// <remarks>This uses the native .NET datatype, rather than the FHIR equivalent</remarks>
-    string? Description { get; set; }
+    new string? Description { get; set; }
 
     /// <summary>
     /// Natural language description of the CanonicalResource.
     /// </summary>
     [AllowNull]
-    Hl7.Fhir.Model.Markdown? DescriptionElement { get; set; }
+    new Hl7.Fhir.Model.Markdown? DescriptionElement { get; set; }
 
     /// <summary>
     /// The context that the content is intended to support.
     /// </summary>
     [AllowNull]
-    List<Hl7.Fhir.Model.UsageContext> UseContext { get; set; }
+    new List<Hl7.Fhir.Model.UsageContext> UseContext { get; set; }
 
     /// <summary>
     /// Intended jurisdiction for CanonicalResource (if applicable).
@@ -194,13 +195,13 @@ namespace Hl7.Fhir.Model
     /// Why this CanonicalResource is defined
     /// </summary>
     /// <remarks>This uses the native .NET datatype, rather than the FHIR equivalent</remarks>
-    string? Purpose { get; set; }
+    new string? Purpose { get; set; }
 
     /// <summary>
     /// Why this CanonicalResource is defined.
     /// </summary>
     [AllowNull]
-    Hl7.Fhir.Model.Markdown? PurposeElement { get; set; }
+    new Hl7.Fhir.Model.Markdown? PurposeElement { get; set; }
 
     /// <summary>
     /// Use and/or publishing restrictions
@@ -234,14 +235,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -249,112 +250,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -362,21 +363,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -384,7 +385,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -392,49 +393,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -445,14 +446,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -460,112 +461,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -573,21 +574,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -595,7 +596,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -603,49 +604,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -656,14 +657,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -671,112 +672,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -784,21 +785,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -806,7 +807,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -814,49 +815,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -867,14 +868,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -882,112 +883,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -995,21 +996,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -1017,7 +1018,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -1025,49 +1026,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -1078,14 +1079,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -1100,105 +1101,105 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -1206,21 +1207,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -1228,7 +1229,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -1243,14 +1244,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
@@ -1289,14 +1290,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -1304,112 +1305,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -1417,21 +1418,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -1439,7 +1440,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -1447,49 +1448,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -1500,14 +1501,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -1515,112 +1516,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -1628,21 +1629,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -1650,7 +1651,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -1658,7 +1659,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
@@ -1711,14 +1712,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -1726,112 +1727,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -1839,7 +1840,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
@@ -1861,7 +1862,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -1869,49 +1870,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -1922,14 +1923,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -1937,112 +1938,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -2050,21 +2051,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -2072,7 +2073,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -2080,49 +2081,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -2133,14 +2134,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -2148,112 +2149,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -2261,21 +2262,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -2283,7 +2284,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -2298,42 +2299,42 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -2344,14 +2345,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -2359,112 +2360,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -2472,21 +2473,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -2494,7 +2495,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -2509,42 +2510,42 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -2555,14 +2556,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -2570,112 +2571,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -2683,21 +2684,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -2705,7 +2706,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -2713,49 +2714,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -2766,14 +2767,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -2781,112 +2782,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -2894,21 +2895,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -2916,7 +2917,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -2924,49 +2925,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -2977,14 +2978,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -2992,112 +2993,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -3105,21 +3106,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -3127,7 +3128,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -3142,42 +3143,42 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -3188,14 +3189,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -3203,112 +3204,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -3316,21 +3317,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -3338,7 +3339,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -3346,49 +3347,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -3399,14 +3400,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -3414,112 +3415,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -3527,21 +3528,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -3549,7 +3550,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -3557,49 +3558,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -3610,14 +3611,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -3625,112 +3626,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -3738,21 +3739,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -3760,7 +3761,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -3768,49 +3769,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -3836,7 +3837,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
@@ -3864,14 +3865,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
@@ -3892,14 +3893,14 @@ namespace Hl7.Fhir.Model
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
@@ -3979,7 +3980,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
@@ -4032,14 +4033,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -4047,112 +4048,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -4160,21 +4161,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -4182,7 +4183,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -4190,49 +4191,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -4243,14 +4244,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -4258,112 +4259,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -4371,21 +4372,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -4393,7 +4394,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -4401,49 +4402,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -4454,14 +4455,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -4484,105 +4485,105 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -4590,21 +4591,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -4612,7 +4613,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -4620,49 +4621,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -4673,14 +4674,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -4688,112 +4689,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -4801,21 +4802,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -4823,7 +4824,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -4831,49 +4832,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -4884,14 +4885,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -4899,112 +4900,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -5012,21 +5013,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -5034,7 +5035,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -5042,49 +5043,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -5095,14 +5096,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -5110,112 +5111,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -5223,21 +5224,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -5245,7 +5246,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -5253,49 +5254,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -5306,14 +5307,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -5321,112 +5322,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -5434,21 +5435,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -5456,7 +5457,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -5464,49 +5465,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -5517,14 +5518,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -5532,112 +5533,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -5645,21 +5646,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -5667,7 +5668,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -5675,49 +5676,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -5728,14 +5729,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -5758,105 +5759,105 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -5864,21 +5865,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -5886,7 +5887,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -5894,49 +5895,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -5947,14 +5948,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -5962,112 +5963,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -6075,21 +6076,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -6097,7 +6098,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -6105,49 +6106,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -6158,14 +6159,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -6173,112 +6174,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -6286,21 +6287,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -6308,7 +6309,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -6316,49 +6317,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -6369,14 +6370,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -6384,112 +6385,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -6497,21 +6498,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -6519,7 +6520,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -6527,49 +6528,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -6580,14 +6581,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -6595,112 +6596,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -6708,21 +6709,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -6730,7 +6731,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -6738,49 +6739,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }
@@ -6791,14 +6792,14 @@ namespace Hl7.Fhir.Model
     Hl7.Fhir.Model.FhirUri? ICanonicalResource.UrlElement
     {
       get => UrlElement;
-      set => UrlElement = value;
+      set => UrlElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Url
     {
       get => Url;
-      set => Url = value;
+      set => Url = value!;
     }
 
     [AllowNull]
@@ -6806,112 +6807,112 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.Identifier> ICanonicalResource.Identifier
     {
       get => Identifier;
-      set => Identifier = value;
+      set => Identifier = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.VersionElement
     {
       get => VersionElement;
-      set => VersionElement = value;
+      set => VersionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Version
     {
       get => Version;
-      set => Version = value;
+      set => Version = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.DataType? ICanonicalResource.VersionAlgorithm
     {
       get => VersionAlgorithm;
-      set => VersionAlgorithm = value;
+      set => VersionAlgorithm = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.NameElement
     {
       get => NameElement;
-      set => NameElement = value;
+      set => NameElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Name
     {
       get => Name;
-      set => Name = value;
+      set => Name = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.TitleElement
     {
       get => TitleElement;
-      set => TitleElement = value;
+      set => TitleElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Title
     {
       get => Title;
-      set => Title = value;
+      set => Title = value!;
     }
 
     [IgnoreDataMember]
     Code<Hl7.Fhir.Model.PublicationStatus>? ICanonicalResource.StatusElement
     {
       get => StatusElement;
-      set => StatusElement = value;
+      set => StatusElement = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.PublicationStatus? ICanonicalResource.Status
     {
       get => Status;
-      set => Status = value;
+      set => Status = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirBoolean? ICanonicalResource.ExperimentalElement
     {
       get => ExperimentalElement;
-      set => ExperimentalElement = value;
+      set => ExperimentalElement = value!;
     }
 
     [IgnoreDataMember]
     bool? ICanonicalResource.Experimental
     {
       get => Experimental;
-      set => Experimental = value;
+      set => Experimental = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirDateTime? ICanonicalResource.DateElement
     {
       get => DateElement;
-      set => DateElement = value;
+      set => DateElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Date
     {
       get => Date;
-      set => Date = value;
+      set => Date = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.PublisherElement
     {
       get => PublisherElement;
-      set => PublisherElement = value;
+      set => PublisherElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Publisher
     {
       get => Publisher;
-      set => Publisher = value;
+      set => Publisher = value!;
     }
 
     [AllowNull]
@@ -6919,21 +6920,21 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.ContactDetail> ICanonicalResource.Contact
     {
       get => Contact;
-      set => Contact = value;
+      set => Contact = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.DescriptionElement
     {
       get => DescriptionElement;
-      set => DescriptionElement = value;
+      set => DescriptionElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Description
     {
       get => Description;
-      set => Description = value;
+      set => Description = value!;
     }
 
     [AllowNull]
@@ -6941,7 +6942,7 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.UsageContext> ICanonicalResource.UseContext
     {
       get => UseContext;
-      set => UseContext = value;
+      set => UseContext = value!;
     }
 
     [AllowNull]
@@ -6949,49 +6950,49 @@ namespace Hl7.Fhir.Model
     List<Hl7.Fhir.Model.CodeableConcept> ICanonicalResource.Jurisdiction
     {
       get => Jurisdiction;
-      set => Jurisdiction = value;
+      set => Jurisdiction = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.PurposeElement
     {
       get => PurposeElement;
-      set => PurposeElement = value;
+      set => PurposeElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Purpose
     {
       get => Purpose;
-      set => Purpose = value;
+      set => Purpose = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.Markdown? ICanonicalResource.CopyrightElement
     {
       get => CopyrightElement;
-      set => CopyrightElement = value;
+      set => CopyrightElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.Copyright
     {
       get => Copyright;
-      set => Copyright = value;
+      set => Copyright = value!;
     }
 
     [IgnoreDataMember]
     Hl7.Fhir.Model.FhirString? ICanonicalResource.CopyrightLabelElement
     {
       get => CopyrightLabelElement;
-      set => CopyrightLabelElement = value;
+      set => CopyrightLabelElement = value!;
     }
 
     [IgnoreDataMember]
     string? ICanonicalResource.CopyrightLabel
     {
       get => CopyrightLabel;
-      set => CopyrightLabel = value;
+      set => CopyrightLabel = value!;
     }
 
   }

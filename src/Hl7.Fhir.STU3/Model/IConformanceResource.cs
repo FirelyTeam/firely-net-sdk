@@ -35,116 +35,11 @@ using System.Linq;
 
 namespace Hl7.Fhir.Model;
 
-public partial class StructureDefinition : IVersionableConformanceResource;
-
-public partial class ValueSet : IVersionableConformanceResource;
-
-public partial class SearchParameter : IVersionableConformanceResource;
-
-public partial class OperationDefinition : IVersionableConformanceResource;
-
-public partial class CapabilityStatement : IVersionableConformanceResource;
-
-public partial class MessageDefinition : IVersionableConformanceResource;
-
-public partial class ImplementationGuide : IVersionableConformanceResource
+// The IConformanceResource declarations of the canonical resources are generated, see
+// Generated/ConformanceResourceInterfaces.cs. NamingSystem has no url element in this release,
+// so it implements IConformanceResource.Url here.
+public partial class NamingSystem
 {
-    [Obsolete("This property is not a part of the official FHIR specification", true)]
-    public Markdown? PurposeElement
-    {
-        get => null;
-        set => throw new NotImplementedException();
-    }
-
-    [Obsolete("This property is not a part of the official FHIR specification", true)]
-    public string? Purpose
-    {
-        get => null;
-        set => throw new NotImplementedException();
-    }
-}
-
-public partial class CompartmentDefinition : IConformanceResource;
-public partial class StructureMap : IVersionableConformanceResource;
-public partial class GraphDefinition : IVersionableConformanceResource;
-public partial class CodeSystem : IVersionableConformanceResource;
-public partial class ConceptMap : IVersionableConformanceResource;
-public partial class TestScript : IVersionableConformanceResource;
-public partial class Library : IVersionableConformanceResource;
-public partial class ExpansionProfile : IVersionableConformanceResource
-{
-    [Obsolete("This property is not a part of the official FHIR specification", true)]
-    public Markdown? PurposeElement
-    {
-        get => null;
-        set => throw new NotImplementedException();
-    }
-
-    [Obsolete("This property is not a part of the official FHIR specification", true)]
-    public string? Purpose
-    {
-        get => null;
-        set => throw new NotImplementedException();
-    }
-}
-
-public partial class Questionnaire : IVersionableConformanceResource;
-
-public partial class DataElement : IVersionableConformanceResource
-{
-    [Obsolete("This property is not a part of the official FHIR specification", true)]
-    public Markdown? DescriptionElement
-    {
-        get => null;
-        set => throw new NotImplementedException();
-    }
-
-    [Obsolete("This property is not a part of the official FHIR specification", true)]
-    public Markdown? PurposeElement
-    {
-        get => null;
-        set => throw new NotImplementedException();
-    }
-
-    [Obsolete("This property is not a part of the official FHIR specification", true)]
-    public string? Description
-    {
-        get => null;
-        set => throw new NotImplementedException();
-    }
-
-    [Obsolete("This property is not a part of the official FHIR specification", true)]
-    public string? Purpose
-    {
-        get => null;
-        set => throw new NotImplementedException();
-    }
-}
-
-
-public partial class NamingSystem : IConformanceResource
-{
-    [Obsolete("This property is not a part of the official FHIR specification", true)]
-    public Markdown? PurposeElement
-    {
-        get => null;
-        set => throw new NotImplementedException();
-    }
-
-    [Obsolete("This property is not a part of the official FHIR specification", true)]
-    public bool? Experimental
-    {
-        get => null;
-        set => throw new NotImplementedException();
-    }
-
-    [Obsolete("This property is not a part of the official FHIR specification", true)]
-    public FhirBoolean? ExperimentalElement
-    {
-        get => null;
-        set => throw new NotImplementedException();
-    }
-
     /// <summary>
     /// Will return the (first) preferred UniqueId, or the first UniqueId if there is no preferred UniqueId
     /// </summary>
@@ -163,22 +58,4 @@ public partial class NamingSystem : IConformanceResource
         get => Url != null ? new FhirUri(Url) : null;
         set => throw new NotImplementedException();
     }
-
-    public string? Purpose
-    {
-        get => null;
-        set => throw new NotImplementedException();
-    }
 }
-
-// Canonical resources (structuredefinition-codegen-super = MetadataResource) that were missing
-// from this list, see #3761. Members for elements the resource does not have are explicit
-// interface implementations that throw on set.
-
-public partial class ActivityDefinition : IVersionableConformanceResource;
-
-public partial class Measure : IVersionableConformanceResource;
-
-public partial class PlanDefinition : IVersionableConformanceResource;
-
-public partial class ServiceDefinition : IVersionableConformanceResource;
