@@ -66,4 +66,12 @@
   an empty argument, a FHIR Quantity without a code, codes from different systems and calendar `year`/`month`.
   All `Hl7.Fhir.ElementModel.Types.Quantity` values now have the same hash code, because quantities with different
   units can be equal. See issue [#3726](https://github.com/FirelyTeam/firely-net-sdk/issues/3726).
+- FHIRPath `*` and `/` now work on quantities, and on a quantity with a number: `2.0 'cm' * 2.0 'm'` gives
+  `0.04 'm2'`, `4.0 'g' / 2.0 'm' = 2 'g/m'` is true and `5 'mg' * 2` gives `10 'mg'`. Before, FHIRPath had no
+  `*` and `/` for quantities. Results are in canonical UCUM units, and empty when the
+  calculation cannot be done: division by zero, a unit that is not UCUM, a unit with an offset such as `Cel`,
+  an arbitrary unit such as `[IU]`, or a result outside the decimal range. The new property
+  `EvaluationContext.MetricService` replaces the UCUM service that quantity comparison, `*` and `/` use; the
+  default is the `FhirMetricService` of Fhir.Metrics.
+  See issue [#3727](https://github.com/FirelyTeam/firely-net-sdk/issues/3727).
 
