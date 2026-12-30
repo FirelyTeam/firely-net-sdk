@@ -237,7 +237,7 @@ namespace Hl7.Fhir.FhirPath
         /// <param name="l"></param>
         /// <param name="r"></param>
         /// <returns></returns>
-        /// <remarks>Follows the reference (Java) engine: both need a unit code from the same system, see <see cref="P.Quantity.IsComparableTo"/>.</remarks>
+        /// <remarks>True exactly when the ordering operators give a result for the two quantities, see <see cref="P.Quantity.IsComparableTo"/>.</remarks>
         internal static bool Comparable(P.Quantity? l, P.Quantity? r) => l is not null && r is not null && l.IsComparableTo(r);
 
         /// <summary>

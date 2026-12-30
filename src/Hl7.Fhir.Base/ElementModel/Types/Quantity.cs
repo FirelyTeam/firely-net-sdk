@@ -348,39 +348,13 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
             : unitText;
 
     /// <summary>
-    /// Determines whether the units of two quantities are comparable, following the reference (Java) engine's comparable():
-    /// both need a unit code from the same system, and the codes must be the same, or UCUM codes of the same dimension.
+    /// Determines whether two quantities are comparable as the FHIRPath specification defines it for comparable():
+    /// whether the engine can compare them and determine their relationship to each other.
     /// </summary>
-    internal bool IsComparableTo(Quantity other)
-    {
-        var (ls, lu) = unitCode(this);
-        var (rs, ru) = unitCode(other);
-
-        if (ls is null || rs is null || ls != rs) return false;
-        if (lu == ru) return true;
-
-        return ls == UCUM && tryGetLargerUcumUnit(lu, ru, out _);
-
-        static (string? system, string unit) unitCode(Quantity q)
-        {
-            if (!q.HasCode) return (null, q.Unit);
-
-            if (q.IsCalendarDuration)
-            {
-                try
-                {
-                    var normalized = normalizeDurationToUcum(q, QuantityComparison.None);
-                    return (normalized.IsDefiniteDuration ? UCUM : null, normalized.Unit);
-                }
-                catch (InvalidOperationException)
-                {
-                    return (null, q.Unit);
-                }
-            }
-
-            return (q.UnitSystem, q.Unit);
-        }
-    }
+    /// <remarks>This uses the rules of the ordering operators, so it is true exactly when <c>&lt;</c> gives a result.
+    /// The reference (Java) engine is stricter: it needs a unit code from the same system on both sides.</remarks>
+    internal bool IsComparableTo(Quantity other) =>
+        tryGetComparableValues(other, CQL_EQUIVALENCE_COMPARISON, forOrdering: true, out _, out _, out _);
 
     private static Quantity normalizeDurationToUcum(Quantity orig, QuantityComparison comparisonType)
     {
