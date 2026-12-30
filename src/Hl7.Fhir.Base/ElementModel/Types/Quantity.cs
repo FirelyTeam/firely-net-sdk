@@ -834,20 +834,25 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
     // shortcut: quantities with different units (3 'm' + 3 'cm', but also 1 day + 1 'd' or 1 hour - 30 minutes)
     // are not converted, so the result is null. Upgrade once FHIRPath quantities can convert between UCUM units.
     internal static Quantity? Add(Quantity a, Quantity b) =>
-        haveSameUnit(a, b) ? a.WithValue(a.Value + b.Value) : null;
+        haveSameUnit(a, b) ? unitOperand(a, b).WithValue(a.Value + b.Value) : null;
 
     /// <summary>
     /// Subtracts two quantities with the same unit. Returns <c>null</c> if the units or unit systems differ.
     /// </summary>
     internal static Quantity? Subtract(Quantity a, Quantity b) =>
-        haveSameUnit(a, b) ? a.WithValue(a.Value - b.Value) : null;
+        haveSameUnit(a, b) ? unitOperand(a, b).WithValue(a.Value - b.Value) : null;
 
-    // A FHIR Quantity with only unit text has the same unit as another one with the same unit text. Quantities
-    // with a code need the same code from the same system. The result of Add and Subtract keeps what the left
-    // operand knows about its unit, so it compares like its operands.
+    // The same rule as for comparing without conversion: a FHIR Quantity with only unit text has the same unit as
+    // another one with the same unit text, and quantities with a code have the same unit when the codes are the
+    // same, whatever their system.
     private static bool haveSameUnit(Quantity a, Quantity b) =>
         a.System == b.System && a.Unit == b.Unit && a.HasCode == b.HasCode &&
-        (a.HasCode ? a.UnitSystem == b.UnitSystem : a.UnitText == b.UnitText);
+        (a.HasCode || a.UnitText == b.UnitText);
+
+    // The result of Add and Subtract keeps what the left operand knows about its unit. When only one of the codes
+    // is a UCUM code, the result keeps the other one, so a sum does not become a UCUM quantity by its operand order.
+    private static Quantity unitOperand(Quantity a, Quantity b) =>
+        a.UnitSystem == UCUM && b.UnitSystem != UCUM ? b : a;
 
     public static explicit operator String(Quantity q) => RunCast<String>(q);
 

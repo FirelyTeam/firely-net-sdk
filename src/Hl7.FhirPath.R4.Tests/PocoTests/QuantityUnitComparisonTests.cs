@@ -220,10 +220,18 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
             eval($"({p("mg-code-and-text")} + {p("mg-code")}) = 2 'mg'").Should().BeTrue();
             eval($"({p("mg-snomed")} + {p("mg-snomed")}) > {p("mg-snomed")}").Should().BeTrue();
 
-            // other unit text, a code beside unit text, or the same code from another system: no sum
+            // as for =, the same code is the same unit, whatever its system
+            eval($"({p("mg-local")} + {p("mg-code")}) = 2 'mg'").Should().BeTrue();
+            eval($"({p("mg-no-system")} + 1 'mg') = 2 'mg'").Should().BeTrue();
+            // ...and the sum is a UCUM quantity only when both operands are, in either order
+            eval($"({p("mg-local")} + {p("mg-code")}) < 3000 'ug'").Should().BeNull();
+            eval($"({p("mg-code")} + {p("mg-local")}) < 3000 'ug'").Should().BeNull();
+            eval($"({p("mg-code")} + 1 'mg') < 3000 'ug'").Should().BeTrue();
+
+            // other unit text, or a code beside unit text: no sum
             input().Select($"{p("tablets")} + {p("capsules")}").Should().BeEmpty();
             input().Select($"{p("mg-text")} + {p("mg-code")}").Should().BeEmpty();
-            input().Select($"{p("mg-local")} - {p("mg-code")}").Should().BeEmpty();
+            input().Select($"{p("mg-snomed")} - {p("mg-code")}").Should().BeEmpty();
         }
 
         [TestMethod]
