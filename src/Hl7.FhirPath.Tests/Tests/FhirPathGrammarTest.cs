@@ -28,6 +28,7 @@ namespace Hl7.FhirPath.Tests
             var m = new ConstantExpression(3);
             AssertParser.SucceedsMatch(parser, "3", m);
             AssertParser.SucceedsMatch(parser, "3.14", new ConstantExpression(3.14m));
+            AssertParser.SucceedsMatch(parser, "3L", new ConstantExpression(3L));
             AssertParser.SucceedsMatch(parser, "@2013-12", new ConstantExpression(P.Date.Parse("2013-12")));
             AssertParser.SucceedsMatch(parser, "@2013-12T", new ConstantExpression(P.DateTime.Parse("2013-12")));
             AssertParser.SucceedsMatch(parser, "@T12:23:34", new ConstantExpression(P.Time.Parse("12:23:34")));
@@ -37,6 +38,12 @@ namespace Hl7.FhirPath.Tests
             AssertParser.FailsMatch(parser, "%constant");
             AssertParser.FailsMatch(parser, "`quotedstring`");
             AssertParser.FailsMatch(parser, "A23identifier");
+
+            // A long literal is digits directly followed by an upper case 'L'
+            AssertParser.SucceedsMatch(parser, "1 'L'", new ConstantExpression(new P.Quantity(1m, "L")));
+            AssertParser.FailsMatch(parser, "1Lx");
+            AssertParser.FailsMatch(parser, "4.5L");
+            AssertParser.FailsMatch(parser, "1 L");
         }
 
         [TestMethod]

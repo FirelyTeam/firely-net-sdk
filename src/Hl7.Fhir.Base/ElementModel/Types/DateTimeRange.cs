@@ -31,25 +31,45 @@ namespace Hl7.Fhir.ElementModel.Types;
 /// </remarks>
 public sealed class DateTimeRange : IEquatable<DateTimeRange>
 {
-    internal DateTimeRange(string? originalValue, DateTimePrecision precision, DateTimeOffset? start, DateTimeOffset? end)
+    /// <summary>
+    /// Creates a range whose sides have their own precision. A <c>null</c> side precision marks a side for which
+    /// no value was given.
+    /// </summary>
+    private DateTimeRange(string? originalValue, DateTimePrecision precision, DateTimePrecision? startPrecision,
+        DateTimePrecision? endPrecision, DateTimeOffset? start, DateTimeOffset? end)
     {
         OriginalValue = originalValue;
         Precision = precision;
+        StartPrecision = startPrecision;
+        EndPrecision = endPrecision;
         Interval = Interval<DateTimeOffset>.Create(start is not null, start.GetValueOrDefault(), true,
             end is not null, end.GetValueOrDefault(), false);
     }
 
     /// <summary>
+    /// The coarser of two precisions, the one that is given when the other is <c>null</c>, or <c>null</c> when both are.
+    /// </summary>
+    private static DateTimePrecision? coarser(DateTimePrecision? left, DateTimePrecision? right) =>
+        (left, right) switch
+        {
+            ({ } l, { } r) => l < r ? l : r,
+            _ => left ?? right
+        };
+
+    /// <summary>
     /// Creates the range of instants from <paramref name="start"/> (inclusive) to <paramref name="end"/> (exclusive).
     /// A <c>null</c> bound leaves that side unbounded; when both are <c>null</c>, the range contains every instant.
     /// <see cref="OriginalValue"/> is <c>null</c>, since the range comes from no lexical value.
+    /// <see cref="StartPrecision"/> and <see cref="EndPrecision"/> are <paramref name="precision"/> for a bound that
+    /// is given and <c>null</c> for a bound that is <c>null</c>.
     /// </summary>
     /// <param name="precision">The precision the range stands for, such as <see cref="DateTimePrecision.Day"/> for a range covering whole days.</param>
     /// <param name="start">The first instant covered, or <c>null</c> for a range unbounded below.</param>
     /// <param name="end">The first instant after the range, or <c>null</c> for a range unbounded above.</param>
     /// <exception cref="ArgumentException"><paramref name="end"/> lies at or before <paramref name="start"/>.</exception>
     public DateTimeRange(DateTimePrecision precision, DateTimeOffset? start, DateTimeOffset? end)
-        : this(null, precision, start, endAfterStart(start, end))
+        : this(null, precision, start is null ? null : precision, end is null ? null : precision,
+            start, endAfterStart(start, end))
     {
     }
 
@@ -66,10 +86,42 @@ public sealed class DateTimeRange : IEquatable<DateTimeRange>
     public string? OriginalValue { get; }
 
     /// <summary>
-    /// The precision of the value, the coarser of both precisions for a range created by <see cref="Between"/>, or
-    /// the precision given to <see cref="DateTimeRange(DateTimePrecision, DateTimeOffset?, DateTimeOffset?)"/>.
+    /// The precision of the value, or the precision given to
+    /// <see cref="DateTimeRange(DateTimePrecision, DateTimeOffset?, DateTimeOffset?)"/>. For a range created by
+    /// <see cref="Between"/> it is the coarser of <see cref="StartPrecision"/> and <see cref="EndPrecision"/>, or the
+    /// one that is not <c>null</c>.
     /// </summary>
+    /// <remarks>
+    /// When <see cref="Between"/> leaves both sides without a precision, this is the coarser
+    /// <see cref="Precision"/> of its arguments. It then describes neither side, and code that compares per side
+    /// should ignore it.
+    /// </remarks>
     public DateTimePrecision Precision { get; }
+
+    /// <summary>
+    /// The precision of the start of the range, or <c>null</c> when no value was given for the start.
+    /// </summary>
+    /// <remarks>
+    /// A side has a precision exactly when a value was given for it: the range of a <see cref="Date"/> or
+    /// <see cref="DateTime"/> has its precision on both sides, the constructor gives its precision to each bound that
+    /// is not <c>null</c>, and <see cref="Between"/> takes it from the <see cref="StartPrecision"/> of its start argument.
+    /// <para><c>null</c> does not mean the same as unbounded below: a start that falls outside what
+    /// <see cref="DateTimeOffset"/> can represent leaves <see cref="Start"/> <c>null</c> but keeps its precision.</para>
+    /// </remarks>
+    public DateTimePrecision? StartPrecision { get; }
+
+    /// <summary>
+    /// The precision of the end of the range, or <c>null</c> when no value was given for the end.
+    /// </summary>
+    /// <remarks>
+    /// A side has a precision exactly when a value was given for it: the range of a <see cref="Date"/> or
+    /// <see cref="DateTime"/> has its precision on both sides, the constructor gives its precision to each bound that
+    /// is not <c>null</c>, and <see cref="Between"/> takes it from the <see cref="EndPrecision"/> of its end argument.
+    /// <para><c>null</c> does not mean the same as unbounded above: an end that falls outside what
+    /// <see cref="DateTimeOffset"/> can represent, such as the end of <c>9999-12-31</c>, leaves <see cref="End"/>
+    /// <c>null</c> but keeps its precision.</para>
+    /// </remarks>
+    public DateTimePrecision? EndPrecision { get; }
 
     /// <summary>
     /// The instants covered, as an interval closed below and open above.
@@ -137,9 +189,20 @@ public sealed class DateTimeRange : IEquatable<DateTimeRange>
 
     /// <summary>
     /// Creates a range from the lower bound of <paramref name="start"/> to the upper bound of
-    /// <paramref name="end"/>, with the coarser of both precisions. A <c>null</c> argument leaves that side unbounded.
+    /// <paramref name="end"/>. A <c>null</c> argument leaves that side unbounded.
     /// Use <see cref="TryBetween"/> where the bounds come from input that may be reversed.
     /// </summary>
+    /// <remarks>
+    /// Each side keeps the precision of the bound it takes: <see cref="StartPrecision"/> is the
+    /// <see cref="StartPrecision"/> of <paramref name="start"/> and <see cref="EndPrecision"/> the
+    /// <see cref="EndPrecision"/> of <paramref name="end"/>. The <see cref="Precision"/> of an argument and the
+    /// precision of its other side are not used. A side precision is <c>null</c> when that argument is <c>null</c>,
+    /// or when the argument itself has no precision on that side: <c>Between(Between(null, a), b)</c> has a start
+    /// argument but no <see cref="StartPrecision"/>.
+    /// <para><see cref="Precision"/> is the coarser of the two side precisions, or the one that is not <c>null</c>.
+    /// When both are <c>null</c>, as for <c>Between(Between(null, a), null)</c>, it is the coarser
+    /// <see cref="Precision"/> of the arguments and describes neither side.</para>
+    /// </remarks>
     /// <exception cref="ArgumentException">Both arguments are <c>null</c>, or the end lies at or before the start.</exception>
     public static DateTimeRange Between(DateTimeRange? start, DateTimeRange? end)
     {
@@ -153,8 +216,9 @@ public sealed class DateTimeRange : IEquatable<DateTimeRange>
 
     /// <summary>
     /// Creates a range from the lower bound of <paramref name="start"/> to the upper bound of
-    /// <paramref name="end"/>, with the coarser of both precisions, as <see cref="Between"/> does. Fails instead of
-    /// throwing when both arguments are <c>null</c> or the end lies at or before the start.
+    /// <paramref name="end"/>, as <see cref="Between"/> does, with the same <see cref="StartPrecision"/>,
+    /// <see cref="EndPrecision"/> and <see cref="Precision"/>. Fails instead of throwing when both arguments are
+    /// <c>null</c> or the end lies at or before the start.
     /// </summary>
     /// <returns><c>true</c> when <paramref name="range"/> was created.</returns>
     public static bool TryBetween(DateTimeRange? start, DateTimeRange? end, [NotNullWhen(true)] out DateTimeRange? range)
@@ -176,16 +240,17 @@ public sealed class DateTimeRange : IEquatable<DateTimeRange>
 
     private static DateTimeRange between(DateTimeRange? start, DateTimeRange? end)
     {
-        var precision = (start, end) switch
-        {
-            ({ } s, { } e) => s.Precision < e.Precision ? s.Precision : e.Precision,
-            ({ } s, null) => s.Precision,
-            (null, { } e) => e.Precision,
-            _ => throw new InvalidOperationException()
-        };
+        // Each side keeps the precision of the bound it takes; the side of an argument that is not used does not count.
+        var startPrecision = start?.StartPrecision;
+        var endPrecision = end?.EndPrecision;
+
+        // Neither side has a precision when every argument was itself given no value on the side used here, such as
+        // Between(Between(null, x), null). The range then keeps the coarser precision of its arguments; the callers
+        // make sure there is at least one.
+        var precision = coarser(startPrecision, endPrecision) ?? coarser(start?.Precision, end?.Precision)!.Value;
 
         // A range built from two values has no single lexical value of its own.
-        return new DateTimeRange(null, precision, start?.Start, end?.End);
+        return new DateTimeRange(null, precision, startPrecision, endPrecision, start?.Start, end?.End);
     }
 
     public bool Equals(DateTimeRange? other) =>
@@ -220,8 +285,9 @@ public sealed class DateTimeRange : IEquatable<DateTimeRange>
         var end = addUnit(start, precision, fractionDigits);
 
         return zone is null
-            ? new DateTimeRange(originalValue, precision, start, end)
-            : new DateTimeRange(originalValue, precision, inZone(start.DateTime, zone, earliest: true),
+            ? new DateTimeRange(originalValue, precision, precision, precision, start, end)
+            : new DateTimeRange(originalValue, precision, precision, precision,
+                inZone(start.DateTime, zone, earliest: true),
                 end is { } e ? inZone(e.DateTime, zone, earliest: false) : null);
     }
 
@@ -234,7 +300,7 @@ public sealed class DateTimeRange : IEquatable<DateTimeRange>
     {
         var startAtOffset = at(start.DateTime, offset);
         var end = addUnit(start.DateTime, precision, fractionDigits) is { } e ? at(e, offset) : null;
-        return new DateTimeRange(originalValue, precision, startAtOffset, end);
+        return new DateTimeRange(originalValue, precision, precision, precision, startAtOffset, end);
     }
 
     private static DateTimeOffset? inZone(System.DateTime wallClock, TimeZoneInfo zone, bool earliest)
