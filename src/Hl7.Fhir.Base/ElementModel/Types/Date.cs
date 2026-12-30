@@ -97,6 +97,30 @@ public class Date : Any, IComparable, ICqlEquatable, ICqlOrderable
             : DateTimeRange.Create(ToString(), Precision, 0, _value, assumedOffset);
 
     /// <summary>
+    /// Gets the range of every instant this date can denote at its precision, see <see cref="DateTime.GetRangeInAnyZone"/>.
+    /// A date without an offset, which is always the case for a FHIR date, could be in any time zone, so its range
+    /// starts at its start at +14:00 and ends at its end at -12:00.
+    /// </summary>
+    public DateTimeRange GetRangeInAnyZone() =>
+        HasOffset
+            ? DateTimeRange.Create(ToString(), Precision, 0, _value, null)
+            : DateTimeRange.CreateInAnyZone(ToString(), Precision, 0, _value);
+
+    /// <summary>
+    /// The least possible value of this date, written at <paramref name="precision"/>, as for
+    /// <see cref="DateTime.LowBoundary"/>. This is the FHIRPath <c>lowBoundary()</c> of a date.
+    /// </summary>
+    /// <param name="precision">The precision of the result. A result with a time part gets +14:00.</param>
+    public DateTime LowBoundary(DateTimePrecision precision) => ToDateTime().LowBoundary(precision);
+
+    /// <summary>
+    /// The greatest possible value of this date, written at <paramref name="precision"/>, as for
+    /// <see cref="DateTime.HighBoundary"/>. This is the FHIRPath <c>highBoundary()</c> of a date.
+    /// </summary>
+    /// <param name="precision">The precision of the result. A result with a time part gets -12:00.</param>
+    public DateTime HighBoundary(DateTimePrecision precision) => ToDateTime().HighBoundary(precision);
+
+    /// <summary>
     /// Converts the date to a full DateTimeOffset instance.
     /// </summary>
     public DateTimeOffset ToDateTimeOffset(TimeSpan defaultOffset) =>
