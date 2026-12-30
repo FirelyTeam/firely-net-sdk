@@ -62,8 +62,8 @@
   a check such as `value < 2000 'g'` that passed for a value in `kg` can now fail. Only UCUM codes are converted:
   quantity literals, and FHIR Quantity elements with the system `http://unitsofmeasure.org`. UCUM annotations are
   dimensionless, so `1 '{tablet}' = 1 '{capsule}'` is now true. A FHIR Quantity without a code is only compared
-  with a quantity that has the same unit text. `comparable()` no longer depends on the values, and is false for
-  an empty argument, a FHIR Quantity without a code, codes from different systems and calendar `year`/`month`.
+  with a quantity that has the same unit text. `comparable()` is true exactly when `<` gives a result for the two
+  quantities, so now also for units that are converted, such as `1 'cm'.comparable(1 '[in_i]')`.
   All `Hl7.Fhir.ElementModel.Types.Quantity` values now have the same hash code, because quantities with different
   units can be equal. See issue [#3726](https://github.com/FirelyTeam/firely-net-sdk/issues/3726).
 - FHIRPath `*` and `/` now work on quantities, and on a quantity with a number: `2.0 'cm' * 2.0 'm'` gives

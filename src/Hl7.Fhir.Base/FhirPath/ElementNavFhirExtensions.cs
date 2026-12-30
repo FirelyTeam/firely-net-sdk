@@ -238,7 +238,7 @@ namespace Hl7.Fhir.FhirPath
         /// <param name="r"></param>
         /// <param name="ctx">The context whose UCUM service (see <see cref="EvaluationContext.MetricService"/>) determines whether units have the same dimension; without a context or a service, the default service is used.</param>
         /// <returns></returns>
-        /// <remarks>Follows the reference (Java) engine: both need a unit code from the same system, see <see cref="P.Quantity.IsComparableTo"/>.</remarks>
+        /// <remarks>True exactly when the ordering operators give a result for the two quantities, see <see cref="P.Quantity.IsComparableTo"/>.</remarks>
         internal static bool Comparable(P.Quantity? l, P.Quantity? r, EvaluationContext? ctx) =>
             l is not null && r is not null && l.IsComparableTo(r, ctx?.MetricService);
 

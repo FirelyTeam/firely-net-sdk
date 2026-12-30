@@ -155,21 +155,34 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
             eval($"{p(right)} ~ {p(left)}.abs()").Should().Be(equivalent);
         }
 
+        // comparable() is true exactly when the ordering operators give a result (the spec: the engine can compare
+        // the two quantities and determine their relationship). The reference engine also needs a code on both sides.
         [TestMethod]
-        public void ComparableNeedsCodes()
+        public void ComparableWhenOrderingGivesAResult()
         {
-            eval($"{p("mg-code")}.comparable(1 'g')").Should().BeTrue();
-            eval($"{p("mg-code")}.comparable(1 'm')").Should().BeFalse();
-            eval($"{p("mg-text")}.comparable(1 'g')").Should().BeFalse();
-            eval($"{p("tablets")}.comparable({p("tablets")})").Should().BeFalse();
-            eval($"{p("no-unit")}.comparable({p("no-unit")})").Should().BeFalse();
-            eval($"{p("mg-local")}.comparable({p("mg-code")})").Should().BeFalse();
-            eval($"{p("mg-local")}.comparable({p("mg-local")})").Should().BeTrue();
-            eval($"{p("mg-no-system")}.comparable({p("mg-no-system")})").Should().BeFalse();
-            eval($"(-{p("mg-local")}).comparable(1 'g')").Should().BeFalse();
-            eval("1 hour.comparable(1 'min')").Should().BeTrue();
-            eval("1 year.comparable(1 year)").Should().BeFalse();
-            eval("1 'Ym'.comparable(1 'ym')").Should().BeTrue();
+            check(p("mg-code"), "1 'g'", true);
+            check(p("mg-code"), "1 'm'", false);
+            check(p("mg-text"), "1 'g'", false);
+            check(p("tablets"), p("tablets"), true);
+            check(p("tablets"), p("capsules"), false);
+            check(p("no-unit"), p("no-unit"), true);
+            check(p("mg-local"), p("mg-code"), true);
+            check(p("mg-local"), p("mg-local"), true);
+            check(p("mg-no-system"), p("mg-no-system"), true);
+            check($"(-{p("mg-local")})", "1 'g'", false);
+            check("1 hour", "1 'min'", false);
+            check("1 'h'", "1 'min'", true);
+            check("1 week", "1 'wk'", true);
+            check("1 year", "2 years", true);
+            check("1 year", "1 'a'", true);
+            check("1 'Ym'", "1 'ym'", true);
+
+            void check(string left, string right, bool comparable)
+            {
+                eval($"{left}.comparable({right})").Should().Be(comparable, $"of {left}.comparable({right})");
+                eval($"{right}.comparable({left})").Should().Be(comparable, $"of {right}.comparable({left})");
+                eval($"({left} < {right}).exists()").Should().Be(comparable, $"of {left} < {right}");
+            }
 
             // An empty argument or focus is not comparable
             eval($"{p("mg-code")}.comparable({p("does-not-exist")})").Should().BeFalse();
