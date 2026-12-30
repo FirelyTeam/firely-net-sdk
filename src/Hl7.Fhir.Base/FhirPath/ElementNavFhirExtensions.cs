@@ -18,9 +18,7 @@ using Hl7.FhirPath.Expressions;
 using Hl7.FhirPath.Functions;
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
-using System.Text;
 using P = Hl7.Fhir.ElementModel.Types;
 
 namespace Hl7.Fhir.FhirPath
@@ -52,17 +50,14 @@ namespace Hl7.Fhir.FhirPath
             t.Add("htmlchecks", (IEnumerable<PocoNode> f) => f.HtmlChecks(), doNullProp: false);
             t.Add("htmlChecks", (IEnumerable<PocoNode> f) => f.HtmlChecks(), doNullProp: false);
 
-            t.Add("lowBoundary", (decimal d, long precision) => AdjustBoundaryDecimal(d, precision, substract), doNullProp: false);
-            t.Add("lowBoundary", (decimal d) => AdjustBoundaryDecimal(d, null, substract), doNullProp: false);
-            t.Add("lowBoundary", (int i, long precision) => i, doNullProp: false);
-            t.Add("lowBoundary", (int i) => i, doNullProp: false);
+            // An integer input is converted to a decimal, so its boundaries are those of the decimal (1 gives 0.5 and 1.5).
+            t.Add("lowBoundary", (decimal d, long precision) => BoundaryDecimal(d, precision, high: false), doNullProp: false);
+            t.Add("lowBoundary", (decimal d) => BoundaryDecimal(d, null, high: false), doNullProp: false);
             t.Add("lowBoundary", (P.Any a, long precision) => LowBoundary(a, precision), doNullProp: false);
             t.Add("lowBoundary", (P.Any a) => LowBoundary(a, null), doNullProp: false);
 
-            t.Add("highBoundary", (decimal d, long precision) => AdjustBoundaryDecimal(d, precision, add), doNullProp: false);
-            t.Add("highBoundary", (decimal d) => AdjustBoundaryDecimal(d, null, add), doNullProp: false);
-            t.Add("highBoundary", (int i, long precision) => i, doNullProp: false);
-            t.Add("highBoundary", (int i) => i, doNullProp: false);
+            t.Add("highBoundary", (decimal d, long precision) => BoundaryDecimal(d, precision, high: true), doNullProp: false);
+            t.Add("highBoundary", (decimal d) => BoundaryDecimal(d, null, high: true), doNullProp: false);
             t.Add("highBoundary", (P.Any a, long precision) => HighBoundary(a, precision), doNullProp: false);
             t.Add("highBoundary", (P.Any a) => HighBoundary(a, null), doNullProp: false);
 
@@ -109,37 +104,11 @@ namespace Hl7.Fhir.FhirPath
             return results.Select(r => r.Poco);
         }
 
-        internal static decimal? AdjustBoundaryDecimal(decimal? input, long? precision, Func<decimal, decimal, decimal> op)
-        {
-            if (input is null) return null;
-
-            var decimalParts = input.Value.ToString(CultureInfo.InvariantCulture).Split('.');
-
-            // how many digits after the decimal point?
-            var fractionalDigits = decimalParts.Length > 1 ? decimalParts.Last().Length : 0;
-
-            decimal adjustment = 5 * (decimal)Math.Pow(10, -(fractionalDigits + 1)); // 0.5, 0.05, 0.005, etc
-
-            input = op(input.Value, adjustment);
-
-            if (precision is not null)
-            {
-                StringBuilder precisionAsString = new("0.");
-                precisionAsString.Append('0', (int)precision);
-                input += decimal.Parse(precisionAsString.ToString(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
-            }
-
-            return input;
-        }
-
-        private static decimal substract(decimal operand1, decimal operand2) => operand1 - operand2;
-        private static decimal add(decimal operand1, decimal operand2) => operand1 + operand2;
-
         internal static P.Any? LowBoundary(P.Any input, long? precision)
         {
             return input switch
             {
-                P.Quantity q => AdjustBoundaryQuantity(q, precision, substract),
+                P.Quantity q => BoundaryQuantity(q, precision, high: false),
                 P.Date d => BoundaryDateTime(d, precision, 1, 1, 0, 0, 0, 0),
                 P.DateTime dt => BoundaryDateTime(dt, precision, 1, 1, 0, 0, 0, 0),
                 P.Time t => BoundaryTime(t, precision, 0, 0, 0),
@@ -151,7 +120,7 @@ namespace Hl7.Fhir.FhirPath
         {
             return input switch
             {
-                P.Quantity q => AdjustBoundaryQuantity(q, precision, add),
+                P.Quantity q => BoundaryQuantity(q, precision, high: true),
                 P.Date d => BoundaryDateTime(d, precision, 12, 31, 23, 59, 59, 999),
                 P.DateTime dt => BoundaryDateTime(dt, precision, 12, 31, 23, 59, 59, 999),
                 P.Time t => BoundaryTime(t, precision, 59, 59, 999),
@@ -159,13 +128,21 @@ namespace Hl7.Fhir.FhirPath
             };
         }
 
-        internal static P.Quantity AdjustBoundaryQuantity(P.Quantity input, long? precision, Func<decimal, decimal, decimal> op)
-        {
-            var value = AdjustBoundaryDecimal(input.Value, precision, op);
+        // A precision outside the int range is unsupported anyway, so it is passed on as one that gives an empty result.
+        private static int? boundaryPrecision(long? precision) =>
+            precision is { } p && !P.Decimal.IsSupportedBoundaryPrecision(p) ? -1 : (int?)precision;
 
-            return (value is null)
-                ? throw new ArgumentException($"Invalid input element: {input}")
-                : new P.Quantity(value.Value, input.Unit, input.System);
+        internal static decimal? BoundaryDecimal(decimal input, long? precision, bool high)
+        {
+            var d = new P.Decimal(input);
+            var p = boundaryPrecision(precision);
+            return (high ? d.HighBoundary(p) : d.LowBoundary(p))?.Value;
+        }
+
+        internal static P.Quantity? BoundaryQuantity(P.Quantity input, long? precision, bool high)
+        {
+            var p = boundaryPrecision(precision);
+            return high ? input.HighBoundary(p) : input.LowBoundary(p);
         }
 
         internal static P.Any BoundaryDateTime(P.DateTime dt, long? precision, int months, int days, int hours, int minutes, int seconds, int milliseconds)
