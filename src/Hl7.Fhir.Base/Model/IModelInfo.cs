@@ -42,14 +42,16 @@ namespace Hl7.Fhir.Model
         bool IsBindable(string type);
 
         /// <summary>
-        /// Determines if the specified value represents a FHIR conformance resource type
-        /// (resources under the Conformance/Terminology/Implementation Support header in resourcelist.html)
+        /// Determines if the specified value represents a FHIR canonical resource type, i.e. a resource that
+        /// implements <see cref="IConformanceResource"/>: the conformance, terminology and knowledge resources
+        /// that are identified by a canonical url.
         /// </summary>
         bool IsConformanceResource(string name);
 
         /// <summary>
-        /// Determines if the specified <see cref="Type"/> value represents a FHIR conformance resource type
-        /// (resources under the Conformance/Terminology/Implementation Support header in resourcelist.html)
+        /// Determines if the specified <see cref="Type"/> value represents a FHIR canonical resource type, i.e. a
+        /// resource that implements <see cref="IConformanceResource"/>: the conformance, terminology and knowledge
+        /// resources that are identified by a canonical url.
         /// </summary>
         bool IsConformanceResource(Type type);
 

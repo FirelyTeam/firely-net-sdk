@@ -44,8 +44,9 @@ public static class SymbolTableInit
         // Functions that compare items take the EvaluationContext, for the UCUM service that compares quantities.
         t.Add("binary.|", (object _, IEnumerable<PocoNode> l, IEnumerable<PocoNode> r, EvaluationContext ctx) => l.DistinctUnion(r, ctx));
         t.Add("union", (IEnumerable<PocoNode> l, IEnumerable<PocoNode> r, EvaluationContext ctx) => l.DistinctUnion(r, ctx));
-        t.Add("binary.contains", (object _, IEnumerable<PocoNode> a, PocoNode b, EvaluationContext ctx) => a.Contains(b, ctx));
-        t.Add("binary.in", (object _, PocoNode a, IEnumerable<PocoNode> b, EvaluationContext ctx) => b.Contains(a, ctx));
+        // An empty item to look for gives an empty result, an empty collection to look in gives false (FHIRPath §6.4)
+        t.Add("binary.contains", (object _, IEnumerable<PocoNode> a, PocoNode b, EvaluationContext ctx) => b is null ? null : (bool?)a.Contains(b, ctx));
+        t.Add("binary.in", (object _, PocoNode a, IEnumerable<PocoNode> b, EvaluationContext ctx) => a is null ? null : (bool?)b.Contains(a, ctx));
         t.Add("distinct", (IEnumerable<PocoNode> f, EvaluationContext ctx) => f.Distinct(ctx));
         t.Add("isDistinct", (IEnumerable<PocoNode> f, EvaluationContext ctx) => f.IsDistinct(ctx));
         t.Add("subsetOf", (IEnumerable<PocoNode> f, IEnumerable<PocoNode> a, EvaluationContext ctx) => f.SubsetOf(a, ctx));
@@ -75,8 +76,8 @@ public static class SymbolTableInit
         t.Add("binary.~", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b, EvaluationContext ctx) => a.IsEquivalentTo(b, compareNames: false, ctx), doNullProp: false);
         t.Add("binary.!~", (object f, IEnumerable<PocoNode> a, IEnumerable<PocoNode> b, EvaluationContext ctx) => !a.IsEquivalentTo(b, compareNames: false, ctx), doNullProp: false);
 
-        t.Add("unary.-", (object f, int a) => -a, doNullProp: true);
-        t.Add("unary.-", (object f, long a) => -a, doNullProp: true);
+        t.Add("unary.-", (object f, int a) => nullOnOverflow(() => checked(-a)), doNullProp: true);
+        t.Add("unary.-", (object f, long a) => nullOnOverflow(() => checked(-a)), doNullProp: true);
         t.Add("unary.-", (object f, decimal a) => -a, doNullProp: true);
         t.Add("unary.-", (object f, P.Quantity a) => a.WithValue(-a.Value), doNullProp: true);
         t.Add("unary.+", (object f, int a) => a, doNullProp: true);
@@ -84,39 +85,43 @@ public static class SymbolTableInit
         t.Add("unary.+", (object f, decimal a) => a, doNullProp: true);
         t.Add("unary.+", (object f, P.Quantity a) => a, doNullProp: true);
 
-        t.Add("binary.*", (object f, int a, int b) => a * b, doNullProp: true);
-        t.Add("binary.*", (object f, long a, long b) => a * b, doNullProp: true);
-        t.Add("binary.*", (object f, decimal a, decimal b) => a * b, doNullProp: true);
+        t.Add("binary.*", (object f, int a, int b) => nullOnOverflow(() => checked(a * b)), doNullProp: true);
+        t.Add("binary.*", (object f, long a, long b) => nullOnOverflow(() => checked(a * b)), doNullProp: true);
+        // Decimal arithmetic that overflows results in empty, not an error (FHIRPath §6.6, Math).
+        t.Add("binary.*", (object f, decimal a, decimal b) => nullOnOverflow(() => a * b), doNullProp: true);
         t.Add("binary.*", (object f, P.Quantity a, decimal b, EvaluationContext ctx) => a.Multiply(new P.Quantity(b), ctx), doNullProp: true);
         t.Add("binary.*", (object f, decimal a, P.Quantity b, EvaluationContext ctx) => new P.Quantity(a).Multiply(b, ctx), doNullProp: true);
         t.Add("binary.*", (object f, P.Quantity a, P.Quantity b, EvaluationContext ctx) => a.Multiply(b, ctx), doNullProp: true);
 
-        t.Add("binary./", (object f, decimal a, decimal b) => b != 0 ? a / b : (decimal?)null, doNullProp: true);
+        t.Add("binary./", (object f, decimal a, decimal b) => b != 0 ? nullOnOverflow(() => a / b) : (decimal?)null, doNullProp: true);
         t.Add("binary./", (object f, P.Quantity a, decimal b, EvaluationContext ctx) => a.Divide(new P.Quantity(b), ctx), doNullProp: true);
         t.Add("binary./", (object f, decimal a, P.Quantity b, EvaluationContext ctx) => new P.Quantity(a).Divide(b, ctx), doNullProp: true);
         t.Add("binary./", (object f, P.Quantity a, P.Quantity b, EvaluationContext ctx) => a.Divide(b, ctx), doNullProp: true);
 
-        t.Add("binary.+", (object f, int a, int b) => a + b, doNullProp: true);
-        t.Add("binary.+", (object f, long a, long b) => a + b, doNullProp: true);
-        t.Add("binary.+", (object f, decimal a, decimal b) => a + b, doNullProp: true);
+        t.Add("binary.+", (object f, int a, int b) => nullOnOverflow(() => checked(a + b)), doNullProp: true);
+        t.Add("binary.+", (object f, long a, long b) => nullOnOverflow(() => checked(a + b)), doNullProp: true);
+        t.Add("binary.+", (object f, decimal a, decimal b) => nullOnOverflow(() => a + b), doNullProp: true);
         t.Add("binary.+", (object f, string a, string b) => a + b, doNullProp: true);
         t.Add("binary.+", (object f, P.DateTime a, P.Quantity b) => a + b, doNullProp: true);
         t.Add("binary.+", (object f, P.Date a, P.Quantity b) => a + b, doNullProp: true);
-        // t.Add("binary.+", (object f, P.Quantity a, P.Quantity b) => a + b, doNullProp: true);
+        t.Add("binary.+", (object f, P.Time a, P.Quantity b) => a + b, doNullProp: true);
+        t.Add("binary.+", (object f, P.Quantity a, P.Quantity b) => P.Quantity.Add(a, b), doNullProp: true);
 
-        t.Add("binary.-", (object f, int a, int b) => a - b, doNullProp: true);
-        t.Add("binary.-", (object f, long a, long b) => a - b, doNullProp: true);
-        t.Add("binary.-", (object f, decimal a, decimal b) => a - b, doNullProp: true);
+        t.Add("binary.-", (object f, int a, int b) => nullOnOverflow(() => checked(a - b)), doNullProp: true);
+        t.Add("binary.-", (object f, long a, long b) => nullOnOverflow(() => checked(a - b)), doNullProp: true);
+        t.Add("binary.-", (object f, decimal a, decimal b) => nullOnOverflow(() => a - b), doNullProp: true);
         t.Add("binary.-", (object f, P.DateTime a, P.Quantity b) => a - b, doNullProp: true);
         t.Add("binary.-", (object f, P.Date a, P.Quantity b) => a - b, doNullProp: true);
-        // t.Add("binary.-", (object f, P.Quantity a, P.Quantity b) => a - b, doNullProp: true);
+        t.Add("binary.-", (object f, P.Time a, P.Quantity b) => a - b, doNullProp: true);
+        t.Add("binary.-", (object f, P.Quantity a, P.Quantity b) => P.Quantity.Subtract(a, b), doNullProp: true);
 
-        t.Add("binary.div", (object f, int a, int b) => b != 0 ? a / b : (int?)null, doNullProp: true);
-        t.Add("binary.div", (object f, long a, long b) => b != 0 ? a / b : (long?)null, doNullProp: true);
-        t.Add("binary.div", (object f, decimal a, decimal b) => b != 0 ? (long?)Math.Truncate(a / b) : null, doNullProp: true);
+        t.Add("binary.div", (object f, int a, int b) => b != 0 ? nullOnOverflow(() => checked(a / b)) : null, doNullProp: true);
+        t.Add("binary.div", (object f, long a, long b) => b != 0 ? nullOnOverflow(() => checked(a / b)) : null, doNullProp: true);
+        t.Add("binary.div", (object f, decimal a, decimal b) => b != 0 ? nullOnOverflow(() => Math.Truncate(a / b)) : null, doNullProp: true);
 
-        t.Add("binary.mod", (object f, int a, int b) => b != 0 ? a % b : (int?)null, doNullProp: true);
-        t.Add("binary.mod", (object f, long a, long b) => b != 0 ? a % b : (long?)null, doNullProp: true);
+        // MinValue % -1 throws in .NET, but the result is 0.
+        t.Add("binary.mod", (object f, int a, int b) => b != 0 ? (b == -1 ? 0 : a % b) : (int?)null, doNullProp: true);
+        t.Add("binary.mod", (object f, long a, long b) => b != 0 ? (b == -1 ? 0 : a % b) : (long?)null, doNullProp: true);
         t.Add("binary.mod", (object f, decimal a, decimal b) => b != 0 ? a % b : (decimal?)null, doNullProp: true);
 
         t.Add("binary.>", (object f, P.Any a, P.Any b, EvaluationContext ctx) => EqualityOperators.Compare(a, b, ">", ctx), doNullProp: true);
@@ -130,7 +135,7 @@ public static class SymbolTableInit
         t.Add("last", (IEnumerable<PocoNode> f) => f.Last(), doNullProp: true);
         t.Add("tail", (IEnumerable<PocoNode> f) => f.Tail(), doNullProp: true);
         t.Add("take", (IEnumerable<PocoNode> f, long a) => f.Take((int)a), doNullProp: true);
-        t.Add("builtin.item", (IEnumerable<PocoNode> f, long a) => f.Item((int)a), doNullProp: true);
+        t.Add("builtin.item", (IEnumerable<PocoNode> f, long a) => a is < 0 or > int.MaxValue ? [] : f.Item((int)a), doNullProp: true);
 
         // The conversion functions accept an item of any type. An item without a System type equivalent, such as
         // a complex type or a resource, does not convert: toX() returns empty and convertsToX() returns false.
@@ -168,10 +173,10 @@ public static class SymbolTableInit
             InvokeeFactory.WrapWithPropNullForFocus((string f, int a, int? b) => f.FpSubstring(a, b)));
         t.Add("startsWith", (string f, string fragment) => f.StartsWith(fragment), doNullProp: true);
         t.Add("endsWith", (string f, string fragment) => f.EndsWith(fragment), doNullProp: true);
-        t.Add("matches", (string f, string regex) => Regex.IsMatch(f, regex), doNullProp: true);
+        t.Add("matches", (string f, string regex) => Regex.IsMatch(f, StringOperators.ToDotNetRegex(regex)), doNullProp: true);
         t.Add("indexOf", (string f, string fragment) => f.FpIndexOf(fragment), doNullProp: true);
         t.Add("contains", (string f, string fragment) => f.Contains(fragment), doNullProp: true);
-        t.Add("replaceMatches", (string f, string regex, string subst) => Regex.Replace(f, regex, subst), doNullProp: true);
+        t.Add("replaceMatches", (string f, string regex, string subst) => Regex.Replace(f, StringOperators.ToDotNetRegex(regex), subst), doNullProp: true);
         t.Add("replace", (string f, string regex, string subst) => f.FpReplace(regex, subst), doNullProp: true);
         t.Add("length", (string f) => f.Length, doNullProp: true);
         t.Add("split", (string f, string seperator) => f.FpSplit(seperator), doNullProp: true);
@@ -183,6 +188,9 @@ public static class SymbolTableInit
         t.Add("lastIndexOf", (IEnumerable<PocoNode> f, PocoNode elem, EvaluationContext ctx) => f.LastIndexOf(elem, ctx: ctx), doNullProp: true);
 
         // Math functions
+        // abs() keeps the input type. The minimum value has no positive value of the same type, so it gives empty.
+        t.Add("abs", (int f) => f == int.MinValue ? (int?)null : Math.Abs(f), doNullProp: true);
+        t.Add("abs", (long f) => f == long.MinValue ? (long?)null : Math.Abs(f), doNullProp: true);
         t.Add("abs", (decimal f) => Math.Abs(f), doNullProp: true);
         t.Add("abs", (P.Quantity f) => f.WithValue(Math.Abs(f.Value)), doNullProp: true);
         t.Add("ceiling", (decimal f) => Math.Ceiling(f), doNullProp: true);
@@ -269,6 +277,13 @@ public static class SymbolTableInit
 
             return result;
         });
+    }
+
+    // FHIRPath: operations that cause arithmetic overflow or underflow result in empty.
+    private static T? nullOnOverflow<T>(Func<T> op) where T : struct
+    {
+        try { return op(); }
+        catch (OverflowException) { return null; }
     }
 
     private static string getCoreExtensionUrl(string id)

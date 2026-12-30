@@ -70,10 +70,13 @@ internal static class InvokeeFactory
     
     private static readonly Predicate<FocusCollection> PROPAGATE_NEVER = _ => false;
 
+    // Only a single primitive without a value is treated as empty (as hasNoPrimitiveValue does in the
+    // Java reference engine). A collection of more items is passed on, whatever its first item is.
     private static readonly Predicate<FocusCollection> PROPAGATE_EMPTY = focus =>
     {
-        var first = focus.FirstOrDefault();
-        return first is null or PrimitiveNode { Value: null };
+        using var items = focus.GetEnumerator();
+        if (!items.MoveNext()) return true;
+        return items.Current is PrimitiveNode { Value: null } && !items.MoveNext();
     };
 
     private static Predicate<FocusCollection> getPropagator(bool doNullProp) =>

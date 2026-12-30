@@ -1,53 +1,59 @@
 ## Intro:
 
-This release adds flat and not-for-UI value set expansions, the `lenient-display-validation` parameter for
-`$validate-code`, and more ways to build a `DateTimeRange`. It also makes `IsValidValue` stricter about FHIR
-date/time and primitive literals, and fixes several parsing and `base64Binary` issues. There are no breaking API
-changes.
+**Canonical resources**
+- All canonical resources now implement `IConformanceResource`, and those with a business `version` implement
+  `IVersionableConformanceResource`. Added: STU3 ActivityDefinition, Measure, PlanDefinition and ServiceDefinition;
+  12 R4 and 13 R4B resources such as Measure, PlanDefinition and EventDefinition; and the 17 R5 resources that
+  only implemented `ICanonicalResource` (MedicationKnowledge excepted, as it has neither `url` nor `version`).
+  STU3 DataElement and R6 NamingSystem are now `IVersionableConformanceResource`. As a result,
+  `ModelInfo.IsConformanceResource` returns true for more types, and resolvers that index canonical resources
+  through these interfaces, such as `InMemoryResourceResolver`, now find them by canonical url. Summary-based
+  sources such as `DirectorySource` now index them too, so an unversioned canonical lookup that matches several
+  versions of such a resource now throws `ResolvingConflictException`, as it already did for Library. Members for
+  elements a resource does not have throw `NotImplementedException` when set; check
+  `is IVersionableConformanceResource` before setting `Version`.
+  See issue [#3761](https://github.com/FirelyTeam/firely-net-sdk/issues/3761).
 
-**Date and time ranges**
-- `DateTimeRange` can be built from two instants and a precision with a public constructor, and
-  `TryBetween(start, end, out range)` reports a reversed pair, or two `null` arguments, instead of throwing. `StartOrMinValue`
-  and `EndOrMaxValue` give the bounds with `DateTimeOffset.MinValue`/`MaxValue` for an unbounded side,
-  for code that compares instants, and `LastInstant` is the last instant the range covers, one tick
-  before `End`. See issue [#3657](https://github.com/FirelyTeam/firely-net-sdk/issues/3657).
+**FHIRPath**
+- FHIRPath now parses long literals such as `1L`. A `ConstantExpression` with a `long` value, such as
+  `new ConstantExpression(5L)`, now prints as `5L` instead of `5` in `EchoVisitor` and `CanonicalVisitor`.
+  See issue [#3748](https://github.com/FirelyTeam/firely-net-sdk/issues/3748).
+- FHIRPath `+` and `-` now work on two quantities with the same unit (System quantities and FHIR Quantity
+  elements), and add a duration to a Time or subtract one from it. `DateTime.TruncateToDate()` (and so `toDate()`) no longer keeps the timezone offset.
+  A Date or Time plus or minus a FHIR Quantity element no longer throws a cast error, and `abs()` and unary minus
+  on a quantity keep its unit system (so `(1 year).abs() = 1 year`).
+  See issues [#3791](https://github.com/FirelyTeam/firely-net-sdk/issues/3791) and [#3755](https://github.com/FirelyTeam/firely-net-sdk/issues/3755).
+- Integer and Long `+`, `-`, `*`, `div` and unary `-` now return empty when the result overflows, as the FHIRPath spec
+  requires. Before, the result wrapped around (e.g. `2147483647 + 1` gave `-2147483648`), and the minimum value `div -1` threw.
+  `mod` with `-1` now returns `0` instead of throwing for the minimum value.
+  See issue [#3785](https://github.com/FirelyTeam/firely-net-sdk/issues/3785).
+- Decimal `+`, `-`, `*`, `/` and `power()` now return empty when the result is outside the range of a .NET decimal, as the
+  FHIRPath spec requires. Before, they threw an `InvalidOperationException`. Note that `Predicate()` treats an empty result
+  as true. See issue [#3803](https://github.com/FirelyTeam/firely-net-sdk/issues/3803).
+- `abs()` on an Integer or Long now returns an Integer or Long instead of a Decimal. `abs()` of the minimum
+  Integer or Long value returns empty. See issue [#3786](https://github.com/FirelyTeam/firely-net-sdk/issues/3786).
+- The `in` and `contains` operators now return empty instead of `false` when the item to look for is empty,
+  such as `{} in (1 | 2)` and `(1 | 2) contains {}`, as the FHIRPath specification requires.
+  Callers will see this: `Predicate()` treats an empty result as true, so on a Patient without a gender,
+  `patient.Predicate("gender in ('male' | 'female')")` now returns true where it returned false.
+  `IsBoolean(expr, false)` now returns false where it returned true; `IsTrue` is unchanged.
+  See issue [#3741](https://github.com/FirelyTeam/firely-net-sdk/issues/3741).
+- Operators and functions that return empty for an empty operand now only treat a primitive without a value
+  (e.g. one with only extensions) as empty when it is the single item. A collection of more items is no longer
+  treated as empty because its first item has no value. This affects every function and operator that
+  propagates empty, not only `=`. With a value-less given name followed by `'a'`, these returned empty before:
+  - `Patient.name.given = 'a'` now returns `false`. `Predicate()` treats an empty result as true, so
+    `patient.Predicate("Patient.name.given = 'a'")` now returns false where it returned true.
+  - Expressions that need a single item now throw, such as `given > 'a'`, `given.upper()`, `given.length()`,
+    `given.toString()`, `given.startsWith('a')`, `given is string`, `given.single()` and `given.not()`.
+    `given.join(',')` now throws "Join function can only be performed on string collections".
+  - `first()`, `last()`, `tail()`, `skip()`, `take()`, `[i]`, `ofType()`, `extension()` and `children()` now
+    return items.
+  See issue [#3743](https://github.com/FirelyTeam/firely-net-sdk/issues/3743).
+- `div` now returns a Decimal instead of a Long when either operand is a Decimal, as the FHIRPath specification
+  requires, such as `5.5 div 0.7` giving `7` as a Decimal. The result can no longer be used where an Integer is
+  required (indexer, `skip`, `take`, `round` precision), so `(1|2|3)[3.0 div 2]`, `take(5.0 div 2)`,
+  `skip(5.0 div 2)` and `round(5.0 div 2)` now throw, and `toInteger()`/`toLong()` on it return empty.
+  It returns empty instead of throwing when the quotient is outside the decimal range.
+  See issue [#3796](https://github.com/FirelyTeam/firely-net-sdk/issues/3796).
 
-**Terminology**
-- `ValueSetExpander.ExpandAsync(ValueSet, ExpandParameters)` and a public `SupportedParameters`. `excludeNested=true`
-  (or the new `ValueSetExpanderSettings.AlwaysExpandFlat`) returns a flat, depth-first expansion, and `excludeNotForUI=true`
-  leaves out not-selectable and abstract codes. Unsupported parameters are rejected; applied ones are echoed in
-  `expansion.parameter`. The size cap now counts nested codes, intersections keep nested codes, and `Total` is recomputed
-  after excludes. The `ExpandParameters` builders for `system-version`, `check-system-version` and `force-system-version` now
-  use the OperationDefinition names. See issue [#3632](https://github.com/FirelyTeam/firely-net-sdk/issues/3632).
-- `$validate-code` supports the `lenient-display-validation` parameter of the
-  [ValueSet/$validate-code OperationDefinition](https://build.fhir.org/valueset-operation-validate-code.html).
-  `ValidateCodeParameters` and `CodeSystemValidateCodeParameters` have a `LenientDisplayValidation` property and a
-  `WithLenientDisplayValidation()` builder method. When it is `false`, `LocalTerminologyService` (ValueSet `$validate-code`)
-  reports a display that does not match the code as an `invalid-display` error and the code is not valid. Terminology services
-  that call a terminology server send the parameter along. When it is `true` or absent, a wrong display stays
-  a warning and the code stays valid, as before.
-- `ValidateCodeResult.AddInvalidDisplay(details, lenient, expression)` adds the `invalid-display` issue as a warning or an error.
-  The overload without `lenient` is obsolete. See issue [#3640](https://github.com/FirelyTeam/firely-net-sdk/issues/3640).
-
-  > **Upcoming change:** in the next major version, a missing `lenient-display-validation` parameter will mean strict
-  > validation, so a wrong display will be an error by default. The OperationDefinition says: "If the
-  > 'lenient-display-validation' parameter is false or absent, then an invalid display will cause the 'result' output
-  > parameter to be 'false', i.e. the validation will fail." Pass `true` to keep it a warning.
-
-**Blazor WebAssembly**
-- `TaskHelper.Await` now runs the delegate inline on the browser and WASI platforms instead of wrapping it in `Task.Run`, which cannot be blocked on in single-threaded WebAssembly ("Cannot wait on monitors on this runtime"). Resolvers that return an already completed task now work there; a task that is not complete throws a `PlatformNotSupportedException`. Other platforms are unchanged.
-
-**Performance**
-- Reading annotations from a POCO or an `AnnotationList` (`HasAnnotation`, `TryGetAnnotation`, `Annotations(type)`, `RemoveAnnotations`) no longer creates an empty annotation list, so `DeepCopy()`/`CopyTo()` no longer propagate one from elements that were only inspected. The list (and its dictionary) is now created on the first write only, and the dictionary is sized for a few annotation types. This removes a `ConcurrentDictionary` allocation per element that was only inspected, which speeds up work like snapshot generation. The public API is unchanged. See issue [#3665](https://github.com/FirelyTeam/firely-net-sdk/issues/3665).
-- FHIRPath `as`/`is` and `ResourceIdentity` do less work per call.
-
-**Fixes**
-- `FhirDateTime.IsValidValue` and `Time.IsValidValue` now require seconds, as the FHIR `dateTime` and `time` formats do.
-  Parsing and deserialization still accept a time without seconds. See issue [#3650](https://github.com/FirelyTeam/firely-net-sdk/issues/3650).
-- `IsValidValue` and the element-model parsers for date/time, `id`, `code`, `oid`, `uuid` and `Quantity` no longer accept a
-  trailing line break. See issue [#3659](https://github.com/FirelyTeam/firely-net-sdk/issues/3659).
-- Validating a `Base64Binary` no longer rewrites a literal that contains whitespace. See issue [#3648](https://github.com/FirelyTeam/firely-net-sdk/issues/3648).
-- The JSON deserializer merges `x` and `_x` when only one of them is an array, instead of throwing or dropping elements, and
-  reports the new non-fatal `JSON136`. Property-level validation errors are now reported at the element itself. See issue
-  [#3655](https://github.com/FirelyTeam/firely-net-sdk/issues/3655).
-- Building a POCO from an `ISourceNode` (`ToPoco()`) stored a `base64Binary` value as a decoded `byte[]` in `JsonValue` instead of keeping the base64 text, so validation reported an incorrect literal type (e.g. on `Binary.data`), and an invalid base64 literal threw a `FormatException` instead of being reported by validation. The literal is now kept as-is. This was broken since 6.2.1.
