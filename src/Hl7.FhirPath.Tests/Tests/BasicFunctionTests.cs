@@ -541,6 +541,120 @@ namespace Hl7.FhirPath.Tests
                 dummy.FpJoin(string.Empty);
             });
         }
+
+        [TestMethod]
+        // Examples from the FHIRPath 3.0 specification, "Extract Date/DateTime/Time components"
+        [DataRow("@2014-01-05T10:30:00.000.yearOf() = 2014")]
+        [DataRow("@2014-01-05T10:30:00.000.monthOf() = 1")]
+        [DataRow("@2012.monthOf().empty()")]
+        [DataRow("@2014-01-05T10:30:00.000.dayOf() = 5")]
+        [DataRow("@2012-01-01T03:30:40.002-07:00.hourOf() = 3")]
+        [DataRow("@2012-01-01T16:30:40.002-07:00.hourOf() = 16")]
+        [DataRow("@2012-01-01T12:30:40.002-07:00.minuteOf() = 30")]
+        [DataRow("@2012-01-01T12:30:40.002-07:00.secondOf() = 40")]
+        [DataRow("@2012-01-01T12:30:00.002-07:00.millisecondOf() = 2")]
+        [DataRow("@2012-01-01T12:30:00.000-07:00.timezoneOffsetOf() = -7.0")]
+        [DataRow("@2012-01-01T12:30:00.000+08:45.timezoneOffsetOf() = 8.75")]
+        [DataRow("@2012-01-01T12:30:00.000-07:00.dateOf() = @2012-01-01")]
+        [DataRow("@2012-01-01T12:30:00.000-07:00.timeOf() = @T12:30:00.000")]
+        // Date input
+        [DataRow("@2014-03-15.yearOf() = 2014")]
+        [DataRow("@2014-03-15.monthOf() = 3")]
+        [DataRow("@2014-03-15.dayOf() = 15")]
+        [DataRow("@2014-03.dayOf().empty()")]
+        [DataRow("@2014.yearOf() = 2014")]
+        [DataRow("@2014-03-15.dateOf() = @2014-03-15")]
+        [DataRow("@2014-03.dateOf() = @2014-03")]
+        // Time input
+        [DataRow("@T10:30:15.250.hourOf() = 10")]
+        [DataRow("@T10:30:15.250.minuteOf() = 30")]
+        [DataRow("@T10:30:15.250.secondOf() = 15")]
+        [DataRow("@T10:30:15.250.millisecondOf() = 250")]
+        [DataRow("@T10:30.secondOf().empty()")]
+        [DataRow("@T10:30:15.millisecondOf().empty()")]
+        // A component below the precision of the value is empty
+        [DataRow("@2014T.monthOf().empty()")]
+        [DataRow("@2014-01-05T.hourOf().empty()")]
+        [DataRow("@2014-01-05T10.hourOf() = 10")]
+        [DataRow("@2014-01-05T10.minuteOf().empty()")]
+        [DataRow("@2014-01-05T10:30.secondOf().empty()")]
+        [DataRow("@2014-01-05T10:30:15.millisecondOf().empty()")]
+        // No offset in the value
+        [DataRow("@2014-01-05T10:30:00.timezoneOffsetOf().empty()")]
+        [DataRow("@2014-01-05T10:30:00Z.timezoneOffsetOf() = 0.0")]
+        [DataRow("@2014-01-05T10:30:00+05:30.timezoneOffsetOf() = 5.5")]
+        [DataRow("@2014-01-05T10:30:00-03:30.timezoneOffsetOf() = -3.5")]
+        // dateOf() keeps the precision of the input up to the day; timeOf() needs a time part
+        [DataRow("@2014T.dateOf() = @2014")]
+        [DataRow("@2014-01T.dateOf() = @2014-01")]
+        [DataRow("@2014-01-05T.timeOf().empty()")]
+        [DataRow("@2014-01-05T10.timeOf() = @T10")]
+        [DataRow("@2014-01-05T10:30:00+05:30.timeOf() = @T10:30:00")]
+        // The value is not of a type that has the component
+        [DataRow("@2014-01-05.hourOf().empty()")]
+        [DataRow("@T10:30.yearOf().empty()")]
+        [DataRow("@T10:30.dateOf().empty()")]
+        [DataRow("@2014-01-05.timeOf().empty()")]
+        [DataRow("@2014-01-05.timezoneOffsetOf().empty()")]
+        [DataRow("@T10:30.timezoneOffsetOf().empty()")]
+        [DataRow("'2014-01-05'.yearOf().empty()")]
+        [DataRow("5.yearOf().empty()")]
+        [DataRow("(5 'mg').hourOf().empty()")]
+        // Empty input
+        [DataRow("{}.yearOf().empty()")]
+        [DataRow("{}.timeOf().empty()")]
+        // Result types
+        [DataRow("@2014.yearOf() is Integer")]
+        [DataRow("@T10:30:15.250.millisecondOf() is Integer")]
+        [DataRow("@2014-01-05T10:30:00+05:30.timezoneOffsetOf() is Decimal")]
+        [DataRow("@2014-01-05T10:30:00.dateOf() is Date")]
+        [DataRow("@2014-01-05T10:30:00.timeOf() is Time")]
+        public void TestDateTimeComponents(string expr)
+        {
+            isB(expr);
+        }
+
+        [TestMethod]
+        [DataRow("(@2014 | @2015).yearOf()")]
+        [DataRow("(@T10:30 | @T11:30).hourOf()")]
+        [DataRow("(@2014-01-05T10:30:00 | @2015-01-05T10:30:00).timeOf()")]
+        public void TestDateTimeComponentsOnMultipleItemsIsAnError(string expr)
+        {
+            Assert.Throws<InvalidOperationException>(() => scalar(expr));
+        }
+
+        [TestMethod]
+        public void TestDateTimeComponentsOnFhirElements()
+        {
+            var date = new Hl7.Fhir.Model.Date("2014-03-15").ToPocoNode();
+            Assert.AreEqual(2014, scalar(date, "$this.yearOf()"));
+            Assert.AreEqual(15, scalar(date, "$this.dayOf()"));
+            Assert.AreEqual(true, scalar(date, "$this.hourOf().empty()"));
+
+            var dateTime = new FhirDateTime("2012-01-01T12:30:40.002+08:45").ToPocoNode();
+            Assert.AreEqual(30, scalar(dateTime, "$this.minuteOf()"));
+            Assert.AreEqual(2, scalar(dateTime, "$this.millisecondOf()"));
+            Assert.AreEqual(8.75m, scalar(dateTime, "$this.timezoneOffsetOf()"));
+            Assert.AreEqual(true, scalar(dateTime, "$this.dateOf() = @2012-01-01"));
+            Assert.AreEqual(true, scalar(dateTime, "$this.timeOf() = @T12:30:40.002"));
+
+            var instant = new Instant(new DateTimeOffset(2012, 1, 1, 12, 30, 40, TimeSpan.FromHours(-7))).ToPocoNode();
+            Assert.AreEqual(12, scalar(instant, "$this.hourOf()"));
+            Assert.AreEqual(-7m, scalar(instant, "$this.timezoneOffsetOf()"));
+
+            var time = new Hl7.Fhir.Model.Time("10:30:15").ToPocoNode();
+            Assert.AreEqual(10, scalar(time, "$this.hourOf()"));
+            Assert.AreEqual(true, scalar(time, "$this.yearOf().empty()"));
+
+            var period = new Period { Start = "2014-03-15T10:30:00Z" }.ToPocoNode();
+            Assert.AreEqual(2014, scalar(period, "start.yearOf()"));
+            Assert.AreEqual(true, scalar(period, "end.yearOf().empty()"));
+
+            // A complex type has no date or time components
+            var name = new HumanName { Family = "Smith" }.ToPocoNode();
+            Assert.AreEqual(true, scalar(name, "$this.yearOf().empty()"));
+            Assert.AreEqual(true, scalar(name, "$this.timeOf().empty()"));
+        }
     }
 
 }
