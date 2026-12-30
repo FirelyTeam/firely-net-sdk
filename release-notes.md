@@ -56,4 +56,14 @@
   `skip(5.0 div 2)` and `round(5.0 div 2)` now throw, and `toInteger()`/`toLong()` on it return empty.
   It returns empty instead of throwing when the quotient is outside the decimal range.
   See issue [#3796](https://github.com/FirelyTeam/firely-net-sdk/issues/3796).
+- Quantity comparison in FHIRPath (`=`, `!=`, `~`, `!~`, `<`, `<=`, `>`, `>=`) now converts between UCUM units, so
+  `4 'g' = 4000 'mg'` and `1 'kg' < 2000 'g'` are true. Before, `=` and the ordering operators returned empty for
+  different units and `~` returned false. Callers will see this: `Predicate()` treats an empty result as true, so
+  a check such as `value < 2000 'g'` that passed for a value in `kg` can now fail. Only UCUM codes are converted:
+  quantity literals, and FHIR Quantity elements with the system `http://unitsofmeasure.org`. UCUM annotations are
+  dimensionless, so `1 '{tablet}' = 1 '{capsule}'` is now true. A FHIR Quantity without a code is only compared
+  with a quantity that has the same unit text. `comparable()` is true exactly when `<` gives a result for the two
+  quantities, so now also for units that are converted, such as `1 'cm'.comparable(1 '[in_i]')`.
+  All `Hl7.Fhir.ElementModel.Types.Quantity` values now have the same hash code, because quantities with different
+  units can be equal. See issue [#3726](https://github.com/FirelyTeam/firely-net-sdk/issues/3726).
 
