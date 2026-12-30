@@ -404,6 +404,18 @@ namespace HL7.FhirPath.Tests
                     ("(-1.1).ceiling() = -1", true, false),
                     ("(1 | 2).ceiling()", true, true), // should throw an error
                     ("'a'.ceiling()", true, true), // should throw an error
+                    ("1.1.ceiling() is Integer", true, false),
+                    ("1.ceiling() is Integer", true, false),
+                    ("'5'.toLong().ceiling() is Integer", true, false),
+                    ("2147483646.1.ceiling() = 2147483647", true, false),
+                    ("(-2147483648.9).ceiling() = -2147483648.0", true, false),
+                    ("2147483647.1.ceiling().empty()", true, false),
+                    ("(-2147483649.0).ceiling().empty()", true, false),
+                    ("(5.5 'mg').ceiling() = 6 'mg'", true, false),
+                    ("(-5.5 'mg').ceiling() = -5 'mg'", true, false),
+                    ("(1.5 years).ceiling() = 2 years", true, false),
+                    ("(3000000000.5 'mg').ceiling() = 3000000001.0 'mg'", true, false),
+                    ("((1 'mg') | (2 'mg')).ceiling()", true, true), // should throw an error
 
                     // function exp() : Decimal
                     ("{}.exp().empty()", true, false),
@@ -411,6 +423,12 @@ namespace HL7.FhirPath.Tests
                     ("(-0.0).exp() = 1.0", true, false),
                     ("(1 | 2).exp()", true, true), // should throw an error
                     ("'a'.exp()", true, true), // should throw an error
+                    ("1.exp() is Decimal", true, false),
+                    ("100.exp().empty()", true, false),
+                    ("1000.exp().empty()", true, false),
+                    ("(-100).exp().empty()", true, false),
+                    ("(-1000).exp().empty()", true, false),
+                    ("(-60).exp().exists()", true, false),
 
                     // function floor() : Integer
                     ("{}.floor().empty()", true, false),
@@ -420,6 +438,19 @@ namespace HL7.FhirPath.Tests
                     ("(-2.1).floor() = -3", true, false),
                     ("(1 | 2).floor()", true, true), // should throw an error
                     ("'a'.floor()", true, true), // should throw an error
+                    ("1.1.floor() is Integer", true, false),
+                    ("1.floor() is Integer", true, false),
+                    ("'5'.toLong().floor() is Integer", true, false),
+                    ("2147483647.9.floor() = 2147483647", true, false),
+                    ("(-2147483647.1).floor() = -2147483648.0", true, false),
+                    ("2147483648.0.floor().empty()", true, false),
+                    ("(-2147483648.1).floor().empty()", true, false),
+                    ("(5.5 'mg').floor() = 5 'mg'", true, false),
+                    ("(-5.5 'mg').floor() = -6 'mg'", true, false),
+                    ("(1.5 years).floor() = 1 year", true, false),
+                    ("(@2020-01-01 + (1.5 years).floor()) = @2021-01-01", true, false),
+                    ("(3000000000.5 'mg').floor() = 3000000000.0 'mg'", true, false),
+                    ("((1 'mg') | (2 'mg')).floor()", true, true), // should throw an error
 
                     // function ln() : Decimal
                     ("{}.ln().empty()", true, false),
@@ -427,6 +458,11 @@ namespace HL7.FhirPath.Tests
                     ("1.0.ln() = 0.0", true, false),
                     ("(1 | 2).ln()", true, true), // should throw an error
                     ("'a'.ln()", true, true ),  // should throw an error
+                    ("2.ln() is Decimal", true, false),
+                    ("0.5.ln() < 0", true, false),
+                    ("0.ln()", true, true), // should throw an error
+                    ("(-1).ln()", true, true), // should throw an error
+                    ("(-0.5).ln()", true, true), // should throw an error
 
                     // function log(base : Decimal) : Decimal
                     ("{}.log(1).empty()", true, false),
@@ -436,6 +472,17 @@ namespace HL7.FhirPath.Tests
                     ("100.0.log(10.0) = 2.0", true, false),
                     ("(1 | 2).log(2)", true, true), // should throw an error
                     ("'a'.log(2)", true, true), // should throw an error
+                    ("1.log(2) = 0.0", true, false),
+                    ("4.log(0.5) = -2.0", true, false),
+                    ("0.log({}).empty()", true, false),
+                    ("2.log(1.00000000000000000001).empty()", true, false),
+                    ("0.log(2)", true, true), // should throw an error
+                    ("(-1).log(2)", true, true), // should throw an error
+                    ("2.log(0)", true, true), // should throw an error
+                    ("1.log(0)", true, true), // should throw an error
+                    ("2.log(-2)", true, true), // should throw an error
+                    ("2.log(1)", true, true), // should throw an error
+                    ("1.log(1.0)", true, true), // should throw an error
 
                     // function power(exponent : Integer | Decimal) : Integer | Decimal
                     ("{}.power(1).empty()", true, false),
@@ -447,6 +494,11 @@ namespace HL7.FhirPath.Tests
                     ("2.power(1024).empty()", true, false), // result is infinite
                     ("0.power(-1).empty()", true, false), // result is infinite
                     ("79228162514264337593543950335.0.power(2).empty()", true, false), // result too large for a decimal
+                    ("10.power(-40).empty()", true, false), // result too small for a decimal
+                    ("10.power(-400).empty()", true, false), // result too small for a double
+                    ("(-10).power(-41).empty()", true, false),
+                    ("10.power(-28) = 0.0000000000000000000000000001", true, false),
+                    ("0.power(2) = 0", true, false),
                     ("(1 | 2).power(2)", true, true), // should throw an eror
                     ("'a'.power(2)", true, true), // should throw an error
 
@@ -473,6 +525,19 @@ namespace HL7.FhirPath.Tests
                     ("101.truncate() = 101", true, false),
                     ("1.00000001.truncate() = 1", true, false),
                     ("(-1.56).truncate() = -1", true, false),
+                    ("1.5.truncate() is Integer", true, false),
+                    ("101.truncate() is Integer", true, false),
+                    ("'5'.toLong().truncate() is Integer", true, false),
+                    ("2147483647.9.truncate() = 2147483647", true, false),
+                    ("(-2147483648.9).truncate() = -2147483648.0", true, false),
+                    ("2147483648.0.truncate().empty()", true, false),
+                    ("(-2147483649.0).truncate().empty()", true, false),
+                    ("12345678901234567.89.truncate().empty()", true, false),
+                    ("(5.5 'mg').truncate() = 5 'mg'", true, false),
+                    ("(-5.5 'mg').truncate() = -5 'mg'", true, false),
+                    ("(1.5 years).truncate() = 1 year", true, false),
+                    ("(12345678901234567.89 'mg').truncate() = 12345678901234567.0 'mg'", true, false),
+                    ("0.999999999999999999999.truncate() = 0", true, false),
                     ("(1 | 2).truncate()", true, true), // should throw an error
                     ("'a'.truncate()", true, true) // should throw an error
                 }.Select(t => new object[] { t.expression, t.expected, t.invalid });
@@ -535,6 +600,74 @@ namespace HL7.FhirPath.Tests
             {
                 dummy.IsBoolean(expression, expected).Should().BeTrue();
             }
+        }
+
+        [TestMethod]
+        [DataRow("(-0.999999999999999999999).truncate().toString() = '0'")]
+        [DataRow("(-0.5).truncate().toString() = '0'")]
+        [DataRow("(-0.5).ceiling().toString() = '0'")]
+        public void RoundingToZeroHasNoSign(string expression)
+        {
+            PocoNode dummy = PocoNode.ForPrimitive<FhirBoolean>(true);
+
+            dummy.IsBoolean(expression, true).Should().BeTrue();
+        }
+
+        public static IEnumerable<object[]> RoundingFunctionsOnFhirElementTestcases() =>
+            new (DataType input, string expression, object expected)[]
+            {
+                (new FhirDecimal(-2.5m), "ceiling()", -2),
+                (new FhirDecimal(-2.5m), "floor()", -3),
+                (new FhirDecimal(-2.5m), "truncate()", -2),
+                (new FhirDecimal(0.999999999999999999999m), "truncate()", 0),
+                (new FhirDecimal(-12345678901234567.89m), "truncate()", null),
+                (new FhirDecimal { Extension = [new Extension("http://example.org", new FhirBoolean(true))] }, "truncate()", null),
+                (new Integer(-42), "truncate()", -42),
+                (new PositiveInt(7), "ceiling()", 7),
+                (new Integer64(42), "floor()", 42),
+                (new Integer64(9007199254740993L), "floor()", null),
+                (new Quantity(5.5m, "mg"), "ceiling() = 6 'mg'", true),
+                (new Quantity(5.5m, "mg"), "floor() = 5 'mg'", true),
+                (new Quantity(-5.5m, "mg"), "truncate() = -5 'mg'", true),
+            }.Select(t => new object[] { t.input, t.expression, t.expected });
+
+        [TestMethod]
+        [DynamicData(nameof(RoundingFunctionsOnFhirElementTestcases))]
+        public void RoundingFunctionsOnFhirElement(DataType input, string expression, object expected)
+        {
+            var node = input.ToTypedElement(ModelInspector.Base);
+
+            node.Scalar(expression).Should().Be(expected);
+        }
+
+        [TestMethod]
+        [DataRow("ceiling()")]
+        [DataRow("floor()")]
+        [DataRow("truncate()")]
+        public void RoundingFunctionsRejectOtherFhirElements(string expression)
+        {
+            DataType[] inputs = [new FhirString("a"), new HumanName { Family = "a" }, new Quantity { Unit = "mg" }];
+
+            foreach (var input in inputs)
+            {
+                Action act = () => input.ToTypedElement(ModelInspector.Base).Scalar(expression);
+                act.Should().Throw<Exception>();
+            }
+        }
+
+        [TestMethod]
+        [DataRow("0.ln()", "The input of ln() must be greater than 0, but was 0.")]
+        [DataRow("(-1.5).ln()", "The input of ln() must be greater than 0, but was -1.5.")]
+        [DataRow("0.log(2)", "The input of log() must be greater than 0, but was 0.")]
+        [DataRow("2.log(-2)", "The base of log() must be greater than 0, but was -2.")]
+        [DataRow("2.log(1)", "The base of log() must not be 1.")]
+        public void LogarithmErrorsAreClear(string expression, string message)
+        {
+            PocoNode dummy = PocoNode.ForPrimitive<FhirBoolean>(true);
+
+            Action act = () => dummy.Scalar(expression);
+
+            act.Should().Throw<InvalidOperationException>().WithMessage("*" + message);
         }
 
         [TestMethod]

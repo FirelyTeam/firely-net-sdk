@@ -56,4 +56,20 @@
   `skip(5.0 div 2)` and `round(5.0 div 2)` now throw, and `toInteger()`/`toLong()` on it return empty.
   It returns empty instead of throwing when the quotient is outside the decimal range.
   See issue [#3796](https://github.com/FirelyTeam/firely-net-sdk/issues/3796).
+- Decimal `*`, `/` and `power()` now return empty instead of `0` when the result is not zero but too small for a .NET
+  decimal, such as `0.0000000000000000000000000001 * 0.1` and `10.power(-40)`, as the FHIRPath specification requires.
+  Callers will see this: a comparison with such a result, like `10.power(-40) = 0`, is now empty instead of true or
+  false, and `~ 0` is now false instead of true. `Predicate()` treats an empty result as true and `IsTrue()` treats it as false.
+  See issue [#3809](https://github.com/FirelyTeam/firely-net-sdk/issues/3809).
+- `ceiling()`, `floor()` and `truncate()` now return an Integer instead of a Decimal, as the FHIRPath specification requires,
+  and also accept a Quantity, such as `(5.5 'mg').floor()` giving `5 'mg'`. A result outside the Integer range is now empty,
+  such as `3000000000.5.floor()`, also for a Long (`integer64`) input. Callers will see this: `1.5.floor() is Decimal` is now false, `Scalar()` returns an `int`,
+  and arithmetic between such a result and another Integer is now Integer arithmetic, which gives empty beyond the Integer range.
+  `Predicate()` treats an empty result as true and `IsTrue()` treats it as false.
+  See issue [#3778](https://github.com/FirelyTeam/firely-net-sdk/issues/3778).
+- `exp()` now returns empty when the result is too large or too small for a .NET decimal. Before, `100.exp()` threw and
+  `(-100).exp()` gave `0`. `ln()` and `log()` of zero or a negative number, and `log()` with a base that is zero, negative or 1,
+  now throw an error that names the problem. Before, most of these threw a decimal conversion error, but `1.log(0)` gave `0`.
+  `log()` with a base too close to 1 to calculate with, such as `2.log(1.00000000000000000001)`, returns empty instead of throwing. `Predicate()` treats an empty result as true and `IsTrue()` treats it as false.
+  See issue [#3778](https://github.com/FirelyTeam/firely-net-sdk/issues/3778).
 
