@@ -337,7 +337,16 @@ namespace Hl7.FhirPath.Functions
                     (element.InstanceType == "Quantity" && element.Value is null && isComparableQuantity(element)))
                     return QUANTITY_HASH;
 
-                var result = element.Value != null ? element.Value.GetHashCode() : 0;
+                // Equal values must hash alike. Numbers compare across Integer, Long and Decimal, rounded to
+                // 8 decimal places (as Decimal equality does), and extensions or an id on a primitive are not
+                // compared, so a primitive with a value is hashed on its value only.
+                if (element.Value is int or long or decimal)
+                    return Math.Round(Convert.ToDecimal(element.Value), 8).GetHashCode();
+
+                if (element.Value is not null)
+                    return element.Value.GetHashCode();
+
+                var result = 0;
 
                 if (element is ITypedElement element1)
                 {
