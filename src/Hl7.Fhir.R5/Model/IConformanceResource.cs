@@ -27,6 +27,10 @@
   
 */
 
+using System;
+
+#nullable enable
+
 namespace Hl7.Fhir.Model;
 
 public partial class SearchParameter : IVersionableConformanceResource;
@@ -52,3 +56,115 @@ public partial class Library : IVersionableConformanceResource;
 public partial class Questionnaire : IVersionableConformanceResource;
 
 public partial class TerminologyCapabilities : IVersionableConformanceResource;
+
+// Canonical resources (structuredefinition-implements) that only implemented ICanonicalResource,
+// see #3761. MedicationKnowledge is left out: it has neither url nor version.
+// Members for elements the resource does not have are explicit interface implementations that throw on set.
+
+public partial class ActivityDefinition : IVersionableConformanceResource;
+
+public partial class ActorDefinition : IVersionableConformanceResource;
+
+public partial class ChargeItemDefinition : IVersionableConformanceResource;
+
+public partial class Citation : IVersionableConformanceResource;
+
+public partial class EventDefinition : IVersionableConformanceResource;
+
+public partial class Evidence : IVersionableConformanceResource;
+
+public partial class EvidenceVariable : IVersionableConformanceResource;
+
+public partial class ExampleScenario : IVersionableConformanceResource;
+
+public partial class Measure : IVersionableConformanceResource;
+
+public partial class ObservationDefinition : IVersionableConformanceResource;
+
+public partial class PlanDefinition : IVersionableConformanceResource;
+
+public partial class Requirements : IVersionableConformanceResource;
+
+public partial class SpecimenDefinition : IVersionableConformanceResource;
+
+public partial class SubscriptionTopic : IVersionableConformanceResource;
+
+public partial class TestPlan : IVersionableConformanceResource;
+
+public partial class ConditionDefinition : IVersionableConformanceResource
+{
+    string? IConformanceResource.Purpose
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource ConditionDefinition does not implement IConformanceResource.purpose");
+    }
+
+    Markdown? IConformanceResource.PurposeElement
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource ConditionDefinition does not implement IConformanceResource.purpose");
+    }
+}
+
+public partial class EvidenceReport : IConformanceResource
+{
+    string? IConformanceResource.Name
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource EvidenceReport does not implement IConformanceResource.name");
+    }
+
+    FhirString? IConformanceResource.NameElement
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource EvidenceReport does not implement IConformanceResource.name");
+    }
+
+    string? IConformanceResource.Description
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource EvidenceReport does not implement IConformanceResource.description");
+    }
+
+    Markdown? IConformanceResource.DescriptionElement
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource EvidenceReport does not implement IConformanceResource.description");
+    }
+
+    string? IConformanceResource.Purpose
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource EvidenceReport does not implement IConformanceResource.purpose");
+    }
+
+    Markdown? IConformanceResource.PurposeElement
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource EvidenceReport does not implement IConformanceResource.purpose");
+    }
+
+    bool? IConformanceResource.Experimental
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource EvidenceReport does not implement IConformanceResource.experimental");
+    }
+
+    FhirBoolean? IConformanceResource.ExperimentalElement
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource EvidenceReport does not implement IConformanceResource.experimental");
+    }
+
+    string? IConformanceResource.Date
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource EvidenceReport does not implement IConformanceResource.date");
+    }
+
+    FhirDateTime? IConformanceResource.DateElement
+    {
+        get => null;
+        set => throw new NotImplementedException("Resource EvidenceReport does not implement IConformanceResource.date");
+    }
+}
