@@ -10,6 +10,7 @@
 
 using Hl7.Fhir.ElementModel;
 using Hl7.Fhir.Model;
+using Hl7.FhirPath.Analysis;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -104,6 +105,26 @@ public class SymbolTable
 
         return result;
     }
+
+    /// <summary>
+    /// The signatures of all functions in this table and its parent scopes.
+    /// </summary>
+    internal IEnumerable<CallSignature> Signatures =>
+        _entries.Select(e => e.Signature).Concat(Parent?.Signatures ?? []);
+
+    private readonly ConcurrentDictionary<string, FunctionAnalysisInfo> _analysisInfo = new();
+
+    /// <summary>
+    /// Records what the static analyzer needs to know about a function that its signatures do not tell.
+    /// </summary>
+    internal void SetAnalysisInfo(string name, FunctionAnalysisInfo info) => _analysisInfo[name] = info;
+
+    /// <summary>
+    /// What the static analyzer needs to know about a function that its signatures do not tell, looked up in
+    /// this table and then its parent scopes. Returns <c>null</c> if nothing was recorded.
+    /// </summary>
+    internal FunctionAnalysisInfo? GetAnalysisInfo(string name) =>
+        _analysisInfo.TryGetValue(name, out var info) ? info : Parent?.GetAnalysisInfo(name);
 
     internal Invokee? DynamicGet(string name, IEnumerable<object> args)
     {

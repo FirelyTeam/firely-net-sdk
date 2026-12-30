@@ -423,7 +423,7 @@ public class PropertyMapping : IElementDefinitionSummary
                 "integer64" => typeof(P.Long),
                 "time" => typeof(P.Time),
                 "date" => typeof(P.Date),
-                "instant" or "datetime" => typeof(P.DateTime),
+                "instant" or "dateTime" => typeof(P.DateTime),
                 "decimal" => typeof(P.Decimal),
                 _ => typeof(P.String)
             };

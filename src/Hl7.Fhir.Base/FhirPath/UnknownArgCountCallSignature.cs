@@ -14,10 +14,17 @@ namespace Hl7.FhirPath.Expressions
 {
     internal class UnknownArgCountCallSignature : CallSignature
     {
-        public UnknownArgCountCallSignature(string name, Type returnType)
+        public UnknownArgCountCallSignature(string name, Type returnType, Type argumentType = null)
             : base(name, returnType)
         {
+            ArgumentType = argumentType ?? typeof(object);
         }
+
+        /// <summary>
+        /// The type of each of the arguments (after the focus), e.g. <see cref="Invokee"/> for arguments that are
+        /// evaluated for each item of the focus.
+        /// </summary>
+        public Type ArgumentType { get; }
 
         override public bool Matches(string functionName, int argCount)
         {
