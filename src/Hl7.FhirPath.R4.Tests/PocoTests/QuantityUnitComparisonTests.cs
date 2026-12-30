@@ -211,6 +211,21 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
             input().Scalar($"({p("days-text")} | {p("day-text")}).count()").Should().Be(2);
         }
 
+        // A sum or difference keeps the unit text and code system of its operands, so it compares as they do
+        [TestMethod]
+        public void SumAndDifferenceKeepTheUnitOfTheOperands()
+        {
+            eval($"({p("tablets")} + {p("tablets-2")}) > {p("tablets")}").Should().BeTrue();
+            eval($"({p("tablets-2")} - {p("tablets")}) = {p("tablets")}").Should().BeTrue();
+            eval($"({p("mg-code-and-text")} + {p("mg-code")}) = 2 'mg'").Should().BeTrue();
+            eval($"({p("mg-snomed")} + {p("mg-snomed")}) > {p("mg-snomed")}").Should().BeTrue();
+
+            // other unit text, a code beside unit text, or the same code from another system: no sum
+            input().Select($"{p("tablets")} + {p("capsules")}").Should().BeEmpty();
+            input().Select($"{p("mg-text")} + {p("mg-code")}").Should().BeEmpty();
+            input().Select($"{p("mg-local")} - {p("mg-code")}").Should().BeEmpty();
+        }
+
         [TestMethod]
         public void UnionAndDistinctUseFhirPathEquality()
         {

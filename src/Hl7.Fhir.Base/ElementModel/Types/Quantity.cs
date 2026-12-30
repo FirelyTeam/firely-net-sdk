@@ -834,13 +834,20 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
     // shortcut: quantities with different units (3 'm' + 3 'cm', but also 1 day + 1 'd' or 1 hour - 30 minutes)
     // are not converted, so the result is null. Upgrade once FHIRPath quantities can convert between UCUM units.
     internal static Quantity? Add(Quantity a, Quantity b) =>
-        a.System == b.System && a.Unit == b.Unit ? new Quantity(a.Value + b.Value, a.Unit, a.System) : null;
+        haveSameUnit(a, b) ? a.WithValue(a.Value + b.Value) : null;
 
     /// <summary>
     /// Subtracts two quantities with the same unit. Returns <c>null</c> if the units or unit systems differ.
     /// </summary>
     internal static Quantity? Subtract(Quantity a, Quantity b) =>
-        a.System == b.System && a.Unit == b.Unit ? new Quantity(a.Value - b.Value, a.Unit, a.System) : null;
+        haveSameUnit(a, b) ? a.WithValue(a.Value - b.Value) : null;
+
+    // A FHIR Quantity with only unit text has the same unit as another one with the same unit text. Quantities
+    // with a code need the same code from the same system. The result of Add and Subtract keeps what the left
+    // operand knows about its unit, so it compares like its operands.
+    private static bool haveSameUnit(Quantity a, Quantity b) =>
+        a.System == b.System && a.Unit == b.Unit && a.HasCode == b.HasCode &&
+        (a.HasCode ? a.UnitSystem == b.UnitSystem : a.UnitText == b.UnitText);
 
     public static explicit operator String(Quantity q) => RunCast<String>(q);
 
