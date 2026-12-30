@@ -251,6 +251,9 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
             var textOnly = new Observation { Value = new Quantity { Value = 5, Unit = "tablets" } };
             Assert.IsTrue(fixture.IsBoolean(textOnly, "(Observation.value * 2 'mg').empty()", true));
             Assert.IsTrue(fixture.IsBoolean(textOnly, "(2 'mg' / Observation.value).empty()", true));
+            // ...also when it is a sum or a difference first
+            Assert.IsTrue(fixture.IsBoolean(textOnly, "((Observation.value + Observation.value) * 2 'mg').empty()", true));
+            Assert.IsTrue(fixture.IsBoolean(textOnly, "(2 'mg' / (Observation.value + Observation.value)).empty()", true));
 
             var otherSystem = new Observation { Value = new Quantity { Value = 5, Code = "258684004", System = "http://snomed.info/sct" } };
             Assert.IsTrue(fixture.IsBoolean(otherSystem, "(Observation.value * 2 'mg').empty()", true));
