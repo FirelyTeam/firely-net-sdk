@@ -56,6 +56,127 @@ namespace Hl7.Fhir.ElementModel.Tests
             reject("1 'mg'\r\n");
         }
 
+        [TestMethod]
+        public void QuantityToString()
+        {
+            // UCUM units are quoted, calendar duration keywords are not (and are plural unless the value is 1)
+            new Quantity(53m, "km").ToString().Should().Be("53 'km'");
+            new Quantity(4m, "d").ToString().Should().Be("4 'd'");
+            Quantity.Parse("1 week").ToString().Should().Be("1 week");
+            Quantity.Parse("4 days").ToString().Should().Be("4 days");
+            Quantity.Parse("1 day").ToString().Should().Be("1 day");
+            Quantity.Parse("2.5 years").ToString().Should().Be("2.5 years");
+
+            // only the calendar duration keywords lose their quotes
+            new Quantity(3m, "wk", QuantityUnitSystem.CalendarDuration).ToString().Should().Be("3 'wk'");
+
+            // and they round-trip through Parse
+            Quantity.Parse(Quantity.Parse("4 days").ToString()).Should().Be(Quantity.Parse("4 days"));
+        }
+
+        [TestMethod]
+        public void CompareDurations()
+        {
+            // calendar durations from week down are equal to their UCUM counterparts, and convert into each other
+            Quantity.Parse("7 days").Should().Be(Quantity.Parse("1 week"));
+            Quantity.Parse("7 days").Should().Be(Quantity.Parse("1 'wk'"));
+            Quantity.Parse("1 week").Should().Be(Quantity.Parse("7 'd'"));
+            Quantity.Parse("1 hour").Should().Be(Quantity.Parse("3600 's'"));
+            Quantity.Parse("1500 'ms'").Should().Be(Quantity.Parse("1.5 seconds"));
+            Quantity.Parse("1 'a'").Should().Be(Quantity.Parse("365.25 'd'"));
+            Quantity.Parse("1 'a'").Should().Be(Quantity.Parse("12 'mo'"));
+
+            ((ICqlOrderable)Quantity.Parse("6 days")).CompareTo(Quantity.Parse("1 week")).Should().Be(-1);
+            ((ICqlOrderable)Quantity.Parse("8 days")).CompareTo(Quantity.Parse("1 'wk'")).Should().Be(1);
+
+            // calendar years and months are not equal to, nor ordered with, UCUM durations (FHIRPath 3.1)...
+            Quantity.Parse("1 year").TryEquals(Quantity.Parse("1 'a'"), Quantity.CQL_EQUALS_COMPARISON, out _).Should().BeFalse();
+            Quantity.Parse("1 year").TryEquals(Quantity.Parse("12 'mo'"), Quantity.CQL_EQUALS_COMPARISON, out _).Should().BeFalse();
+            ((ICqlOrderable)Quantity.Parse("1 year")).CompareTo(Quantity.Parse("1 'a'")).Should().BeNull();
+            ((ICqlOrderable)Quantity.Parse("1 'a'")).CompareTo(Quantity.Parse("1 year")).Should().BeNull();
+            ((ICqlOrderable)Quantity.Parse("1 month")).CompareTo(Quantity.Parse("1 'd'")).Should().BeNull();
+            ((ICqlOrderable)Quantity.Parse("1 week")).CompareTo(Quantity.Parse("1 'a'")).Should().BeNull();
+            ((ICqlOrderable)Quantity.Parse("1 day")).CompareTo(Quantity.Parse("1 'mo'")).Should().BeNull();
+
+            // ... but they convert into other calendar durations: 1 year = 12 months = 365 days, 1 month = 30 days
+            Quantity.Parse("1 year").Should().Be(Quantity.Parse("12 months"));
+            Quantity.Parse("1 year").Should().Be(Quantity.Parse("365 days"));
+            Quantity.Parse("2 months").Should().Be(Quantity.Parse("60 days"));
+            Quantity.Parse("1 year").Should().Be(Quantity.Parse("8760 hours"));
+            Quantity.Parse("1 year").Should().NotBe(Quantity.Parse("360 days")); // the conversions are not transitive
+            Quantity.Parse("1 month").Should().NotBe(Quantity.Parse("4 weeks"));
+            ((ICqlOrderable)Quantity.Parse("1 year")).CompareTo(Quantity.Parse("2 months")).Should().Be(1);
+            ((ICqlOrderable)Quantity.Parse("6 months")).CompareTo(Quantity.Parse("1 year")).Should().Be(-1);
+            ((ICqlOrderable)Quantity.Parse("1 year")).CompareTo(Quantity.Parse("2 days")).Should().Be(1);
+            ((ICqlOrderable)Quantity.Parse("1 month")).CompareTo(Quantity.Parse("31 days")).Should().Be(-1);
+            ((ICqlOrderable)Quantity.Parse("1 month")).CompareTo(Quantity.Parse("4 weeks")).Should().Be(1);
+
+            // values too large for the more granular unit are compared in the coarser one
+            ((ICqlOrderable)Quantity.Parse("7000000000000000000000000000.0 years")).CompareTo(Quantity.Parse("1 month")).Should().Be(1);
+            ((ICqlOrderable)Quantity.Parse("1 day")).CompareTo(Quantity.Parse("70000000000000000000000000000.0 years")).Should().Be(-1);
+
+            // UCUM units longer than a week are at the year/month level, so not comparable with calendar durations
+            ((ICqlOrderable)Quantity.Parse("1 day")).CompareTo(Quantity.Parse("1 'mo_g'")).Should().BeNull();
+            ((ICqlOrderable)Quantity.Parse("1 day")).CompareTo(Quantity.Parse("1 'mo_s'")).Should().BeNull();
+            ((ICqlOrderable)Quantity.Parse("8 days")).CompareTo(Quantity.Parse("1 'wk'")).Should().Be(1);
+
+            // ... and they are equivalent to their UCUM counterparts
+            ((ICqlEquatable)Quantity.Parse("1 year")).IsEquivalentTo(Quantity.Parse("1 'a'")).Should().BeTrue();
+            ((ICqlEquatable)Quantity.Parse("1 month")).IsEquivalentTo(Quantity.Parse("1 'mo'")).Should().BeTrue();
+            ((ICqlEquatable)Quantity.Parse("1 year")).IsEquivalentTo(Quantity.Parse("12 'mo'")).Should().BeTrue();
+            ((ICqlEquatable)Quantity.Parse("1 year")).IsEquivalentTo(Quantity.Parse("12 months")).Should().BeTrue();
+
+            // equivalence converts to the least granular unit within each unit system, and rounds to the least precise value
+            ((ICqlEquatable)Quantity.Parse("1 year")).IsEquivalentTo(Quantity.Parse("11 months")).Should().BeTrue();
+            ((ICqlEquatable)Quantity.Parse("1.5 years")).IsEquivalentTo(Quantity.Parse("17 months")).Should().BeFalse();
+            ((ICqlEquatable)Quantity.Parse("1.0 year")).IsEquivalentTo(Quantity.Parse("11 months")).Should().BeTrue(); // trailing zeroes don't count
+            ((ICqlEquatable)Quantity.Parse("1 year")).IsEquivalentTo(Quantity.Parse("365 days")).Should().BeTrue();
+            ((ICqlEquatable)Quantity.Parse("1.5 years")).IsEquivalentTo(Quantity.Parse("547.5 days")).Should().BeTrue();
+            ((ICqlEquatable)Quantity.Parse("1.5 years")).IsEquivalentTo(Quantity.Parse("500 days")).Should().BeFalse();
+            ((ICqlEquatable)Quantity.Parse("1 month")).IsEquivalentTo(Quantity.Parse("30 days")).Should().BeTrue();
+            ((ICqlEquatable)Quantity.Parse("1.125 'a'")).IsEquivalentTo(Quantity.Parse("410.625 days")).Should().BeTrue(); // calendar: 1.125 year ~ 1.125 'a'
+            ((ICqlEquatable)Quantity.Parse("410.625 days")).IsEquivalentTo(Quantity.Parse("1.125 'a'")).Should().BeTrue();
+            ((ICqlEquatable)Quantity.Parse("1.125 'a'")).IsEquivalentTo(Quantity.Parse("410.625 'd'")).Should().BeFalse(); // UCUM: 1.124 'a'
+            ((ICqlEquatable)Quantity.Parse("1.125 year")).IsEquivalentTo(Quantity.Parse("410.90625 'd'")).Should().BeTrue(); // UCUM: 1.125 'a' ~ 1.125 year
+            ((ICqlEquatable)Quantity.Parse("1.125 year")).IsEquivalentTo(Quantity.Parse("410.90625 days")).Should().BeFalse(); // calendar: 1.126 year
+            ((ICqlEquatable)Quantity.Parse("1 month")).IsEquivalentTo(Quantity.Parse("30.4375 'd'")).Should().BeTrue();
+            ((ICqlEquatable)Quantity.Parse("1 year")).IsEquivalentTo(Quantity.Parse("1 day")).Should().BeFalse();
+            ((ICqlEquatable)Quantity.Parse("1 month")).IsEquivalentTo(Quantity.Parse("1 day")).Should().BeFalse();
+            ((ICqlEquatable)Quantity.Parse("1 year")).IsEquivalentTo(Quantity.Parse("1 'kg'")).Should().BeFalse();
+
+            // converting does not hide differences below the rounding precision of the larger unit
+            Quantity.Parse("1 'wk'").Should().NotBe(Quantity.Parse("604800001 'ms'"));
+            ((ICqlOrderable)Quantity.Parse("604800001 'ms'")).CompareTo(Quantity.Parse("1 week")).Should().Be(1);
+            ((ICqlOrderable)Quantity.Parse("1 'ms'")).CompareTo(Quantity.Parse("0 'a'")).Should().Be(1);
+            Quantity.Parse("1 'd'").Should().NotBe(Quantity.Parse("0.14285714 'wk'"));
+            ((ICqlOrderable)Quantity.Parse("-8 days")).CompareTo(Quantity.Parse("-1 week")).Should().Be(-1);
+
+            // huge values do not overflow
+            var huge = Quantity.Parse("79228162514264337593543950335 'd'");
+            huge.Equals(Quantity.Parse("1 'wk'")).Should().BeFalse();
+            ((ICqlOrderable)huge).CompareTo(Quantity.Parse("1 'wk'")).Should().Be(1);
+            ((ICqlOrderable)Quantity.Parse("1 'wk'")).CompareTo(huge).Should().Be(-1);
+            Quantity.Parse("3000000000000000000000 'a'").Should().Be(Quantity.Parse("1095750000000000000000000 'd'"));
+
+            // equal durations have equal hash codes
+            Quantity.Parse("7 days").GetHashCode().Should().Be(Quantity.Parse("1 week").GetHashCode());
+            Quantity.Parse("7 'd'").GetHashCode().Should().Be(Quantity.Parse("1 'wk'").GetHashCode());
+            Quantity.Parse("1 week").GetHashCode().Should().Be(Quantity.Parse("1 'wk'").GetHashCode());
+            new HashSet<Quantity> { Quantity.Parse("7 'd'") }.Should().Contain(Quantity.Parse("1 'wk'"));
+            Quantity.Parse("3000000000000000000000 'a'").GetHashCode().Should().Be(Quantity.Parse("1095750000000000000000000 'd'").GetHashCode());
+            Quantity.Parse("1.000000001 'kg'").GetHashCode().Should().Be(Quantity.Parse("1 'kg'").GetHashCode());
+            Quantity.Parse("-1 'wk'").GetHashCode().Should().Be(Quantity.Parse("-7 days").GetHashCode());
+            Quantity.Parse("0 'wk'").GetHashCode().Should().Be(Quantity.Parse("0.00 'ms'").GetHashCode());
+            Quantity.ForCalendarDuration(1m, "wk").GetHashCode().Should().Be(new Quantity(7m, "d").GetHashCode());
+
+            // values whose product in milliseconds needs more than 28 digits are still compared exactly
+            var precise = Quantity.Parse("1234567890123456789.12345678 'd'");
+            precise.Should().Be(Quantity.Parse("1234567890123456789.12345678 day"));
+            // (exactly 106666665706666666580266.665792 's', which has too many digits for a decimal)
+            ((ICqlOrderable)precise).CompareTo(Quantity.Parse("106666665706666666580266.6658 's'")).Should().Be(-1);
+            ((ICqlOrderable)precise).CompareTo(Quantity.Parse("106666665706666666580266.6657 's'")).Should().Be(1);
+        }
+
         void reject(string testValue)
         {
             Assert.IsFalse(Quantity.TryParse(testValue, out _));
@@ -180,10 +301,14 @@ namespace Hl7.Fhir.ElementModel.Tests
             new Quantity(0.001m, "m").TryEquals(new Quantity(1m, "L"), Hl7.Fhir.ElementModel.Types.QuantityComparison.None, out _).Should().BeFalse();
             ((ICqlEquatable)new Quantity(1m, "cm")).IsEquivalentTo(new Quantity(1m, "cm3")).Should().BeFalse();
 
-            // Calendar durations are not converted to UCUM durations with a different unit
-            Quantity.ForCalendarDuration(7m, "day").TryCompareTo(new Quantity(1m, "wk"), out _).Should().BeFalse();
-            Quantity.ForCalendarDuration(1m, "day").TryCompareTo(new Quantity(1m, "d"), out var r).Should().BeTrue();
+            // Calendar durations from week down convert like their UCUM counterparts, also to other UCUM time units
+            Quantity.ForCalendarDuration(7m, "day").TryCompareTo(new Quantity(1m, "wk"), out var r).Should().BeTrue();
             r.Should().Be(0);
+            Quantity.ForCalendarDuration(1m, "day").TryCompareTo(new Quantity(1m, "d"), out r).Should().BeTrue();
+            r.Should().Be(0);
+            Quantity.ForCalendarDuration(2m, "hour").TryCompareTo(new Quantity(7.2m, "ks"), out r).Should().BeTrue();
+            r.Should().Be(0);
+            Quantity.ForCalendarDuration(1m, "day").TryCompareTo(new Quantity(1m, "m"), out _).Should().BeFalse();
         }
 
         [TestMethod]

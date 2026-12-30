@@ -100,7 +100,7 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
         [DataRow("year-text", "1 year", true, true)]
         [DataRow("years-text", "1 year", null, true)]
         [DataRow("year-text", "1 'a'", null, true)]
-        [DataRow("year-text", "1 month", null, false)]
+        [DataRow("year-text", "1 month", false, false)] // FHIRPath 3.1: 1 year = 12 months
         [DataRow("mg-code", "1 'mg'", true, true)]
         public void ComparesFhirQuantityToSystemValue(string left, string right, bool? equal, bool equivalent)
         {
@@ -168,7 +168,16 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
             eval($"{p("mg-no-system")}.comparable({p("mg-no-system")})").Should().BeFalse();
             eval($"(-{p("mg-local")}).comparable(1 'g')").Should().BeFalse();
             eval("1 hour.comparable(1 'min')").Should().BeTrue();
-            eval("1 year.comparable(1 year)").Should().BeFalse();
+            eval("1 year.comparable(1 year)").Should().BeTrue(); // FHIRPath 3.1: comparable when = gives a result (Java: false)
+            eval("1 year.comparable(1 day)").Should().BeTrue();
+            eval("1 year.comparable(1 'a')").Should().BeFalse();
+
+            // A FHIR Quantity with the unit text year (and no code) is the calendar duration, also for ordering
+            eval($"{p("year-text")} = 12 months").Should().BeTrue();
+            eval($"{p("year-text")} < 13 months").Should().BeTrue();
+            eval($"{p("years-text")} > 11 months").Should().BeTrue();
+            eval($"{p("year-text")}.comparable(12 months)").Should().BeTrue();
+            eval($"{p("year-text")}.comparable(1 'a')").Should().BeFalse();
             eval("1 'Ym'.comparable(1 'ym')").Should().BeTrue();
 
             // An empty argument or focus is not comparable
