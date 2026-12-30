@@ -363,6 +363,26 @@ namespace HL7.FhirPath.Tests
                     (@"'a_'.matches('^a\\\\_$')", false, false),
                     (@"'a1_'.matches('^\\w\\d\\_$')", true, false),
 
+                    // function matchesFull(regex : String) : Boolean
+                    ("{}.matchesFull('').empty()", true, false),
+                    ("{}.matchesFull({}).empty()", true, false),
+                    ("'abc'.matchesFull({}).empty()", true, false),
+                    ("''.matchesFull('')", true, false),
+                    ("'123'.matchesFull('[1-3]+')", true, false),
+                    ("'1234'.matchesFull('[1-3]+')", false, false),
+                    ("'x123'.matchesFull('[1-3]+')", false, false),
+                    ("'123'.matchesFull('^[1-3]+$')", true, false),
+                    ("'ab'.matchesFull('a|ab')", true, false),
+                    ("'abc\\n'.matchesFull('abc')", false, false),
+                    ("'a\\nb'.matchesFull('a.b')", true, false),
+                    // An escaped underscore is read as an underscore, as in matches()
+                    (@"'my_total'.matchesFull('[A-Za-z][A-Za-z0-9\\_]{0,63}')", true, false),
+                    ("'a)(b'.matchesFull('a)(b')", false, true),
+                    ("'abc'.matchesFull('(?x)abc # comment')", true, false),
+                    ("'abcd'.matchesFull('(?x)abc # comment')", false, false),
+                    ("'N8000123123'.matchesFull('N[0-9]{8}')", false, false),
+                    ("'N8000123123'.matchesFull('N[0-9]{10}')", true, false),
+
                     // function replaceMatches(regex : String, substitution: String) : String
                     ("{}.replaceMatches({}, {}).empty()", true, false),
                     (@"'11/30/1972'.replaceMatches('\\b(?<month>\\d{1,2})/(?<day>\\d{1,2})/(?<year>\\d{2,4})\\b','${day}-${month}-${year}') = '30-11-1972'", true, false),
