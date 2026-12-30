@@ -351,6 +351,9 @@ namespace HL7.FhirPath.Tests
                     ("'1055 RW'.matches('^[1-9][0-9]{3} ?(?!SA|SD|SS)[A-Z]{2}$')", true, false),
                     ("'1055 SS'.matches('^[1-9][0-9]{3} ?(?!SA|SD|SS)[A-Z]{2}$')", false, false),
                     ("'1055RW'.matches('^[1-9][0-9]{3} ?(?!SA|SD|SS)[A-Z]{2}$')", true, false),
+                    ("'A\\nB'.matches('A.*B')", true, false), // single-line mode: '.' matches newlines
+                    ("'A\\nB'.matches('^B')", false, false), // not multi-line: '^' only matches at the start
+                    ("'A\\nB'.matches('^A.B$')", true, false),
                     // PCRE-style escape \_ (as used by the R5 core constraint exp-2), which .NET does not accept as-is
                     (@"'my_total'.matches('[A-Za-z][A-Za-z0-9\\_]{0,63}')", true, false),
                     (@"'total'.matches('^[A-Za-z][A-Za-z0-9\\_]{0,63}$')", true, false),
@@ -366,6 +369,9 @@ namespace HL7.FhirPath.Tests
                     // function replaceMatches(regex : String, substitution: String) : String
                     ("{}.replaceMatches({}, {}).empty()", true, false),
                     (@"'11/30/1972'.replaceMatches('\\b(?<month>\\d{1,2})/(?<day>\\d{1,2})/(?<year>\\d{2,4})\\b','${day}-${month}-${year}') = '30-11-1972'", true, false),
+                    ("'abc'.replaceMatches('', 'x') = 'abc'", true, false), // empty regex returns the input unchanged
+                    ("''.replaceMatches('', 'x') = ''", true, false),
+                    ("'A\\nB'.replaceMatches('A.B', 'x') = 'A\\nB'", true, false), // no single-line mode, as in the Java reference engine
                     (@"'a_b_c'.replaceMatches('\\_', '-') = 'a-b-c'", true, false),
 
                     // function length() : Integer
