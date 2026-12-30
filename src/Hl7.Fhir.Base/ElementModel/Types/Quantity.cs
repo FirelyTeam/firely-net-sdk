@@ -244,37 +244,40 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
 
     private int? doDurationComparison(Quantity other, QuantityComparison comparisonType)
     {
-        var l = normalizeToUcum(this);
-        var r = normalizeToUcum(other);
+        var l = normalizeToUcum(this, comparisonType);
+        var r = normalizeToUcum(other, comparisonType);
 
         if (l.Unit != r.Unit)
             return null;
 
         return decimal.Compare(Math.Round(l.Value, 8), Math.Round(r.Value, 8)); // aligns with Decimal
-
-        Quantity normalizeToUcum(Quantity orig)
-        {
-            // UCUM definite durations are already in their comparable form
-            if (orig.IsDefiniteDuration) return orig;
-
-            var ucumUnit = orig.Unit switch
-            {
-                "year" when comparisonType == QuantityComparison.CompareCalendarUnits => "a",
-                "year" => "year",
-                "month" when comparisonType == QuantityComparison.CompareCalendarUnits => "mo",
-                "month" => "month",
-                "week" => "wk",
-                "day" => "d",
-                "hour" => "h",
-                "minute" => "min",
-                "second" => "s",
-                "millisecond" => "ms",
-                _ => throw new InvalidOperationException($"Unit '{orig.Unit}' is not a known calendar duration.")
-            };
-
-            return new Quantity(orig.Value, ucumUnit, QuantityUnitSystem.UCUM);
-        }
     }
+
+    private static Quantity normalizeToUcum(Quantity orig, QuantityComparison comparisonType)
+    {
+        // UCUM definite durations are already in their comparable form
+        if (orig.IsDefiniteDuration) return orig;
+
+        var ucumUnit = ucumDurationUnit(orig.Unit, comparisonType)
+            ?? throw new InvalidOperationException($"Unit '{orig.Unit}' is not a known calendar duration.");
+
+        return new Quantity(orig.Value, ucumUnit, QuantityUnitSystem.UCUM);
+    }
+
+    private static string? ucumDurationUnit(string calendarUnit, QuantityComparison comparisonType) => calendarUnit switch
+    {
+        "year" when comparisonType == QuantityComparison.CompareCalendarUnits => "a",
+        "year" => "year",
+        "month" when comparisonType == QuantityComparison.CompareCalendarUnits => "mo",
+        "month" => "month",
+        "week" => "wk",
+        "day" => "d",
+        "hour" => "h",
+        "minute" => "min",
+        "second" => "s",
+        "millisecond" => "ms",
+        _ => null
+    };
 
     // The UCUM library probably has a more generic method for doing this.
     public bool IsDefiniteDuration => Unit is "a" or "mo" or "wk" or "d" or "h" or "min" or "s" or "ms";
@@ -292,7 +295,11 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
     public bool TryCompareTo(Any other, [NotNullWhen(true)] out int? result) =>
         TryCompareTo(other, CQL_EQUIVALENCE_COMPARISON, out result);
 
-    public override int GetHashCode() => (Unit, Value).GetHashCode();
+    // Consistent with Equals(): durations compare on their UCUM unit, other quantities need the same system
+    // and unit, and values compare rounded to 8 decimal places.
+    public override int GetHashCode() => IsDuration
+        ? ((IsDefiniteDuration ? Unit : ucumDurationUnit(Unit, CQL_EQUALS_COMPARISON) ?? Unit), Math.Round(Value, 8)).GetHashCode()
+        : (System, Unit, Math.Round(Value, 8)).GetHashCode();
 
     public override string ToString() => $"{Value.ToString(CultureInfo.InvariantCulture)} '{Unit}'";
 

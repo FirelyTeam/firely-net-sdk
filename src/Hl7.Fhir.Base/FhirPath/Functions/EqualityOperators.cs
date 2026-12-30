@@ -328,14 +328,18 @@ namespace Hl7.FhirPath.Functions
 
             public int GetHashCode(ITypedElement element)
             {
-                // Quantities that are equal under FHIRPath rules can differ structurally (e.g. unit text
-                // vs. code, or a different system), so they cannot be hashed on their children. Hash
-                // them all alike and let Equals() decide. Quantities that cannot be converted (no value, or a
-                // comparator) keep the structural hash, so they are not compared to every other quantity.
-                // Quantity literals (System.Quantity) share the bucket, since they can equal a FHIR Quantity.
-                if (element.Value is P.Quantity ||
-                    (element.InstanceType == "Quantity" && element.Value is null && isComparableQuantity(element)))
-                    return QUANTITY_HASH;
+                // Quantities that are equal under FHIRPath rules can differ structurally (e.g. a FHIR Quantity
+                // and a quantity literal, or a different number of trailing zeros), so they cannot be hashed on
+                // their children. Hash them on the System quantity that Equals() compares instead. Quantities
+                // that cannot be converted (no value, a comparator, or a malformed field) keep the structural hash.
+                if (element.Value is P.Quantity quantity)
+                    return quantity.GetHashCode();
+
+                if (element.InstanceType == "Quantity" && element.Value is null && isComparableQuantity(element))
+                {
+                    try { return quantityForComparison(element, equivalence: false)?.GetHashCode() ?? 0; }
+                    catch (Hl7.Fhir.Utility.CodedException) { /* malformed code, unit or system: use the structural hash below */ }
+                }
 
                 var result = element.Value != null ? element.Value.GetHashCode() : 0;
 
@@ -349,11 +353,10 @@ namespace Hl7.FhirPath.Functions
                 return result;
             }
 
-            private static readonly int QUANTITY_HASH = "Quantity".GetHashCode();
-
-            // A value element can be present with only extensions (e.g. data-absent-reason), so check its value.
+            // A value element can be present with only extensions (e.g. data-absent-reason), or hold a value that
+            // is not a decimal (leniently parsed), so check its type.
             private static bool isComparableQuantity(ITypedElement element) =>
-                element.Children("value").FirstOrDefault()?.Value is not null &&
+                element.Children("value").FirstOrDefault()?.Value is decimal or P.Decimal &&
                 !element.Children("comparator").Any();
         }
 

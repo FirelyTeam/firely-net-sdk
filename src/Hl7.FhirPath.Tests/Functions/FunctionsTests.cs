@@ -103,6 +103,18 @@ namespace HL7.FhirPath.Tests
                     ("(1 | 2).distinct() = (2 | 1)", false, false),
                     ("(1 | 1).distinct() = 1", true, false),
                     ("(1.combine(1.combine(1))).distinct() = 1", true, false),
+                    // #3760: quantities are deduplicated as = says
+                    ("(4 'g' | 4 'g' | 4.0 'g').count() = 1", true, false),
+                    ("(4 'g' | 5 'g').count() = 2", true, false),
+                    ("(1 'kg' | 1 'm').count() = 2", true, false),
+                    ("(1 'g' | 1.000000001 'g').count() = 1", true, false),
+                    ("(1 week | 1 'wk').count() = 1", true, false),
+                    ("(2 days | 2 'd' | 2 day).count() = 1", true, false),
+                    ("(1 year | 1 'a').count() = 2", true, false),
+                    ("(1 'g' | 1).count() = 2", true, false),
+                    ("((1 'g').combine(1 'g')).isDistinct()", false, false),
+                    ("((1 'g').combine(2 'g')).isDistinct()", true, false),
+                    ("(1 'g' | 2 'g').intersect(2 'g' | 3 'g') = 2 'g'", true, false),
 
                     // function isDistinct() : Boolean
                     ("{}.isDistinct()", true, false),
@@ -587,6 +599,85 @@ namespace HL7.FhirPath.Tests
             Assert.IsTrue(te.IsBoolean("system.endsWith('nl')", true));
             Assert.IsTrue(te.IsBoolean("system.endsWith(code.toString())", true));
             Assert.IsTrue(te.IsBoolean("system.endsWith('banana')", false));
+        }
+
+        // #3760: quantities that are not equal should not all share one hash, or hash-based set functions
+        // compare every quantity with every other one.
+        [TestMethod]
+        public void QuantityHashSplitsQuantitiesThatAreNotEqual()
+        {
+            var comparer = Hl7.FhirPath.Functions.EqualityOperators.TypedElementEqualityComparer;
+            int hash(Hl7.Fhir.ElementModel.Types.Quantity q) => comparer.GetHashCode(ElementNode.ForPrimitive(q));
+            int fhirHash(Quantity q) => comparer.GetHashCode(q.ToPocoNode());
+
+            var hashes = Enumerable.Range(0, 100).Select(i => hash(new(i, "mg"))).Distinct().Count();
+            hashes.Should().Be(100);
+            hash(new(1, "kg")).Should().NotBe(hash(new(1, "m")));
+
+            // Equal quantities still hash alike, also between a FHIR Quantity and a quantity literal
+            hash(new(4m, "g")).Should().Be(hash(new(4.000m, "g")));
+            hash(new(1m, "g")).Should().Be(hash(new(1.000000001m, "g")));
+            fhirHash(new Quantity(4m, "g")).Should().Be(hash(new(4m, "g")));
+
+            // .NET's own hash for the System type follows the same rule
+            new Hl7.Fhir.ElementModel.Types.Quantity(1m, "g").GetHashCode()
+                .Should().Be(new Hl7.Fhir.ElementModel.Types.Quantity(1.000000001m, "g").GetHashCode());
+            Hl7.Fhir.ElementModel.Types.Quantity.ForCalendarDuration(1, "week").GetHashCode()
+                .Should().Be(new Hl7.Fhir.ElementModel.Types.Quantity(1, "wk").GetHashCode());
+
+            // FHIR Quantities with unit text only, or no unit, take other paths in the conversion
+            fhirHash(new Quantity { Value = 1m, Unit = "year" }).Should().Be(hash(Hl7.Fhir.ElementModel.Types.Quantity.ForCalendarDuration(1, "year")));
+            fhirHash(new Quantity { Value = 2m, Unit = "mg" }).Should().Be(fhirHash(new Quantity { Value = 2.0m, Unit = "mg" }));
+            fhirHash(new Quantity { Value = 3m }).Should().Be(hash(new(3m)));
+        }
+
+        // #3760: a single malformed quantity (a value that is not a decimal, e.g. leniently parsed from "12.5")
+        // must not make the hash throw; only comparing it with another comparable quantity may.
+        [TestMethod]
+        public void QuantityHashOfMalformedValueDoesNotThrow()
+        {
+            var provider = ModelInspector.Base;
+            var malformed = ElementNode.Root(provider, "Quantity");
+            malformed.Add(provider, "value", "12.5", "decimal");
+
+            var comparer = Hl7.FhirPath.Functions.EqualityOperators.TypedElementEqualityComparer;
+            Action act = () => comparer.GetHashCode(malformed);
+            act.Should().NotThrow();
+            new ITypedElement[] { malformed }.Distinct(comparer).Should().HaveCount(1);
+        }
+
+        // #3760: the same holds when code, unit or system is malformed (e.g. a number after a lenient parse)
+        [TestMethod]
+        [DataRow("code")]
+        [DataRow("unit")]
+        [DataRow("system")]
+        [DataRow("poco code")]
+        public void QuantityHashOfMalformedCodeUnitOrSystemDoesNotThrow(string malformedField)
+        {
+            var provider = ModelInspector.Base;
+            ITypedElement quantity(params (string name, object value, string type)[] children)
+            {
+                var node = ElementNode.Root(provider, "Quantity");
+                node.Add(provider, "value", 1m, "decimal");
+                foreach (var (name, value, type) in children)
+                    node.Add(provider, name, value, type);
+                return node;
+            }
+
+            var comparer = Hl7.FhirPath.Functions.EqualityOperators.TypedElementEqualityComparer;
+            ITypedElement valid = new Quantity(1m, "mg").ToPocoNode();
+            var malformed = malformedField switch
+            {
+                "code" => quantity(("code", 5, "code")),
+                "unit" => quantity(("unit", 5, "string")),
+                "system" => quantity(("unit", "mg", "string"), ("system", 5, "uri")),
+                _ => new Quantity { Value = 1m, CodeElement = new Code { JsonValue = 5 } }.ToPocoNode(),
+            };
+
+            Action act = () => comparer.GetHashCode(malformed);
+            act.Should().NotThrow();
+            new[] { malformed }.Distinct(comparer).Should().HaveCount(1);
+            new[] { malformed, valid }.Distinct(comparer).Should().HaveCount(2);
         }
 
         /// <summary>
