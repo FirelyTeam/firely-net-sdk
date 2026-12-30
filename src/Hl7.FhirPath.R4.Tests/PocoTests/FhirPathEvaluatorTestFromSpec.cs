@@ -266,10 +266,6 @@ namespace Hl7.FhirPath.R4.Tests
             // Quantity multiplication and division (2.0 'cm' * 2.0 'm', 4.0 'g' / 2.0 'm')
             "testQuantity9", "testQuantity10", "testQuantity11",
 
-            // Comparing a quantity with a unit to one without a unit should give empty (=) / false (~)
-            "testQuantityUnitVsNoUnitEqual", "testQuantityNoUnitVsUnitEqual", "testQuantityUnitVsNoUnitEquivalent",
-            "testQuantityNoUnitVsUnitEquivalent",
-
             // Time literals with a timezone (@T14:34:28Z) should be an execution error, not a syntax error
             "testLiteralTimeUTC", "testLiteralTimeTimezoneOffset",
 
@@ -278,9 +274,6 @@ namespace Hl7.FhirPath.R4.Tests
 
             // repeat() with a literal argument should not repeat the same item
             "testRepeat5",
-
-            // Negative indexer (Patient.name[-1]) should give an empty result
-            "testIndexer3",
 
             // all() returns empty instead of false when a criterion is empty (e.g. comparing dateTimes of different
             // precision)

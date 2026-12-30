@@ -13,9 +13,13 @@
 		<Content Include="TestData\fp-test-patient-errors-expected-*.txt">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</Content>
-		<Content Include="Serialization/snapshots/*.txt">
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</Content>
+	</ItemGroup>
+
+	<!-- Verify (33.9+) takes snapshot files out of Content and clears their copy metadata,
+	     so the snapshots are copied as None items instead. CI runs the tests from the publish
+	     directory (see CI_BUILD in VerifierHelper), so they must reach the output. -->
+	<ItemGroup>
+		<None Update="Serialization/snapshots/*.txt" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 
 	<ItemGroup>		
