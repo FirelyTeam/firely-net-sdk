@@ -27,6 +27,9 @@
   requires. Before, the result wrapped around (e.g. `2147483647 + 1` gave `-2147483648`), and the minimum value `div -1` threw.
   `mod` with `-1` now returns `0` instead of throwing for the minimum value.
   See issue [#3785](https://github.com/FirelyTeam/firely-net-sdk/issues/3785).
+- Decimal `+`, `-`, `*`, `/` and `power()` now return empty when the result is outside the range of a .NET decimal, as the
+  FHIRPath spec requires. Before, they threw an `InvalidOperationException`. Note that `Predicate()` treats an empty result
+  as true. See issue [#3803](https://github.com/FirelyTeam/firely-net-sdk/issues/3803).
 - `abs()` on an Integer or Long now returns an Integer or Long instead of a Decimal. `abs()` of the minimum
   Integer or Long value returns empty. See issue [#3786](https://github.com/FirelyTeam/firely-net-sdk/issues/3786).
 - The `in` and `contains` operators now return empty instead of `false` when the item to look for is empty,
@@ -35,6 +38,18 @@
   `patient.Predicate("gender in ('male' | 'female')")` now returns true where it returned false.
   `IsBoolean(expr, false)` now returns false where it returned true; `IsTrue` is unchanged.
   See issue [#3741](https://github.com/FirelyTeam/firely-net-sdk/issues/3741).
+- Operators and functions that return empty for an empty operand now only treat a primitive without a value
+  (e.g. one with only extensions) as empty when it is the single item. A collection of more items is no longer
+  treated as empty because its first item has no value. This affects every function and operator that
+  propagates empty, not only `=`. With a value-less given name followed by `'a'`, these returned empty before:
+  - `Patient.name.given = 'a'` now returns `false`. `Predicate()` treats an empty result as true, so
+    `patient.Predicate("Patient.name.given = 'a'")` now returns false where it returned true.
+  - Expressions that need a single item now throw, such as `given > 'a'`, `given.upper()`, `given.length()`,
+    `given.toString()`, `given.startsWith('a')`, `given is string`, `given.single()` and `given.not()`.
+    `given.join(',')` now throws "Join function can only be performed on string collections".
+  - `first()`, `last()`, `tail()`, `skip()`, `take()`, `[i]`, `ofType()`, `extension()` and `children()` now
+    return items.
+  See issue [#3743](https://github.com/FirelyTeam/firely-net-sdk/issues/3743).
 - `distinct()`, `isDistinct()`, `union`/`|`, `intersect()` and `repeat()` now treat Integer, Long and Decimal
   values that `=` calls equal as one item, such as `-1` and `-1.0`, or `1.0` and `1.000000001`. A primitive with
   extensions or an id is now one item with the same value without them. The first of the equal items is kept,

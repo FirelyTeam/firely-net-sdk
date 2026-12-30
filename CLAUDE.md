@@ -1,7 +1,7 @@
 # Firely .NET SDK notes
 
-- If API compatibility checks fail, regenerate `/home/runner/work/firely-net-sdk/firely-net-sdk/src/Hl7.Fhir.Base/CompatibilitySuppressions.xml` with:
-  `dotnet pack /home/runner/work/firely-net-sdk/firely-net-sdk/src/Hl7.Fhir.Base/Hl7.Fhir.Base.csproj -c Release /p:ApiCompatGenerateSuppressionFile=true`
+- If API compatibility checks fail, regenerate `src/Hl7.Fhir.Base/CompatibilitySuppressions.xml` with this command, run from the repository root:
+  `dotnet pack src/Hl7.Fhir.Base/Hl7.Fhir.Base.csproj -c Release /p:ApiCompatGenerateSuppressionFile=true`
 
 ## Generated code must not be edited by hand
 
@@ -18,3 +18,21 @@ The engine is in `src/Hl7.Fhir.Base/FhirPath`; its operators and most functions 
 - **Evaluate operator tests against a real focus.** With a null or empty focus, most operators return empty whatever their operands are, so even `1 + 1` is empty, and a test can pass or fail for the wrong reason. The `scalar(string)` helper in `BasicFunctionTests.cs` passes a null focus; use the overload that takes a `PocoNode`.
 - **Test operands as FHIR elements, not only as literals.** A FHIR element, such as a `Quantity` in `Observation.value`, needs an implicit cast that a literal does not, so overload resolution can pick a different overload. An expression that works with a literal can throw a cast error with an element.
 - **State in `release-notes.md` what a behavior change breaks for callers.** `Predicate()` treats empty as true and `IsTrue()` treats it as false, so an expression that now returns empty instead of `false` or an exception can make a `Predicate()` check pass.
+
+## A primitive may be read by several threads at once
+
+- Several threads may read the same POCO instance at the same time. A primitive that parses its value on first read and keeps the result, such as `FhirDateTime`, `Date`, `Time`, `Instant`, `Code<T>`, `Integer64` and `Base64Binary`, must give every reader the right value, the first readers included.
+- What every such primitive guarantees: a reader never sees a half-written value, and never loses a value that another reader has stored. Parse into a local first, and never `lock (this)`.
+- Follow the pattern of the existing type that matches, and keep its comments, which say why each part is needed:
+  - **A reference to an object that does not change** (`FhirDateTime`, `Date`, `Time`, `Instant`): one `volatile` field, written once with the finished object.
+  - **A value type** (`Integer64`, `Code<T>`): the value in a plain field and a `volatile bool` flag beside it. Write the value before the flag, and read the flag before the value. A `long` or a nullable struct cannot be a `volatile` field.
+  - **Data that moves between two fields** (`Base64Binary`, which moves between the decoded bytes and the literal to save memory): a private lock object for the move. Do not remove that move, and do not add a read without the lock unless the comments there allow it.
+- `ConcurrentPrimitiveReadTests` in `src/Hl7.Fhir.Support.Poco.Tests` reads one instance from many threads. Add the type to it when you give a primitive a cached value.
+
+## Release notes
+
+- Every pull request that changes what a user of the SDK sees adds an entry to `release-notes.md`, under the bold heading of its area (add the heading when it is missing). Say what changed and what a caller notices, and end with a link to the issue.
+
+## Benchmarks
+
+- A change made for speed or memory comes with a BenchmarkDotNet benchmark in `src/Benchmarks`. Put its figures for the base branch and for the change in the pull request description.
