@@ -15,6 +15,13 @@
   See issue [#3761](https://github.com/FirelyTeam/firely-net-sdk/issues/3761).
 
 **FHIRPath**
+- New FHIRPath 3.0 functions that read one part of a date, datetime or time: `yearOf()`, `monthOf()`, `dayOf()`,
+  `hourOf()`, `minuteOf()`, `secondOf()`, `millisecondOf()`, `timezoneOffsetOf()` (hours as a Decimal, e.g. `5.5`
+  for `+05:30`), `dateOf()` and `timeOf()`. They return empty when the value does not have that part
+  (`@2014.monthOf()`, `hourOf()` on a Date, a datetime without an offset for `timezoneOffsetOf()`) or is not a
+  date or time, and raise an error on more than one item. An application that added a function with one of these
+  names to the default symbol table now has two candidates for it.
+  See issue [#3815](https://github.com/FirelyTeam/firely-net-sdk/issues/3815).
 - FHIRPath now parses long literals such as `1L`. A `ConstantExpression` with a `long` value, such as
   `new ConstantExpression(5L)`, now prints as `5L` instead of `5` in `EchoVisitor` and `CanonicalVisitor`.
   See issue [#3748](https://github.com/FirelyTeam/firely-net-sdk/issues/3748).

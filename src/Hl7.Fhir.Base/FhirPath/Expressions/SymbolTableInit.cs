@@ -199,6 +199,19 @@ public static class SymbolTableInit
         t.Add("sqrt", (decimal f) => f.Sqrt(), doNullProp: true);
         t.Add("truncate", (decimal f) => Math.Truncate((double)f), doNullProp: true);
 
+        // Date/time component functions (FHIRPath 3.0). They accept an item of any type, like the conversion
+        // functions: a value of another type, or a component below the value's precision, gives empty.
+        t.Add("yearOf", (PocoNode f) => toSystemValue(f).YearOf(), doNullProp: true);
+        t.Add("monthOf", (PocoNode f) => toSystemValue(f).MonthOf(), doNullProp: true);
+        t.Add("dayOf", (PocoNode f) => toSystemValue(f).DayOf(), doNullProp: true);
+        t.Add("hourOf", (PocoNode f) => toSystemValue(f).HourOf(), doNullProp: true);
+        t.Add("minuteOf", (PocoNode f) => toSystemValue(f).MinuteOf(), doNullProp: true);
+        t.Add("secondOf", (PocoNode f) => toSystemValue(f).SecondOf(), doNullProp: true);
+        t.Add("millisecondOf", (PocoNode f) => toSystemValue(f).MillisecondOf(), doNullProp: true);
+        t.Add("timezoneOffsetOf", (PocoNode f) => toSystemValue(f).TimezoneOffsetOf(), doNullProp: true);
+        t.Add("dateOf", (PocoNode f) => toSystemValue(f).DateOf(), doNullProp: true);
+        t.Add("timeOf", (PocoNode f) => toSystemValue(f).TimeOf(), doNullProp: true);
+
         // The next two functions existed pre-normative, so we have kept them.
         t.Add("is", (PocoNode f, string name) => f.Is(name), doNullProp: true);
         t.Add("as", (IEnumerable<PocoNode> f, string name) => f.FilterType(name), doNullProp: true);
