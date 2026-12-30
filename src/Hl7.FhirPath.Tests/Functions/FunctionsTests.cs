@@ -351,10 +351,22 @@ namespace HL7.FhirPath.Tests
                     ("'1055 RW'.matches('^[1-9][0-9]{3} ?(?!SA|SD|SS)[A-Z]{2}$')", true, false),
                     ("'1055 SS'.matches('^[1-9][0-9]{3} ?(?!SA|SD|SS)[A-Z]{2}$')", false, false),
                     ("'1055RW'.matches('^[1-9][0-9]{3} ?(?!SA|SD|SS)[A-Z]{2}$')", true, false),
+                    // PCRE-style escape \_ (as used by the R5 core constraint exp-2), which .NET does not accept as-is
+                    (@"'my_total'.matches('[A-Za-z][A-Za-z0-9\\_]{0,63}')", true, false),
+                    (@"'total'.matches('^[A-Za-z][A-Za-z0-9\\_]{0,63}$')", true, false),
+                    (@"'my-total'.matches('^[A-Za-z][A-Za-z0-9\\_]{0,63}$')", false, false),
+                    (@"'1bad'.matches('^[A-Za-z][A-Za-z0-9\\_]{0,63}$')", false, false),
+                    // matches() finds the pattern anywhere in the string, so the unanchored exp-2 pattern accepts '1bad'
+                    (@"'1bad'.matches('[A-Za-z][A-Za-z0-9\\_]{0,63}')", true, false),
+                    // an escaped backslash followed by an underscore stays a literal backslash and underscore
+                    (@"'a\\_'.matches('^a\\\\_$')", true, false),
+                    (@"'a_'.matches('^a\\\\_$')", false, false),
+                    (@"'a1_'.matches('^\\w\\d\\_$')", true, false),
 
                     // function replaceMatches(regex : String, substitution: String) : String
                     ("{}.replaceMatches({}, {}).empty()", true, false),
                     (@"'11/30/1972'.replaceMatches('\\b(?<month>\\d{1,2})/(?<day>\\d{1,2})/(?<year>\\d{2,4})\\b','${day}-${month}-${year}') = '30-11-1972'", true, false),
+                    (@"'a_b_c'.replaceMatches('\\_', '-') = 'a-b-c'", true, false),
 
                     // function length() : Integer
                     ("{}.length().empty()", true, false),
@@ -371,10 +383,17 @@ namespace HL7.FhirPath.Tests
         public static IEnumerable<object[]> MathFunctionTestcases() =>
             new (string expression, bool expected, bool invalid)[]
                 {
-                    // function abs() : Integer | Decimal | Quantity
+                    // function abs() : Integer | Long | Decimal | Quantity
                     ("{}.abs().empty()", true, false),
                     ("(-5).abs() = 5", true, false),
+                    ("(-5).abs() is Integer", true, false),
+                    ("(-2147483647).abs() = 2147483647", true, false),
+                    ("(-5L).abs() = 5L", true, false),
+                    ("(-5L).abs() is Long", true, false),
+                    ("(-2147483647 - 1).abs().empty()", true, false),
+                    ("(-9223372036854775807L - 1L).abs().empty()", true, false),
                     ("(-5.5).abs() = 5.5", true, false),
+                    ("(-5.5).abs() is Decimal", true, false),
                     ("(5.5 'mg').abs() = (5.5 'mg')", true, false),
                     ("(-5.5 'mg').abs() = (5.5 'mg')", true, false),
 
@@ -425,6 +444,9 @@ namespace HL7.FhirPath.Tests
                     ("2.power(3) = 8", true, false),
                     ("2.5.power(2) = 6.25", true, false),
                     ("(-1).power(0.5).empty()", true, false),
+                    ("2.power(1024).empty()", true, false), // result is infinite
+                    ("0.power(-1).empty()", true, false), // result is infinite
+                    ("79228162514264337593543950335.0.power(2).empty()", true, false), // result too large for a decimal
                     ("(1 | 2).power(2)", true, true), // should throw an eror
                     ("'a'.power(2)", true, true), // should throw an error
 

@@ -176,9 +176,9 @@ namespace Hl7.FhirPath.Sprache
         public static readonly Parser<char> Upper = Char(char.IsUpper, "uppercase letter");
 
         /// <summary>
-        /// Parse a numeric character.
+        /// Parse a numeric character. Only ASCII digits 0-9 are accepted, as required by the FHIRPath grammar.
         /// </summary>
-        public static readonly Parser<char> Numeric = Char(char.IsNumber, "numeric character");
+        public static readonly Parser<char> Numeric = Char(c => c >= '0' && c <= '9', "numeric character");
 
         /// <summary>
         /// Parse a string of characters.

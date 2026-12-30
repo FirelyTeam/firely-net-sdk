@@ -199,6 +199,143 @@ namespace Hl7.Fhir.Tests.Model
         }
 
         [TestMethod]
+        public void BetweenKeepsThePrecisionOfEachSide()
+        {
+            var end = P.DateTime.Parse("2024-12-31T23:59:59.999Z").GetRange(TimeZoneInfo.Utc);
+            var byYear = P.DateTimeRange.Between(P.Date.Parse("2024").GetRange(TimeZoneInfo.Utc), end);
+            var byDay = P.DateTimeRange.Between(P.Date.Parse("2024-01-01").GetRange(TimeZoneInfo.Utc), end);
+
+            byYear.StartPrecision.Should().Be(P.DateTimePrecision.Year);
+            byYear.EndPrecision.Should().Be(P.DateTimePrecision.Fraction);
+            byYear.Precision.Should().Be(P.DateTimePrecision.Year);
+
+            byDay.StartPrecision.Should().Be(P.DateTimePrecision.Day);
+            byDay.EndPrecision.Should().Be(P.DateTimePrecision.Fraction);
+            byDay.Precision.Should().Be(P.DateTimePrecision.Day);
+        }
+
+        [TestMethod]
+        public void BetweenLeavesThePrecisionOfAMissingSideNull()
+        {
+            var input = P.DateTimeRange.Between(
+                P.Date.Parse("2024").GetRange(TimeZoneInfo.Utc),
+                P.DateTime.Parse("2024-12-31T23:59:59.999Z").GetRange(TimeZoneInfo.Utc));
+
+            var openEnd = P.DateTimeRange.Between(input, null);
+            openEnd.StartPrecision.Should().Be(P.DateTimePrecision.Year);
+            openEnd.EndPrecision.Should().BeNull();
+            openEnd.Precision.Should().Be(P.DateTimePrecision.Year);
+
+            var openStart = P.DateTimeRange.Between(null, input);
+            openStart.StartPrecision.Should().BeNull();
+            openStart.EndPrecision.Should().Be(P.DateTimePrecision.Fraction);
+            openStart.Precision.Should().Be(P.DateTimePrecision.Fraction);
+        }
+
+        [TestMethod]
+        public void TryBetweenKeepsThePrecisionOfEachSide()
+        {
+            var start = P.Date.Parse("2024-01-01").GetRange(TimeZoneInfo.Utc);
+            var end = P.DateTime.Parse("2024-12-31T23:59:59.999Z").GetRange(TimeZoneInfo.Utc);
+
+            P.DateTimeRange.TryBetween(start, end, out var range).Should().BeTrue();
+            range!.StartPrecision.Should().Be(P.DateTimePrecision.Day);
+            range.EndPrecision.Should().Be(P.DateTimePrecision.Fraction);
+            range.Precision.Should().Be(P.DateTimePrecision.Day);
+
+            P.DateTimeRange.TryBetween(null, end, out range).Should().BeTrue();
+            range!.StartPrecision.Should().BeNull();
+            range.EndPrecision.Should().Be(P.DateTimePrecision.Fraction);
+            range.Precision.Should().Be(P.DateTimePrecision.Fraction);
+        }
+
+        [TestMethod]
+        public void BetweenWithoutAValueOnEitherSideHasNoSidePrecision()
+        {
+            var day = P.Date.Parse("2026-03-15").GetRange(TimeZoneInfo.Utc);
+            var openStart = P.DateTimeRange.Between(null, day);
+
+            // The start argument is given, but has no precision on the side that is used.
+            var reopened = P.DateTimeRange.Between(openStart, P.DateTime.Parse("2026-03-15T10:00:00Z").GetRange(TimeZoneInfo.Utc));
+            reopened.StartPrecision.Should().BeNull();
+            reopened.EndPrecision.Should().Be(P.DateTimePrecision.Second);
+            reopened.Precision.Should().Be(P.DateTimePrecision.Second);
+
+            // Neither side has a precision; Precision is then that of the argument.
+            var everything = P.DateTimeRange.Between(openStart, null);
+            everything.StartPrecision.Should().BeNull();
+            everything.EndPrecision.Should().BeNull();
+            everything.Precision.Should().Be(P.DateTimePrecision.Day);
+        }
+
+        [TestMethod]
+        public void ConstructorGivesItsPrecisionToEachBoundThatIsGiven()
+        {
+            var bounded = new P.DateTimeRange(P.DateTimePrecision.Day, utc(2026, 1, 1), utc(2026, 1, 2));
+            bounded.StartPrecision.Should().Be(P.DateTimePrecision.Day);
+            bounded.EndPrecision.Should().Be(P.DateTimePrecision.Day);
+
+            var fromStart = new P.DateTimeRange(P.DateTimePrecision.Fraction, utc(2026, 1, 1), null);
+            fromStart.StartPrecision.Should().Be(P.DateTimePrecision.Fraction);
+            fromStart.EndPrecision.Should().BeNull();
+            fromStart.Precision.Should().Be(P.DateTimePrecision.Fraction);
+
+            var untilEnd = new P.DateTimeRange(P.DateTimePrecision.Fraction, null, utc(2026, 1, 2));
+            untilEnd.StartPrecision.Should().BeNull();
+            untilEnd.EndPrecision.Should().Be(P.DateTimePrecision.Fraction);
+            untilEnd.Precision.Should().Be(P.DateTimePrecision.Fraction);
+
+            var everything = new P.DateTimeRange(P.DateTimePrecision.Year, null, null);
+            everything.StartPrecision.Should().BeNull();
+            everything.EndPrecision.Should().BeNull();
+            everything.Precision.Should().Be(P.DateTimePrecision.Year);
+        }
+
+        [TestMethod]
+        public void RangeOfASingleValueHasItsPrecisionOnBothSides()
+        {
+            var month = P.Date.Parse("2026-03").GetRange(TimeZoneInfo.Utc);
+            month.StartPrecision.Should().Be(P.DateTimePrecision.Month);
+            month.EndPrecision.Should().Be(P.DateTimePrecision.Month);
+            month.Precision.Should().Be(P.DateTimePrecision.Month);
+
+            var minute = P.DateTime.Parse("2026-03-15T10:00").GetRange(TimeSpan.FromHours(2));
+            minute.StartPrecision.Should().Be(P.DateTimePrecision.Minute);
+            minute.EndPrecision.Should().Be(P.DateTimePrecision.Minute);
+            minute.Precision.Should().Be(P.DateTimePrecision.Minute);
+
+            P.DateTime.Parse("2026-03-15T10:00:00.000Z").TryGetRange(out var fraction).Should().BeTrue();
+            fraction!.StartPrecision.Should().Be(P.DateTimePrecision.Fraction);
+            fraction.EndPrecision.Should().Be(P.DateTimePrecision.Fraction);
+            fraction.Precision.Should().Be(P.DateTimePrecision.Fraction);
+        }
+
+        [TestMethod]
+        public void BoundBeyondTheCalendarKeepsItsPrecision()
+        {
+            var lastDay = P.Date.Parse("9999-12-31").GetRange(TimeZoneInfo.Utc);
+            lastDay.End.Should().BeNull();
+            lastDay.EndPrecision.Should().Be(P.DateTimePrecision.Day);
+            lastDay.StartPrecision.Should().Be(P.DateTimePrecision.Day);
+
+            var firstDay = P.Date.Parse("0001-01-01").GetRange(TimeSpan.FromHours(1));
+            firstDay.Start.Should().BeNull();
+            firstDay.StartPrecision.Should().Be(P.DateTimePrecision.Day);
+            firstDay.EndPrecision.Should().Be(P.DateTimePrecision.Day);
+        }
+
+        [TestMethod]
+        public void PeriodKeepsThePrecisionOfEachBound()
+        {
+            var period = new Period { Start = "2024-01-01", End = "2024-12-31T23:59:59.999Z" };
+
+            period.TryGetRange(TimeZoneInfo.Utc, out var range).Should().BeTrue();
+            range!.StartPrecision.Should().Be(P.DateTimePrecision.Day);
+            range.EndPrecision.Should().Be(P.DateTimePrecision.Fraction);
+            range.Precision.Should().Be(P.DateTimePrecision.Day);
+        }
+
+        [TestMethod]
         public void BetweenHandlesOpenSides()
         {
             var day = P.Date.Parse("2026-03-15").GetRange(TimeZoneInfo.Utc);
