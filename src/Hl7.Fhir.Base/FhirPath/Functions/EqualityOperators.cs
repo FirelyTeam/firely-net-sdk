@@ -331,12 +331,15 @@ namespace Hl7.FhirPath.Functions
                 // Quantities that are equal under FHIRPath rules can differ structurally (e.g. a FHIR Quantity
                 // and a quantity literal, or a different number of trailing zeros), so they cannot be hashed on
                 // their children. Hash them on the System quantity that Equals() compares instead. Quantities
-                // that cannot be converted (no value, or a comparator) keep the structural hash.
+                // that cannot be converted (no value, a comparator, or a malformed field) keep the structural hash.
                 if (element.Value is P.Quantity quantity)
                     return quantity.GetHashCode();
 
                 if (element.InstanceType == "Quantity" && element.Value is null && isComparableQuantity(element))
-                    return quantityForComparison(element, equivalence: false)?.GetHashCode() ?? 0;
+                {
+                    try { return quantityForComparison(element, equivalence: false)?.GetHashCode() ?? 0; }
+                    catch (Hl7.Fhir.Utility.CodedException) { /* malformed code, unit or system: use the structural hash below */ }
+                }
 
                 var result = element.Value != null ? element.Value.GetHashCode() : 0;
 
