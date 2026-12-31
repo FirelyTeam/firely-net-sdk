@@ -661,6 +661,40 @@ namespace HL7.FhirPath.Tests
             new ITypedElement[] { malformed }.Distinct(comparer).Should().HaveCount(1);
         }
 
+        // #3760: the same holds when code, unit or system is malformed (e.g. a number after a lenient parse)
+        [TestMethod]
+        [DataRow("code")]
+        [DataRow("unit")]
+        [DataRow("system")]
+        [DataRow("poco code")]
+        public void QuantityHashOfMalformedCodeUnitOrSystemDoesNotThrow(string malformedField)
+        {
+            var provider = ModelInspector.Base;
+            ITypedElement quantity(params (string name, object value, string type)[] children)
+            {
+                var node = ElementNode.Root(provider, "Quantity");
+                node.Add(provider, "value", 1m, "decimal");
+                foreach (var (name, value, type) in children)
+                    node.Add(provider, name, value, type);
+                return node;
+            }
+
+            var comparer = Hl7.FhirPath.Functions.EqualityOperators.TypedElementEqualityComparer;
+            ITypedElement valid = new Quantity(1m, "mg").ToPocoNode();
+            var malformed = malformedField switch
+            {
+                "code" => quantity(("code", 5, "code")),
+                "unit" => quantity(("unit", 5, "string")),
+                "system" => quantity(("unit", "mg", "string"), ("system", 5, "uri")),
+                _ => new Quantity { Value = 1m, CodeElement = new Code { JsonValue = 5 } }.ToPocoNode(),
+            };
+
+            Action act = () => comparer.GetHashCode(malformed);
+            act.Should().NotThrow();
+            new[] { malformed }.Distinct(comparer).Should().HaveCount(1);
+            new[] { malformed, valid }.Distinct(comparer).Should().HaveCount(2);
+        }
+
         // #3757: = and the ordering operators compare all digits; only ~ rounds, to the least precise operand.
         [TestMethod]
         [DataRow("0.000000001 = 0.000000004", false)]

@@ -64,7 +64,8 @@
 - `distinct()`, `isDistinct()`, `union`/`|` and `intersect()` no longer compare every quantity with every other
   one: quantities are now hashed on the unit and value that `=` compares, instead of one shared hash.
   `distinct()` over 10,000 FHIR Quantities goes from about 9.9 s to about 4 ms. `Quantity.GetHashCode()` now
-  follows the same rule. Results are unchanged. See issue [#3760](https://github.com/FirelyTeam/firely-net-sdk/issues/3760).
+  follows the same rule. Results are unchanged, except that a malformed quantity next to a valid one used to throw
+  in `distinct()` and now gives 2 items. See issue [#3760](https://github.com/FirelyTeam/firely-net-sdk/issues/3760).
 - Decimals and quantities are now compared at full precision by `=`, `!=`, `<`, `<=`, `>` and `>=`, instead of rounded
   to 8 decimal places: `0.000000001 = 0.000000004` is now false. A calculated value that differs from the expected one
   only after the 8th decimal is no longer equal, so `1.0 / 3 * 3 = 1` and `3.0.sqrt().power(2) = 3` are now false; use
