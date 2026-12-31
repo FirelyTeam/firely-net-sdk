@@ -435,6 +435,28 @@ namespace Hl7.Fhir.FhirPath.R4.Tests
             Assert.AreEqual("", emptyPat.Scalar("name & gender"));
         }
 
+        // Verifies https://github.com/FirelyTeam/firely-net-sdk/issues/3739
+        [TestMethod]
+        public void PrimitivesWithAndWithoutExtensionAreDistinctAsOne()
+        {
+            var extended = new FhirString("a");
+            extended.AddExtension("http://example.org/ext", new FhirString("test"));
+
+            var patient = new Patient();
+            patient.Name.Add(new HumanName { GivenElement = [new FhirString("a"), extended, new FhirString("b")] });
+
+            Assert.AreEqual(2, patient.Scalar("Patient.name.given.distinct().count()"));
+            Assert.AreEqual(false, patient.Scalar("Patient.name.given.isDistinct()"));
+            Assert.AreEqual(2, patient.Scalar("(Patient.name.given | Patient.name.given).count()"));
+
+            // Only an id, no extension
+            var withId = new FhirString("a") { ElementId = "g1" };
+            var idPatient = new Patient();
+            idPatient.Name.Add(new HumanName { GivenElement = [new FhirString("a"), withId] });
+            Assert.AreEqual(1, idPatient.Scalar("Patient.name.given.distinct().count()"));
+            Assert.AreEqual(1, idPatient.Scalar("Patient.name.given.intersect(Patient.name.given).count()"));
+        }
+
         // Verifies https://github.com/FirelyTeam/firely-net-sdk/issues/3743
         [TestMethod]
         public void EmptyPropagationOnlyForASingleValuelessPrimitive()

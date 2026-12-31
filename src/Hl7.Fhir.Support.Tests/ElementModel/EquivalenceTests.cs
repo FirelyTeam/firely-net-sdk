@@ -80,7 +80,7 @@ namespace Hl7.Fhir.ElementModel.Tests
                 (4m, 4.1m, false),
                 (5m, 4m, false),
                 (4m, null, null),
-                (1.2m/1.8m, 0.66666667m, true),
+                (1.2m/1.8m, 0.66666667m, false),     // all digits are compared (#3757)
                 (1.2m/1.8m, 0.6666667m, false),
 
                 ("left", "left", true),
@@ -295,7 +295,7 @@ namespace Hl7.Fhir.ElementModel.Tests
                 (401m, 4E2m, 1),
                 (4m, 4.1m, -1),
                 (5m, 4m, 1),
-                (3.141592651m,3.14159265m,0),
+                (3.141592651m,3.14159265m,1),
                 (3.141592651m,3.14159264m,1),
 
                 (4m, null, null),

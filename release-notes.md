@@ -50,10 +50,26 @@
   - `first()`, `last()`, `tail()`, `skip()`, `take()`, `[i]`, `ofType()`, `extension()` and `children()` now
     return items.
   See issue [#3743](https://github.com/FirelyTeam/firely-net-sdk/issues/3743).
+- `distinct()`, `isDistinct()`, `union`/`|`, `intersect()` and `repeat()` now treat Integer, Long and Decimal
+  values that `=` calls equal as one item, such as `-1` and `-1.0`. A primitive with
+  extensions or an id is now one item with the same value without them. The first of the equal items is kept,
+  so `distinct()` can now drop a later copy that carries an extension or an id.
+  See issue [#3739](https://github.com/FirelyTeam/firely-net-sdk/issues/3739).
 - `div` now returns a Decimal instead of a Long when either operand is a Decimal, as the FHIRPath specification
   requires, such as `5.5 div 0.7` giving `7` as a Decimal. The result can no longer be used where an Integer is
   required (indexer, `skip`, `take`, `round` precision), so `(1|2|3)[3.0 div 2]`, `take(5.0 div 2)`,
   `skip(5.0 div 2)` and `round(5.0 div 2)` now throw, and `toInteger()`/`toLong()` on it return empty.
   It returns empty instead of throwing when the quotient is outside the decimal range.
   See issue [#3796](https://github.com/FirelyTeam/firely-net-sdk/issues/3796).
-
+- `distinct()`, `isDistinct()`, `union`/`|` and `intersect()` no longer compare every quantity with every other
+  one: quantities are now hashed on the unit and value that `=` compares, instead of one shared hash.
+  `distinct()` over 10,000 FHIR Quantities goes from about 9.9 s to about 4 ms. `Quantity.GetHashCode()` now
+  follows the same rule. Results are unchanged, except that a malformed quantity next to a valid one used to throw
+  in `distinct()` and now gives 2 items. See issue [#3760](https://github.com/FirelyTeam/firely-net-sdk/issues/3760).
+- Decimals and quantities are now compared at full precision by `=`, `!=`, `<`, `<=`, `>` and `>=`, instead of rounded
+  to 8 decimal places: `0.000000001 = 0.000000004` is now false. A calculated value that differs from the expected one
+  only after the 8th decimal is no longer equal, so `1.0 / 3 * 3 = 1` and `3.0.sqrt().power(2) = 3` are now false; use
+  `~` or `round()` for these. `~` and `!~` on two quantities with the same (or an equivalent) unit now round the
+  values to the least precise one, as it does for decimals, so `1 'g' ~ 1.01 'g'` is now true. The `Decimal` and
+  `Quantity` types in `Hl7.Fhir.ElementModel.Types` follow the same rules. See issue
+  [#3757](https://github.com/FirelyTeam/firely-net-sdk/issues/3757).
