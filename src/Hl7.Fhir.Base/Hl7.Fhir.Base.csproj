@@ -12,16 +12,20 @@
 	</PropertyGroup>
 
 	<ItemGroup Condition=" '$(TargetFramework)' == 'netstandard2.1'">
-		<PackageReference Include="System.Buffers" />
+        <!-- error NU1510: Warning As Error: PackageReference System.Buffers will not be pruned. Consider removing this package from your dependencies, as it is likely unnecessary. -->
+		<!-- <PackageReference Include="System.Buffers" /> -->
+        
 		<PackageReference Include="System.Text.Json" />
+        <PackageReference Include="System.ComponentModel.Annotations" />
 	</ItemGroup>
 
 	<ItemGroup>
 		<PackageReference Include="Fhir.Metrics" />
 		<PackageReference Include="Microsoft.Extensions.Caching.Memory" />
 		<PackageReference Include="Newtonsoft.Json" />
-		<PackageReference Include="System.Reflection.Emit.Lightweight" />
-		<PackageReference Include="System.ComponentModel.Annotations" />
+        
+        <!-- error NU1510: Warning As Error: PackageReference System.Reflection.Emit.Lightweight will not be pruned. Consider removing this package from your dependencies, as it is likely unnecessary. -->
+		<!--<PackageReference Include="System.Reflection.Emit.Lightweight" />-->
 	</ItemGroup>
 
 	<ItemGroup>

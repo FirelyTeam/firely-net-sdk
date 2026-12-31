@@ -149,7 +149,8 @@ namespace Hl7.Fhir.Utility
 
             bool full = text.Length == prefix.Length;
 
-            return (prefix == null) || full || (wildcard && found);
+            //error CA2265: Comparing a span to 'null' might be redundant, the 'null' literal will be implicitly converted to a 'Span<T>.Empty'
+            return (prefix.IsEmpty) || full || (wildcard && found);
         }
 
         /// <summary>

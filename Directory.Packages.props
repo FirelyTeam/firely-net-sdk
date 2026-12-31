@@ -19,28 +19,22 @@
 
 	<!-- Main Dependencies (all frameworks) -->
 	<ItemGroup>
-		<PackageVersion Include="Fhir.Metrics" Version="1.3.1" />
-		<PackageVersion Include="Microsoft.SourceLink.GitHub" Version="10.0.300" />
+		<PackageVersion Include="Fhir.Metrics" Version="1.4.2" />
+		<PackageVersion Include="Microsoft.SourceLink.GitHub" Version="10.0.405" />
 		<PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
 		<PackageVersion Include="System.ComponentModel.Annotations" Version="5.0.0" />
-		<PackageVersion Include="System.Reflection.Emit.Lightweight" Version="4.7.0" />
+        
+        <!--error NU1510: Warning As Error: PackageReference System.Reflection.Emit.Lightweight will not be pruned. Consider removing this package from your dependencies, as it is likely unnecessary.-->
+		<!--<PackageVersion Include="System.Reflection.Emit.Lightweight" Version="4.7.0" />-->
 	</ItemGroup>
 
 
 	<!-- Keep netstandard(s) in sync with the lowest version of the LTS version. https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core -->
-	<ItemGroup Condition=" '$(TargetFramework)' == 'netstandard2.1' OR '$(TargetFramework)' == 'net8.0' ">
+	<ItemGroup Condition=" '$(TargetFramework)' == 'netstandard2.1' OR '$(TargetFramework)' == 'net10.0' ">
 		<!-- Keep Microsoft.Extensions.* packages in sync with the lowest LTS version -->
 		
 		<!-- https://www.nuget.org/packages/Microsoft.Extensions.Caching.Memory/#versions-body-tab -->
-		<PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="8.0.1" />
-	</ItemGroup>
-
-	<!-- Add a new Condition block for all other LTS versions. https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core  -->
-	<ItemGroup Condition=" '$(TargetFramework)' == 'net10.0' ">
-		<!-- Keep Microsoft.Extensions.* packages in sync with this Condition's LTS version -->
-
-		<!-- https://www.nuget.org/packages/Microsoft.Extensions.Caching.Memory/#versions-body-tab -->
-		<PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="10.0.9" />
+		<PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="10.0.16" />
 	</ItemGroup>
 	
 	<!-- Framework-Specific Dependencies for netstandard2.1 -->
@@ -49,7 +43,7 @@
 
 		<!-- Keep System.Text.Json package in sync with the lowest concrete LTS version when under "netstandard" definitions  -->
         <!-- https://www.nuget.org/packages/System.Text.Json/#versions-body-tab -->
-		<PackageVersion Include="System.Text.Json" Version="8.0.6" />
+		<PackageVersion Include="System.Text.Json" Version="10.0.16" />
 	</ItemGroup>
 
 	<!-- Benchmarking Packages -->
