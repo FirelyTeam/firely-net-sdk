@@ -28,7 +28,14 @@ namespace Hl7.Fhir.Support.Poco.Tests
 
             t(FhirDateTime.IsValidValue("2020"));
             f(FhirDateTime.IsValidValue("2020+01:00"));
-            t(FhirDateTime.IsValidValue("2020-01-01T14+01:00"));
+            t(FhirDateTime.IsValidValue("2020-01-01"));
+            f(FhirDateTime.IsValidValue("2020-01-01+01:00"));
+            f(FhirDateTime.IsValidValue("2020-02-31"));
+            t(FhirDateTime.IsValidValue("2020-01-01T14:00:00+01:00"));
+            t(FhirDateTime.IsValidValue("2020-01-01T14:00:00.123Z"));
+            f(FhirDateTime.IsValidValue("2020-01-01T14:00:00"));
+            f(FhirDateTime.IsValidValue("2020-01-01T14:00+01:00"));
+            f(FhirDateTime.IsValidValue("2020-01-01T14+01:00"));
             f(FhirDateTime.IsValidValue("2020-01-01T14"));
 
             // FhirDecimal's test are exactly covered by System's Decimal.TryParse
@@ -49,7 +56,59 @@ namespace Hl7.Fhir.Support.Poco.Tests
             // Integer64's test are exactly covered by System's Integer.TryParse
 
             t(Time.IsValidValue("12:03:04"));
+            t(Time.IsValidValue("12:03:04.5"));
             f(Time.IsValidValue("12:03:04-01:00"));
+            f(Time.IsValidValue("12:03"));
+            f(Time.IsValidValue("12"));
+
+            // IsValidValue is strict, but parsing and conversions still accept a time without seconds.
+            t(new FhirDateTime("2020-01-01T14:00+01:00").TryToSystemDateTime(out _));
+            t(new Time("12:03").TryToSystemTime(out _));
+        }
+
+        [TestMethod]
+        public void TestTrailingLineBreakIsRejected()
+        {
+            // "$" matches before a final "\n" in .NET, so these used to be accepted (see #3659)
+            t(Code.IsValidValue("abc"));
+            f(Code.IsValidValue("abc\n"));
+
+            t(Date.IsValidValue("2024-01-01"));
+            f(Date.IsValidValue("2024-01-01\n"));
+
+            t(FhirDateTime.IsValidValue("2024-01-01T10:00:00Z"));
+            f(FhirDateTime.IsValidValue("2024-01-01T10:00:00Z\n"));
+
+            t(Id.IsValidValue("abc"));
+            f(Id.IsValidValue("abc\n"));
+
+            t(Instant.IsValidValue("2024-01-01T10:00:00Z"));
+            f(Instant.IsValidValue("2024-01-01T10:00:00Z\n"));
+
+            t(Oid.IsValidValue("urn:oid:1.2.3"));
+            f(Oid.IsValidValue("urn:oid:1.2.3\n"));
+
+            t(Time.IsValidValue("12:00:00"));
+            f(Time.IsValidValue("12:00:00\n"));
+
+            t(Uuid.IsValidValue("urn:uuid:157a6966-2b36-44cc-95a5-667e964e3cbc"));
+            f(Uuid.IsValidValue("urn:uuid:157a6966-2b36-44cc-95a5-667e964e3cbc\n"));
+        }
+
+        [TestMethod]
+        public void TestFractionSeparatorMustBeADot()
+        {
+            t(FhirDateTime.IsValidValue("2020-01-01T14:00:00.5Z"));
+            f(FhirDateTime.IsValidValue("2020-01-01T14:00:00,5Z"));
+            f(FhirDateTime.IsValidValue("2020-01-01T14:00:00:5Z"));
+
+            t(Instant.IsValidValue("2020-02-03T12:34:34.5Z"));
+            f(Instant.IsValidValue("2020-02-03T12:34:34,5Z"));
+            f(Instant.IsValidValue("2020-02-03T12:34:34:5Z"));
+
+            t(Time.IsValidValue("12:03:04.5"));
+            f(Time.IsValidValue("12:03:04,5"));
+            f(Time.IsValidValue("12:03:04:5"));
         }
 
         private static void t(bool b) => b.Should().BeTrue();

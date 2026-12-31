@@ -187,22 +187,35 @@ public class ClassMapping(
     // This list is created lazily. This not only improves initial startup time of
     // applications but also ensures circular references between types will not cause loops.
     private PropertyMappingCollection? _mappings;
+    private object? _mappingsLock;
 
-    private PropertyMappingCollection PropertyMappingsInternal
+    // Note on the `_field ?? LazyInitializer.EnsureInitialized(...)` shape of this member, the
+    // other lazily initialized members below and the equivalents in PropertyMapping and
+    // PropertyMappingCollection: calling EnsureInitialized unconditionally would allocate its
+    // factory delegate on *every* access, including the warm path where the field has long been
+    // initialized, and these members are read per element on the (de)serialization path. The
+    // null-coalescing read short-circuits that: once the field is initialized, an access is an
+    // ordinary read that allocates nothing, and the factory delegate is only created on the
+    // once-only cold path. The ordinary read is enough because the runtime guarantees that
+    // object reference stores are release stores and that data-dependent reads are ordered, so a
+    // thread observing the field non-null also observes the fully initialized object; see
+    // https://github.com/dotnet/runtime/blob/main/docs/design/specs/Memory-model.md.
+    //
+    // This member uses the EnsureInitialized overload with a syncLock, so that the (possibly
+    // user-supplied) property mapper building this mutable collection runs exactly once. The other
+    // lazy members have idempotent factories whose results are never mutated afterwards, so they
+    // use the lock-free overload, where racing factories may run concurrently but only a single
+    // result is ever published and handed out.
+    private PropertyMappingCollection PropertyMappingsInternal =>
+        _mappings ?? LazyInitializer.EnsureInitialized(ref _mappings, ref _mappingsLock, createPropertyMappings)!;
+
+    private PropertyMappingCollection createPropertyMappings()
     {
-        get
-        {
-            return LazyInitializer.EnsureInitialized(ref _mappings, createCollection)!;
+        var properties = propertyMapper(this).ToList();
+        if(properties.FirstOrDefault(m => m.DeclaringClass != this) is {} errorMapping)
+            throw new InvalidOperationException($"PropertyMapping '{errorMapping.Name}' is already used for another ClassMapping '{errorMapping.DeclaringClass.Name}'.");
 
-            PropertyMappingCollection createCollection()
-            {
-                var properties = propertyMapper(this).ToList();
-                if(properties.FirstOrDefault(m => m.DeclaringClass != this) is {} errorMapping)
-                    throw new InvalidOperationException($"PropertyMapping '{errorMapping.Name}' is already used for another ClassMapping '{errorMapping.DeclaringClass.Name}'.");
-
-                return new PropertyMappingCollection(properties);
-            }
-        }
+        return new PropertyMappingCollection(properties);
     }
 
     /// <summary>
@@ -211,11 +224,17 @@ public class ClassMapping(
     public ICollection<PropertyMapping> PropertyMappings => PropertyMappingsInternal;
 
     /// <summary>
+    /// The elements of this class that have a minimum cardinality higher than 0, and for which the
+    /// validator therefore needs to check whether they are present on a validated instance.
+    /// </summary>
+    internal IReadOnlyList<PropertyMapping> MandatoryElements => PropertyMappingsInternal.MandatoryElements;
+
+    /// <summary>
     /// Holds a reference to a property that represents the value of a FHIR Primitive. This
     /// property will also be present in the PropertyMappings collection. If this class has
     /// no such property, it is null.
     /// </summary>
-    public PropertyMapping? PrimitiveValueProperty => PropertyMappings.SingleOrDefault(pm => pm.RepresentsValueElement);
+    public PropertyMapping? PrimitiveValueProperty => PropertyMappingsInternal.PrimitiveValueProperty;
 
     /// <summary>
     /// This indicates that this class is representing the Patient data (and implements <see cref="IPatient"/>).
@@ -225,7 +244,7 @@ public class ClassMapping(
     /// <summary>
     /// Whether the reflected type has a member that represent a primitive value.
     /// </summary>
-    public bool HasPrimitiveValueMember => PropertyMappings.Any(pm => pm.RepresentsValueElement);
+    public bool HasPrimitiveValueMember => PropertyMappingsInternal.HasPrimitiveValueMember;
 
     /// <summary>
     /// Returns the mapping for an element of this class by its name.
@@ -241,7 +260,8 @@ public class ClassMapping(
     /// </summary>
     /// <remarks>Will also return properties for which the name is exactly the same,
     /// so for where there is no suffix. In this case, however, <see cref="FindMappedElementByName(string)"/>
-    /// is faster.
+    /// is faster. The element-name part of the name is matched case-sensitively (the type suffix is
+    /// matched case-insensitively by the callers that resolve it).
     /// </remarks>
     public PropertyMapping? FindMappedElementByChoiceName(string name)
     {
@@ -250,9 +270,14 @@ public class ClassMapping(
         // Returns correct mapping for unsuffixed names.
         if (FindMappedElementByName(name) is { } pm) return pm;
 
-        // Now, check the choice elements for a match.
+        return findChoiceMatch(name, StringComparison.Ordinal);
+    }
+
+    private PropertyMapping? findChoiceMatch(string name, StringComparison comparisonType)
+    {
+        // Check the choice elements for a prefix match.
         var matches = PropertyMappingsInternal.ChoiceProperties
-            .Where(m => name.StartsWith(m.Name)).ToList();
+            .Where(m => name.StartsWith(m.Name, comparisonType)).ToList();
 
         // Loop through possible matches and return the longest match.
         if (matches.Any())
@@ -265,6 +290,51 @@ public class ClassMapping(
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Looks up the element that a (possibly choice-suffixed) serialized name refers to, matching
+    /// names case-insensitively, and reports whether the given name matches the definition exactly.
+    /// </summary>
+    /// <param name="name">The name for the element as encountered in the serialized form.</param>
+    /// <returns>The result of the lookup, or <c>null</c> when the name does not match any element
+    /// of this class, not even when compared case-insensitively.</returns>
+    /// <remarks>This is the single source of truth for detecting case-sensitivity violations in
+    /// element names: FHIR names are case-sensitive, but this lookup will also find "near misses"
+    /// that differ from a defined element name only by casing. Callers decide, based on
+    /// <see cref="ElementLookupResult.IsExactCase"/>, whether to bind the data to the found
+    /// element and/or to report an error.</remarks>
+    internal ElementLookupResult? TryFindElement(string name)
+    {
+        if (name == null) throw Error.ArgumentNull(nameof(name));
+
+        // Unsuffixed names: found via the (case-insensitive) name dictionary.
+        if (FindMappedElementByName(name) is { } byName)
+            return new ElementLookupResult(
+                byName,
+                byName.Name,
+                IsExactCase: string.Equals(name, byName.Name, StringComparison.Ordinal));
+
+        // Choice elements: the name is the element name plus a type suffix. The name dictionary
+        // was already consulted above, so only the choice-prefix scan remains to be done here.
+        if (findChoiceMatch(name, StringComparison.OrdinalIgnoreCase) is { } byChoice)
+        {
+            var canonicalName = byChoice.Name + normalizeChoiceSuffix(name[byChoice.Name.Length..]);
+            return new ElementLookupResult(
+                byChoice,
+                canonicalName,
+                IsExactCase: string.Equals(name, canonicalName, StringComparison.Ordinal));
+        }
+
+        return null;
+
+        // Resolves the suffix to its actual datatype mapping (case-insensitively) so the canonical
+        // name we suggest is correct even when the suffix casing is wrong. Suffixes that do not
+        // resolve to a known type carry no case information, so they are kept as-is.
+        string normalizeChoiceSuffix(string suffix) =>
+            suffix.Length > 0 && Inspector.FindClassMapping(suffix) is { } typeMapping
+                ? char.ToUpperInvariant(typeMapping.Name[0]) + typeMapping.Name[1..]
+                : suffix;
     }
 
     #region IStructureDefinitionSummary members
@@ -307,7 +377,7 @@ public class ClassMapping(
     /// <remarks>If not set, the default constructor for the <see cref="NativeType"/> will be used.</remarks>
     public Base CreateInstance()
     {
-        var factory = LazyInitializer.EnsureInitialized(ref _factory, NativeType.BuildFactoryMethod)!;
+        var factory = _factory ?? LazyInitializer.EnsureInitialized(ref _factory, NativeType.BuildFactoryMethod)!;
         var newInstance = factory();
         if (newInstance is IDynamicType idt) idt.DynamicTypeName = Name;
         return (Base)newInstance;
@@ -321,7 +391,7 @@ public class ClassMapping(
     /// <remarks>If not set, the default List constructor for the <see cref="NativeType"/> will be used.</remarks>
     public IList CreateList()
     {
-        var factory = LazyInitializer.EnsureInitialized(ref _listFactory, NativeType.BuildListFactoryMethod)!;
+        var factory = _listFactory ?? LazyInitializer.EnsureInitialized(ref _listFactory, NativeType.BuildListFactoryMethod)!;
         return factory();
     }
 
@@ -409,3 +479,16 @@ public class ClassMapping(
     internal static ClassMapping DynamicDataType => _dynDataMapping ??= ModelInspector.Base.FindOrImportClassMapping(typeof(DynamicDataType)) ??
                                                     throw new InvalidOperationException($"{nameof(DynamicDataType)} mapping not found in Base.");
 }
+
+/// <summary>
+/// The result of looking up an element by a serialized name using <see cref="ClassMapping.TryFindElement(string)"/>.
+/// </summary>
+/// <param name="Mapping">The element that the name refers to (for choice elements: the unsuffixed choice element).</param>
+/// <param name="CanonicalName">The correctly-cased form of the given name, including a correctly-cased
+/// type suffix for choice elements. This is the name that should have been used in the serialized form.</param>
+/// <param name="IsExactCase">Whether the given name is exactly equal to <paramref name="CanonicalName"/>.
+/// When <c>false</c>, the name is a case-sensitivity violation ("near miss").</param>
+internal sealed record ElementLookupResult(
+    PropertyMapping Mapping,
+    string CanonicalName,
+    bool IsExactCase);

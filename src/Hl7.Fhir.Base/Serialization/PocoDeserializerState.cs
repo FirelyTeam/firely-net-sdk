@@ -18,6 +18,18 @@ internal class PocoDeserializerState
 
     public PathPart Path { get; internal set; } = new RootPathPart();
 
+    /// <summary>
+    /// Collects the comments encountered while advancing the reader, or <c>null</c> when
+    /// <see cref="DeserializerSettings.RetainComments"/> is off, so every use of it (<c>state.Comments?.…</c>)
+    /// is a no-op in the default case.
+    /// </summary>
+    public SourceCommentCollector? Comments { get; init; }
+
+    /// <summary>
+    /// Greater than zero while parsing the value of a property that occurred more than once in its object.
+    /// </summary>
+    public int DuplicatePropertyDepth { get; set; }
+
     private readonly Stack<BaseFhirJsonDeserializer.ObjectParsingState> objectContext = new();
 
     public void EnterObjectContext() =>

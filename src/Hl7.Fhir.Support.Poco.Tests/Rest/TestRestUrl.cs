@@ -7,6 +7,7 @@
  */
 
 using System;
+using System.Globalization;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Hl7.Fhir.Support;
 using Hl7.Fhir.Rest;
@@ -65,6 +66,28 @@ namespace Hl7.Fhir.Test
             Assert.IsTrue(u.IsEndpointFor("http://www.hl7.org/svc/Organization/search?name=eve"));
             Assert.IsFalse(u.IsEndpointFor("http://www.hl7.org/svx/Organization"));
             Assert.IsFalse(u.IsEndpointFor("http://www.hl7.org/"));
+        }
+
+        [TestMethod]
+        [DataRow("en-US")]
+        [DataRow("tr-TR")] // lower case of "I" is "ı"
+        public void IsEndpointForIgnoresCaseInEveryCulture(string culture)
+        {
+            var current = CultureInfo.CurrentCulture;
+
+            try
+            {
+                CultureInfo.CurrentCulture = new CultureInfo(culture);
+
+                var u = new RestUrl("http://www.hl7.org/FHIR");
+
+                Assert.IsTrue(u.IsEndpointFor("http://www.hl7.org/fhir/Patient/1"));
+                Assert.IsFalse(u.IsEndpointFor("http://www.hl7.org/other/Patient/1"));
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = current;
+            }
         }
 
         [TestMethod]

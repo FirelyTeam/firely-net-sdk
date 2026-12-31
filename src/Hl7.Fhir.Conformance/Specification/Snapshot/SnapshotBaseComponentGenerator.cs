@@ -24,18 +24,30 @@ namespace Hl7.Fhir.Specification.Snapshot
     partial class SnapshotGenerator
     {
         private Tasks.Task ensureSnapshotBaseComponents(StructureDefinition structureDef, bool force = false) =>
-            ensureBaseComponents(structureDef.Snapshot.Element, structureDef.BaseDefinition, force);
+            ensureBaseComponents(structureDef.Snapshot.Element, structureDef.BaseDefinition, force, structureDef.Kind);
 
         /// <summary>(Re-)generate the <see cref="ElementDefinition.Base"/> components.</summary>
         /// <param name="elements">A list of <see cref="ElementDefinition"/> instances.</param>
         /// <param name="baseProfileUrl">The canonical url of the base profile, as defined by the <see cref="StructureDefinition.BaseDefinition"/> property.</param>
         /// <param name="force">If <c>true</c>, then always (re-)generate the Base component, even if it exists.</param>
-        private async Tasks.Task ensureBaseComponents(IList<ElementDefinition> elements, string baseProfileUrl, bool force = false)
+        /// <param name="kind">The <see cref="StructureDefinition.Kind"/> of the structure that owns <paramref name="elements"/>, if known.</param>
+        private async Tasks.Task ensureBaseComponents(IList<ElementDefinition> elements, string baseProfileUrl, bool force = false, StructureDefinition.StructureDefinitionKind? kind = null)
         {
             var nav = new ElementDefinitionNavigator(elements);
             if (nav.MoveToFirstChild() && !string.IsNullOrEmpty(baseProfileUrl))
             {
                 var sd = await AsyncResolver.FindStructureDefinitionAsync(baseProfileUrl).ConfigureAwait(false);
+
+                // #3576 A logical model may derive directly from Base, which is only resolvable since R5.
+                // There is nothing to inherit from the (empty) Base definition, so silently skip; generate()
+                // already reported the unresolved base as a warning.
+                if (sd is null
+                    && kind == StructureDefinition.StructureDefinitionKind.Logical
+                    && isBaseTypeCanonical(baseProfileUrl))
+                {
+                    return;
+                }
+
                 if (await ensureSnapshot(sd, baseProfileUrl).ConfigureAwait(false))
                 {
                     var baseNav = new ElementDefinitionNavigator(sd);
@@ -129,11 +141,11 @@ namespace Hl7.Fhir.Specification.Snapshot
             if (elem.IsRootElement())
             {
                 // Base component references self
-                elem.Base = createBaseComponent(
+                setBaseComponent(elem, createBaseComponent(
                     elem.MaxElement,
                     elem.MinElement,
                     elem.PathElement
-                );
+                ), force);
             }
             else if (force || elem.Base == null || !elem.Base.IsCreatedBySnapshotGenerator())
             {
@@ -147,24 +159,23 @@ namespace Hl7.Fhir.Specification.Snapshot
                 if (baseElem.Base != null)
                 {
                     // Inherit Base component from base element
-                    elem.Base = createBaseComponent(
+                    setBaseComponent(elem, createBaseComponent(
                         baseElem.Base.MaxElement,
                         baseElem.Base.MinElement,
                         baseElem.Base.PathElement
-                    );
+                    ), force);
                 }
                 else
                 {
                     // Initialize new Base component from base element
-                    elem.Base = createBaseComponent(
+                    setBaseComponent(elem, createBaseComponent(
                         baseElem.MaxElement,
                         baseElem.MinElement,
                         baseElem.PathElement
-                    );
+                    ), force);
                 }
 
                 // Debug.WriteLine($"[{nameof(EnsureBaseComponent)}] #{elem.GetHashCode()} Path = {elem.Path}  Base = {elem.Base.Path}");
-                Debug.Assert(elem.Base == null || elem.Base.IsCreatedBySnapshotGenerator());
             }
         }
 
@@ -174,6 +185,19 @@ namespace Hl7.Fhir.Specification.Snapshot
         //    // Note: the API could provide a utility method to determine if a type name represents a root type (StructureDef.Base == null)
         //    return root == "Resource" || root == "Element";
         //}
+
+        /// <summary>
+        /// Set <paramref name="baseComponent"/> as the Base of <paramref name="elem"/>, unless the existing Base already
+        /// holds the same values. A base StructureDefinition with a correct published snapshot is then only read, so
+        /// one shared through a resolver cache is not written to while profiles on it are expanded (#3798).
+        /// </summary>
+        static void setBaseComponent(ElementDefinition elem, ElementDefinition.BaseComponent baseComponent, bool force)
+        {
+            if (force || elem.Base == null || !elem.Base.IsExactly(baseComponent))
+            {
+                elem.Base = baseComponent;
+            }
+        }
 
         static ElementDefinition.BaseComponent createBaseComponent(FhirString maxElement, UnsignedInt minElement, FhirString pathElement)
         {

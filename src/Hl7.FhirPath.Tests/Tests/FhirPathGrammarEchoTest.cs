@@ -23,6 +23,7 @@ namespace Hl7.FhirPath.Tests
             AssertParser.SucceedsEcho(parser, "/*A*/'hi there'/*B*/ ");
             AssertParser.SucceedsEcho(parser, " /*A*/ 3/*B*/");
             AssertParser.SucceedsEcho(parser, "/*A*/ 3.14/*B*/");
+            AssertParser.SucceedsEcho(parser, "/*A*/ 3L/*B*/");
             AssertParser.SucceedsEcho(parser, " /*A*/true/*B*/ " );
             AssertParser.SucceedsEcho(parser, "/*A*/@2013-12 /* B */");
             AssertParser.SucceedsEcho(parser, "/*A*/@2013-12T");

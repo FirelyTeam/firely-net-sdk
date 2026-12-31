@@ -12,11 +12,13 @@ using Hl7.Fhir.Model;
 using Hl7.Fhir.Rest;
 using Hl7.Fhir.Specification.Source;
 using Hl7.Fhir.Utility;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using static Hl7.Fhir.Model.OperationOutcome;
 using T = System.Threading.Tasks;
 
 namespace Hl7.Fhir.Specification.Terminology;
@@ -146,7 +148,10 @@ public class LocalTerminologyService : BaseTerminologyService
         return vs;
     }
 
-    private async Task<ValueSet> getExpandedValueSet(FhirUri url, FhirString? version, string operation)
+    private async Task<ValueSet> getExpandedValueSet(FhirUri url, FhirString? version, string operation) =>
+        await getExpandedValueSet(await resolveValueSet(url, version, operation).ConfigureAwait(false), operation).ConfigureAwait(false);
+
+    private async Task<ValueSet> resolveValueSet(FhirUri url, FhirString? version, string operation)
     {
         // Handling the url + version is a bit tricky, since some callers (i.e. Firely tools) will call this
         // operation with a version in the url, but others will supply this as url+version (which is the correct way).
@@ -160,7 +165,7 @@ public class LocalTerminologyService : BaseTerminologyService
             throw new FhirOperationException(
                 $"Operation {operation} failed: valueset '{resolvableCanonical}' is unknown.", HttpStatusCode.NotFound);
 
-        return await getExpandedValueSet(vs, operation).ConfigureAwait(false);
+        return vs;
     }
 
     protected override async Task<ValidateCodeResult> ValueSetValidateCode(ValidateCodeParameters parameters)
@@ -170,94 +175,253 @@ public class LocalTerminologyService : BaseTerminologyService
             ? await getExpandedValueSet(parameters.Url!, parameters.ValueSetVersion, "validate code").ConfigureAwait(false)
             : await getExpandedValueSet(valueSet, "validate code").ConfigureAwait(false);
         
+        // Without the lenient-display-validation parameter, a wrong display is a warning.
+        // TODO: Make this strict (false) in the next major version. The ValueSet/$validate-code OperationDefinition says:
+        // "If the 'lenient-display-validation' parameter is false or absent, then an invalid display will cause the 'result'
+        // output parameter to be 'false', i.e. the validation will fail."
+        var lenientDisplay = parameters.LenientDisplayValidation?.Value ?? true;
+
         if (parameters.CodeableConcept is not null)
-            return await validateCodeVs(valueSet, parameters.CodeableConcept, parameters.Abstract?.Value).ConfigureAwait(false);
+            return await validateCodeVs(valueSet, parameters.CodeableConcept, parameters.Abstract?.Value, lenientDisplay).ConfigureAwait(false);
         if (parameters.Coding is not null)
-            return await validateCodeVs(valueSet, parameters.Coding, parameters.Abstract?.Value).ConfigureAwait(false);
+            return await validateCodeVs(valueSet, parameters.Coding, parameters.Abstract?.Value, lenientDisplay).ConfigureAwait(false);
         
-        return await validateCodeVs(valueSet, parameters.Code?.Value, parameters.System?.Value, parameters.Display?.Value, parameters.Abstract?.Value).ConfigureAwait(false);
+        return await validateCodeVs(valueSet, parameters.Code?.Value, parameters.System?.Value, parameters.Display?.Value, parameters.Abstract?.Value, lenientDisplay).ConfigureAwait(false);
     }
 
     protected override async Task<Resource> Expand(ExpandParameters parameters)
     {
-        if(parameters.ValueSet is ValueSet vs)
-            return await getExpandedValueSet(vs, "expand").ConfigureAwait(false);
-        
-        return await getExpandedValueSet(parameters.Url!, parameters.ValueSetVersion, "expand").ConfigureAwait(false);
-    }
-
-
-    private async Task<ValidateCodeResult> validateCodeVs(ValueSet vs, CodeableConcept cc, bool? abstractAllowed)
-    {
-        // If we have just 1 coding, we better handle this using the simpler version of ValidateBinding
-        if (cc.Coding.Count == 1)
-            return await validateCodeVs(vs, cc.Coding.Single(), abstractAllowed).ConfigureAwait(false);
-
-        // Else, look for one succesful match in any of the codes in the CodeableConcept
-        var callResults = await T.Task.WhenAll(cc.Coding.Select(coding => validateCodeVs(vs, coding, abstractAllowed))).ConfigureAwait(false);
-        var successResult = callResults.FirstOrDefault(p => p.GetSingleValue<FhirBoolean>("result")?.Value == true);
-
-        if (successResult is not null)
-            return successResult;
-
-        var messages = new StringBuilder();
-        messages.AppendLine("None of the Codings in the CodeableConcept were valid for the binding. Details follow.");
-
-        // gathering the messages of all calls
-        foreach (var msg in callResults.Select(cr => cr.GetSingleValue<FhirString>("message")?.Value)
-                     .Where(m => m is not null))
+        // Unsupported parameters are ignored, as before. A flat or not-for-UI expansion is made on a copy, so that
+        // shape is not stored in the resolved ValueSet and reused for later requests.
+        var supported = SupportedExpandParameters(parameters);
+        if (AsksForDifferentShape(supported))
         {
-            messages.AppendLine(msg);
+            var source = parameters.ValueSet as ValueSet
+                         ?? await resolveValueSet(parameters.Url!, parameters.ValueSetVersion, "expand").ConfigureAwait(false);
+            return await expandCopy(source, supported).ConfigureAwait(false);
         }
 
-        return ValidateCodeResult.ForResult(false, messages.ToString());
+        var expanded = parameters.ValueSet is ValueSet vs
+            ? await getExpandedValueSet(vs, "expand").ConfigureAwait(false)
+            : await getExpandedValueSet(parameters.Url!, parameters.ValueSetVersion, "expand").ConfigureAwait(false);
+
+        // An expansion that came with the value set is not made by the expander, so it may be nested.
+        return _expander.Settings.AlwaysExpandFlat && IsNested(expanded)
+            ? await expandCopy(expanded, supported).ConfigureAwait(false)
+            : expanded;
+
+        async Task<ValueSet> expandCopy(ValueSet source, ExpandParameters requested)
+        {
+            try
+            {
+                // Imported value sets are still expanded in place, so this is serialized like the other expansions.
+                await SEMAPHORE.WaitAsync().ConfigureAwait(false);
+                try
+                {
+                    return await ExpandCopy(_expander, source, requested).ConfigureAwait(false);
+                }
+                finally
+                {
+                    SEMAPHORE.Release();
+                }
+            }
+            catch (TerminologyServiceException e)
+            {
+                // Unprocessable entity
+                throw new FhirOperationException(
+                    $"Operation expand failed: creating the required expansion failed with message \"{e.Message}\".",
+                    HttpStatusCode.UnprocessableEntity);
+            }
+        }
     }
 
-    private async Task<ValidateCodeResult> validateCodeVs(ValueSet vs, Coding coding, bool? abstractAllowed)
+
+    private async Task<ValidateCodeResult> validateCodeVs(ValueSet vs, CodeableConcept cc, bool? abstractAllowed, bool lenientDisplay)
     {
-        return await validateCodeVs(vs, coding.Code, coding.System, coding.Display, abstractAllowed)
+        // Look for one succesful match in any of the codes in the CodeableConcept.
+        // These are run sequentially (rather than in parallel) since the caller-supplied resolver
+        // used to resolve the codings is not guaranteed to be safe for concurrent use.
+        var callResults = new List<ValidateCodeResult>();
+        for (var i = 0; i < cc.Coding.Count; i++)
+        {
+            var coding = cc.Coding[i];
+            callResults.Add(await validateCodeVs(vs, coding.Code, coding.System, coding.Display, abstractAllowed, lenientDisplay, $"CodeableConcept.coding[{i}]").ConfigureAwait(false));
+        }
+
+        var result = callResults.FirstOrDefault(p => p.Result?.Value == true);
+
+        if (result is null && callResults.Count == 1)
+        {
+            // A single invalid coding: its own result already says everything there is to say.
+            result = callResults[0];
+        }
+        else if (result is null)
+        {
+            // None of the codings were valid: report the issues of all codings, but not the code/system/display
+            // of any one of them, since none of them was the one that was validated.
+            result = ValidateCodeResult.ForResult(false);
+
+            // With strict display validation, a coding that is in the value set can still be rejected for a wrong display.
+            // When every coding is in the value set, saying that none of them is would be wrong; their issues say why.
+            // A CodeableConcept without codings has no such issues, so it is still reported as not in the value set.
+            var allInValueSet = cc.Coding.Count > 0 && cc.Coding.All(c => c.Code is not null && vs.FindInExpansion(c.Code, c.System) is not null);
+            if (lenientDisplay || !allInValueSet)
+                result.AddCodeNotInValueSet($"None of the Codings in the CodeableConcept were valid for the value set '{vs.Title ?? vs.Name}' ({vs.Url})");
+
+            var outcome = result.Issues as OperationOutcome ?? new OperationOutcome();
+            foreach (var callResult in callResults)
+            {
+                if (callResult.Issues is OperationOutcome callOutcome)
+                    outcome.Issue.AddRange(callOutcome.Issue);
+            }
+
+            if (result.Issues is null && outcome.Issue.Count > 0)
+                result.SetSingleResource(ValidateCodeResult.ISSUES_ATTRIBUTE, outcome);
+
+#if !STU3
+            // Only report an unknown system when it is the reason that none of the codings could be validated.
+            var unknownSystems = callResults.Select(r => r.UnknownSystem?.Value).Distinct().ToList();
+            if (unknownSystems is [{ } unknownSystem])
+                result.UnknownSystem = new Canonical(unknownSystem);
+#endif
+
+            setMessage(result);
+        }
+
+        result.CodeableConcept = (CodeableConcept)cc.DeepCopy();
+        return result;
+    }
+
+    private async Task<ValidateCodeResult> validateCodeVs(ValueSet vs, Coding coding, bool? abstractAllowed, bool lenientDisplay)
+    {
+        return await validateCodeVs(vs, coding.Code, coding.System, coding.Display, abstractAllowed, lenientDisplay, "Coding")
             .ConfigureAwait(false);
     }
 
-    private async Task<ValidateCodeResult> validateCodeVs(ValueSet vs, string? code, string? system, string? display, bool? abstractAllowed)
+    // Validates a code against an expanded valueset. The path is the path of the coding that is validated, used in
+    // the expressions of the issues: null when validating the code/system/display parameters, "Coding" when
+    // validating a Coding, and "CodeableConcept.coding[n]" when validating a coding of a CodeableConcept.
+    private async Task<ValidateCodeResult> validateCodeVs(ValueSet vs, string? code, string? system, string? display, bool? abstractAllowed, bool lenientDisplay, string? path = null)
     {
+        var codePath = elementPath(path, "code");
+
         if (code is null)
-            return ValidateCodeResult.ForResult(false, "No code supplied.");
+        {
+            var noCode = ValidateCodeResult.ForResult(false, system: system);
+            noCode.AddIncompleteCodedParameter("No code supplied.", codePath);
+            setMessage(noCode);
+            return noCode;
+        }
 
         var component = vs.FindInExpansion(code, system);
         var codeLabel = $"Code '{code}'"
                         + (string.IsNullOrEmpty(display) ? string.Empty : $" (display '{display}')")
                         + (string.IsNullOrEmpty(system) ? string.Empty : $" from system '{system}'");
-        
-        var messages = new StringBuilder();
+
         if (component is null)
         {
-            await messageForCodeNotFound(vs, system, codeLabel, messages).ConfigureAwait(false);
-            return ValidateCodeResult.ForResult(false, messages.ToString().TrimEnd());
+            var notFound = ValidateCodeResult.ForResult(false, code: code, system: system);
+            await addIssuesForCodeNotFound(notFound, vs, code, system, codeLabel, path).ConfigureAwait(false);
+            setMessage(notFound);
+            return notFound;
         }
 
-        if (component.Abstract == true && abstractAllowed == false)// will be ignored if abstractAllowed == null
-            return ValidateCodeResult.ForResult(false, $"{codeLabel} is abstract, which is not allowed here");
+        // The expansion may lack the display and version (e.g. for concepts enumerated in the ValueSet),
+        // so complete them from the code system, which we also need for the status of the concept.
+        var resolvedSystem = component.System ?? system;
+        var codeSystem = resolvedSystem is null ? null : await findCodeSystem(resolvedSystem, component.Version).ConfigureAwait(false);
+        var concept = codeSystem?.Concept.FindCode(code);
+        var conceptDisplay = component.Display ?? concept?.Display;
 
-        if (display != null && component.Display != null && display != component.Display)
+        // abstractAllowed == null means abstract codes are not checked.
+        var abstractRejected = component.Abstract == true && abstractAllowed == false;
+
+        // A wrong display only makes the code invalid when display validation is not lenient.
+        var displayInvalid = display != null && conceptDisplay != null && display != conceptDisplay;
+
+        var result = ValidateCodeResult.ForResult(!abstractRejected && (lenientDisplay || !displayInvalid),
+            display: conceptDisplay ?? display,
+            code: code,
+            system: resolvedSystem,
+            version: component.Version ?? codeSystem?.Version);
+
+        if (abstractRejected)
         {
-            // this is only a warning (so success is still true)
-            messages.AppendLine($"{codeLabel} has incorrect display '{display}', should be '{component.Display}'");
+            result.AddUnprocessableCodedParameter($"{codeLabel} is abstract, which is not allowed here", codePath);
         }
 
-        return ValidateCodeResult.ForResult(true, messages.Length > 0 ? messages.ToString().TrimEnd() : null, display: component.Display ?? display);
+        if (displayInvalid)
+        {
+            result.AddInvalidDisplay($"{codeLabel} has incorrect display '{display}', should be '{conceptDisplay}'", lenientDisplay, elementPath(path, "display"));
+        }
+
+        addConceptStatus(result, component, codeSystem, concept, code, path ?? "code");
+
+        setMessage(result);
+        return result;
     }
 
-    private async T.Task messageForCodeNotFound(ValueSet vs, string? system, string codeLabel,
-        StringBuilder messages)
+    private static string elementPath(string? path, string element) => path is null ? element : $"{path}.{element}";
+
+    /// <summary>
+    /// Sets the message of the result to the texts of its error and warning issues, or removes it when there are none.
+    /// </summary>
+    private static void setMessage(ValidateCodeResult result)
     {
+        var texts = (result.Issues as OperationOutcome)?.Issue
+            .Where(i => i.Severity is IssueSeverity.Fatal or IssueSeverity.Error or IssueSeverity.Warning)
+            .Select(i => i.Details?.Text)
+            .Where(t => !string.IsNullOrEmpty(t))
+            .ToList();
+
+        result.SetSingleValue(ValidateCodeResult.MESSAGE_ATTRIBUTE,
+            texts is { Count: > 0 } ? new FhirString(string.Join("; ", texts)) : null);
+    }
+
+    private async T.Task addIssuesForCodeNotFound(ValidateCodeResult result, ValueSet vs, string code, string? system, string codeLabel, string? path)
+    {
+        var codePath = elementPath(path, "code");
+        var systemPath = elementPath(path, "system");
+
         if (system is not null && await isValueSet(system).ConfigureAwait(false))
         {
-            messages.AppendLine($"The Coding references a value set, not a code system ('{system}')");
+            result.AddIncompleteCodedParameter($"The Coding references a value set, not a code system ('{system}')", systemPath);
+            return;
         }
-        else
+
+        result.AddCodeNotInValueSet($"{codeLabel} does not exist in the value set '{vs.Title ?? vs.Name}' ({vs.Url})", codePath);
+
+        if (system is null)
+            return;
+
+        // Find out why the code is not in the valueset: is it unknown in its code system,
+        // or is the code system itself unknown?
+        var codeSystem = await findCodeSystem(system, null).ConfigureAwait(false);
+        var concept = codeSystem?.Concept.FindCode(code);
+        if (codeSystem is not null)
         {
-            messages.AppendLine($"{codeLabel} does not exist in the value set '{vs.Title ?? vs.Name}' ({vs.Url})");
+            // Report what we know about the code, even though it is not in the valueset.
+            if (!string.IsNullOrEmpty(codeSystem.Version))
+                result.SetSingleValue(ValidateCodeResult.VERSION_ATTRIBUTE, new FhirString(codeSystem.Version));
+            if (!string.IsNullOrEmpty(concept?.Display))
+                result.SetSingleValue(ValidateCodeResult.DISPLAY_ATTRIBUTE, new FhirString(concept!.Display));
+        }
+
+        if (codeSystem is null)
+        {
+            result.AddUnresolvable($"A definition for CodeSystem '{system}' could not be found, so the code cannot be validated", systemPath);
+#if !STU3
+            result.UnknownSystem = new Canonical(system);
+#endif
+        }
+#if STU3
+        else if (codeSystem.Content == CodeSystem.CodeSystemContentMode.Complete && concept is null)
+#else
+        else if (codeSystem.Content == CodeSystemContentMode.Complete && concept is null)
+#endif
+        {
+            var version = string.IsNullOrEmpty(codeSystem.Version) ? string.Empty : $" version '{codeSystem.Version}'";
+            result.AddCodeNotInSystem($"Code '{code}' does not exist in the code system '{system}'{version}", codePath);
         }
 
         async Task<bool> isValueSet(string sys)
@@ -266,5 +430,76 @@ public class LocalTerminologyService : BaseTerminologyService
             return (sys.Contains(@"/ValueSet/") ||
                     await _resolver.FindValueSetAsync(sys).ConfigureAwait(false) is not null);
         }
+    }
+
+    // Finds the code system, in the given version if there is one. Returns null rather than another version.
+    private async Task<CodeSystem?> findCodeSystem(string system, string? version)
+    {
+        // Take the same lock as the expansion, since the caller-supplied resolver
+        // is not guaranteed to be safe for concurrent use.
+        await SEMAPHORE.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (string.IsNullOrEmpty(version))
+                return await _resolver.FindCodeSystemAsync(system).ConfigureAwait(false);
+
+            var codeSystem = await _resolver.FindCodeSystemAsync($"{system}|{version}").ConfigureAwait(false)
+                             ?? await _resolver.FindCodeSystemAsync(system).ConfigureAwait(false);
+            return codeSystem?.Version == version ? codeSystem : null;
+        }
+        finally
+        {
+            SEMAPHORE.Release();
+        }
+    }
+
+    /// <summary>
+    /// Adds the inactive and status parameters and a warning when the concept is not active in its code system.
+    /// </summary>
+    private static void addConceptStatus(ValidateCodeResult result, ValueSet.ContainsComponent component,
+        CodeSystem? codeSystem, CodeSystem.ConceptDefinitionComponent? concept, string code, string expression)
+    {
+        var inactive = component.Inactive == true;
+        string? status = null;
+
+        if (codeSystem is not null && concept is not null)
+        {
+            status = conceptProperty(codeSystem, concept, "status", CodeSystem.CONCEPTPROPERTY_STATUS) switch
+            {
+                Code c => c.Value,
+                FhirString s => s.Value,
+                _ => null
+            };
+
+            if (conceptProperty(codeSystem, concept, "inactive", CodeSystem.CONCEPTPROPERTY_INACTIVE) is FhirBoolean { Value: true })
+                inactive = true;
+        }
+
+        if (status is "inactive" or "retired")
+            inactive = true;
+
+        if (inactive)
+            result.Inactive = new FhirBoolean(true);
+
+        if (status is not null && status != "active")
+            result.Status = new Code(status);
+
+        if (inactive)
+        {
+            result.AddCodeComment($"The concept '{code}' has a status of {status ?? "inactive"} and its use should be reviewed", expression);
+        }
+        else if (status is not null && status != "active")
+        {
+            result.AddCodeComment($"The concept '{code}' has a status of {status} and its use should be reviewed", expression);
+        }
+    }
+
+    /// <summary>
+    /// Finds the value of a concept property, either by its code or by the uri of the property definition.
+    /// </summary>
+    private static DataType? conceptProperty(CodeSystem codeSystem, CodeSystem.ConceptDefinitionComponent concept, string code, string uri)
+    {
+        var propertyCodes = codeSystem.Property.Where(p => p.Uri == uri).Select(p => p.Code).Append(code).ToList();
+        return concept.Property.FirstOrDefault(p => propertyCodes.Contains(p.Code))?.Value;
     }
 }

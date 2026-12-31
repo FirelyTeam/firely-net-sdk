@@ -93,33 +93,51 @@ public partial class FhirDateTime
 
     public static FhirDateTime Now() => new(DateTimeOffset.Now);
 
+    // Several threads may read the same instance at the same time, and the first of them to need the parsed value
+    // stores it here. The field is volatile, so that on every platform (ARM64 included) a thread that reads the
+    // reference also sees the object it points to completely built. The .NET runtime already ensures that for an
+    // object that does not change after it is built; volatile makes it independent of that.
+    // A reference is always written in one step, so it is never seen half-written, in a 32-bit process either.
     [NonSerialized]  // To prevent binary serialization from serializing this field
-    private P.DateTime? _parsedValue = null;
+    private volatile P.DateTime? _parsedValue = null;
 
     /// <summary>
     /// Validates the JsonValue and updates the internal cached DateTime value.
     /// </summary>
     protected internal override COVE? ValidateObjectValue(PocoValidationContext? context)
     {
-        if (_parsedValue is not null || base.JsonValue is null) return null;
+        // This reads each field once and only ever stores a successfully parsed value, so a reader on another
+        // thread never sees the cached value go back to null. Two threads may both parse; they store equal values.
+        if (_parsedValue is not null) return null;
 
-        _parsedValue = null;
+        var jsonValue = base.JsonValue;
+        if (jsonValue is null) return null;
 
-        if (base.JsonValue is not string unparsed)
-            return COVE.INCORRECT_LITERAL_VALUE_TYPE(context, base.JsonValue, this.TypeName);
+        if (jsonValue is not string unparsed)
+            return COVE.INCORRECT_LITERAL_VALUE_TYPE(context, jsonValue, this.TypeName);
 
-        _parsedValue = doParse(unparsed);
-        return _parsedValue is null ? COVE.LITERAL_INVALID(context, base.JsonValue, this.TypeName) : null;
+        var parsed = doParse(unparsed);
+        if (parsed is null) return COVE.LITERAL_INVALID(context, jsonValue, this.TypeName);
+
+        _parsedValue = parsed;
+        return null;
     }
 
+    // Deliberately accepts a time to the hour or minute, so parsing, POCO validation and conversions keep
+    // working for existing data. IsValidValue adds the seconds rule.
     private static P.DateTime? doParse(string literal) =>
         P.DateTime.TryParse(literal, out var parsed) &&
         (parsed.Precision <= P.DateTimePrecision.Day == !parsed.HasOffset) ? parsed : null;
 
     /// <summary>
-    /// Checks whether the given literal is correctly formatted.
+    /// Checks whether the given literal is a valid FHIR dateTime.
     /// </summary>
-    public static bool IsValidValue(string value) => doParse(value) is not null;
+    /// <remarks>
+    /// A time must include seconds and an offset, a date or partial date must not have an offset, and the date must
+    /// exist. Note that <see cref="PATTERN"/> is the R5 regex, which is more lenient about offsets.
+    /// </remarks>
+    public static bool IsValidValue(string value) =>
+        doParse(value) is { } parsed && (parsed.Precision <= P.DateTimePrecision.Day || parsed.Precision >= P.DateTimePrecision.Second);
 
 
     /// <summary>
@@ -128,14 +146,8 @@ public partial class FhirDateTime
     /// <returns>true if the FhirDateTime contains a valid date/time string, false otherwise.</returns>
     public bool TryToSystemDateTime([NotNullWhen(true)] out P.DateTime? dateTime)
     {
-        if (ValidateObjectValue(null) is not null || _parsedValue is null)
-        {
-            dateTime = null;
-            return false;
-        }
-
-        dateTime = _parsedValue;
-        return true;
+        dateTime = ValidateObjectValue(null) is null ? _parsedValue : null;
+        return dateTime is not null;
     }
 
     /// <summary>
@@ -149,10 +161,7 @@ public partial class FhirDateTime
         if (ValidateObjectValue(null) is { } error)
             throw error;
 
-        if (_parsedValue is null)
-            throw new InvalidOperationException("Value is null.");
-
-        return _parsedValue;
+        return _parsedValue ?? throw new InvalidOperationException("Value is null.");
      }
 
     public override object? JsonValue

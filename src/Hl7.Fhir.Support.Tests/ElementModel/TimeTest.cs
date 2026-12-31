@@ -46,6 +46,11 @@ namespace Hl7.Fhir.ElementModel.Tests
             reject("1997");
             reject("1997-03");
 
+            // A trailing line break must not be accepted (see #3659)
+            accept("12:34:44", 12, 34, 44, null, null);
+            reject("12:34:44\n");
+            reject("12:34:44Z\n");
+
             static void accept(string testValue, int? h, int? m, int? s, int? ms, TimeSpan? o)
             {
                 Assert.IsTrue(P.Time.TryParse(testValue, out P.Time parsed), "TryParse");
@@ -179,6 +184,20 @@ namespace Hl7.Fhir.ElementModel.Tests
         {
             P.Time.TryParse("hi", out var time).Should().BeFalse();
             time.Should().BeNull();
+        }
+
+        [TestMethod]
+        [DataRow("13:01:44.5", true)]
+        [DataRow("13:01:44.123+01:00", true)]
+        [DataRow("13:01:44,5", false)]
+        [DataRow("13:01:44,123+01:00", false)]
+        [DataRow("13:01:44:5", false)]
+        [DataRow("13:01:44-5", false)]
+        [DataRow("13:01:44 5", false)]
+        [DataRow("13:01:44x5", false)]
+        public void FractionSeparatorMustBeADot(string input, bool valid)
+        {
+            P.Time.TryParse(input, out _).Should().Be(valid);
         }
     }
 }

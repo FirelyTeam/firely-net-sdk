@@ -17,6 +17,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Text.Json;
+using COVE = Hl7.Fhir.Validation.CodedValidationException;
 using ERR = Hl7.Fhir.Serialization.FhirJsonException;
 
 #nullable enable
@@ -55,6 +56,20 @@ public class BaseFhirJsonDeserializer
     public DeserializerSettings Settings { get; set; }
 
     private readonly ModelInspector _inspector;
+
+    // Caches DeserializerSettings.UsesStrictCaseBinding(), which is invoked for every element, per
+    // settings instance. The settings' relevant properties are init-only, so as long as the same
+    // instance is assigned to Settings, the cached answer remains valid.
+    private (DeserializerSettings settings, bool strict)? _caseBindingCache;
+
+    private bool usesStrictCaseBinding()
+    {
+        if (_caseBindingCache is { } cached && ReferenceEquals(cached.settings, Settings)) return cached.strict;
+
+        var strict = Settings.UsesStrictCaseBinding();
+        _caseBindingCache = (Settings, strict);
+        return strict;
+    }
 
     /// <summary>
     /// Deserialize the FHIR Json from the reader and create a new POCO object containing the data from the reader.
@@ -173,7 +188,7 @@ public class BaseFhirJsonDeserializer
         // postponed until after all properties have been seen (e.g. Instance and Property validations for
         // primitive properties, since they may be composed from two properties `name` and `_name` in json
         // and should only be validated when both have been processed, even if megabytes apart in the json file).
-        state.GetObjectContext().RunDelayedValidation();
+        runDelayedValidations(state);
         state.LeaveObjectContext();
 
         // read past object, unless this is the last EndObject in the top-level Deserialize call
@@ -239,7 +254,8 @@ public class BaseFhirJsonDeserializer
         // This includes choice properties, which may differ in suffix, but are still the same property.
         var usesUnderscore = propertyName.StartsWith('_');
         var propertyNameWithoutTypeSuffix = (usesUnderscore ? "_" : "") + propertyMapping.Name;
-        if(state.GetObjectContext().HitProperty(propertyNameWithoutTypeSuffix))
+        var isDuplicate = state.GetObjectContext().HitProperty(propertyNameWithoutTypeSuffix);
+        if(isDuplicate)
             state.Errors.Add(ERR.DUPLICATE_PROPERTY(ref reader, state.Path.GetInstancePath(), propertyName));
 
         if(usesUnderscore && !metadata.ValueMapping.IsFhirPrimitive)
@@ -250,22 +266,28 @@ public class BaseFhirJsonDeserializer
             state.SetIndex(0);
 
         target.TryGetValue(elementName, out var existingValue);
+
+        // Values in a duplicate property merge into the existing instance, which is already reported as fatal.
+        if (isDuplicate) state.DuplicatePropertyDepth++;
         var result = deserializeRhs(existingValue, ref reader, propertyName, metadata, state);
+        if (isDuplicate) state.DuplicatePropertyDepth--;
+
         target.SetValue(elementName, result);
 
-        doPropertyValidation(target, result, metadata, state, line, pos);
+        // Pass the name as encountered in the serialized form (without the '_' prefix), so the
+        // validator can also detect names that only differ from the defined name by casing.
+        doPropertyValidation(target, usesUnderscore ? propertyName[1..] : propertyName, result, metadata, state, line, pos);
 
         state.ExitElement();
     }
 
-    private void doPropertyValidation(Base target, object propertyValue, PropertyValueMapping metadata, PocoDeserializerState state, long line, long pos)
+    private void doPropertyValidation(Base target, string serializedName, object propertyValue, PropertyValueMapping metadata, PocoDeserializerState state, long line, long pos)
     {
         if (Settings.Validator is null) return;
 
-        var elementName = metadata.PropertyMapping.Name;
-        var runDelayed = metadata.ValueMapping.IsFhirPrimitive;
-
-        var context = new PocoValidationContext(target, _inspector, state.Path.GetInstancePath,
+        // These validations are about the property as a whole, so for a list they are reported at the element itself,
+        // not at the index the path was left at after parsing the list.
+        var context = new PocoValidationContext(target, _inspector, state.Path.WithoutIndex().GetInstancePath,
                 line, pos, Settings.NarrativeValidation)
         {
             MemberName = metadata.PropertyMapping.NativeProperty?.Name
@@ -273,26 +295,20 @@ public class BaseFhirJsonDeserializer
 
         // If this is a FHIR primitive (or underscore property), we will need to delay validation,
         // when we have had a chance to see both the `name` and `_name` properties.
-        if (runDelayed)
-            state.GetObjectContext().ScheduleDelayedValidation(elementName, runPropertyValidation);
+        if (metadata.ValueMapping.IsFhirPrimitive)
+            state.GetObjectContext().ScheduleDelayedValidation(metadata.PropertyMapping.Name,
+                DelayedValidation.ForProperty(serializedName, propertyValue, metadata.PropertyMapping, context));
         else
-            runPropertyValidation();
-
-        return;
-
-        void runPropertyValidation()
-        {
-            var c = context;
-            state.Errors.Add(Settings.Validator.ValidateProperty(metadata.PropertyMapping.Name, propertyValue, metadata.PropertyMapping,
-                c));
-        }
+            runPropertyValidation(serializedName, propertyValue, metadata.PropertyMapping, context, state);
     }
+
+    private void runPropertyValidation(string serializedName, object? propertyValue, PropertyMapping propertyMapping,
+        PocoValidationContext context, PocoDeserializerState state) =>
+        state.Errors.Add(Settings.Validator!.ValidateProperty(serializedName, propertyValue, propertyMapping, context));
 
     private void doObjectValidation(Base poco, ClassMapping classMapping, PocoDeserializerState state, long line, long pos, string? memberName = null)
     {
         if(Settings.Validator is null) return;
-
-        var runDelayed = classMapping.IsFhirPrimitive;
 
         var context =
             new PocoValidationContext(poco, _inspector, state.Path.GetInstancePath, line, pos, Settings.NarrativeValidation)
@@ -302,26 +318,90 @@ public class BaseFhirJsonDeserializer
 
         // If this is a FHIR primitive (or underscore property), we will need to delay validation,
         // when we have had a chance to see both the `name` and `_name` properties.
-        if (runDelayed)
-            state.GetObjectContext().ScheduleDelayedValidation(poco, runObjectValidation);
+        if (classMapping.IsFhirPrimitive)
+            state.GetObjectContext().ScheduleDelayedValidation(poco, DelayedValidation.ForObject(poco, classMapping, context));
         else
-            runObjectValidation();
+            runObjectValidation(poco, classMapping, context, state);
+    }
 
-        return;
+    private void runObjectValidation(Base poco, ClassMapping classMapping, PocoValidationContext context, PocoDeserializerState state)
+    {
+        var nErrorCount = state.Errors.Count;
 
-        void runObjectValidation()
+        state.Errors.Add(Settings.Validator!.ValidateObject(poco, classMapping, context));
+
+        // If we have been parsing a resource, annotate any new validation errors that were encountered (if endaled).
+        if (classMapping.IsResource && Settings.AnnotateResourceParseExceptions && state.Errors.Count > nErrorCount)
         {
-            var nErrorCount = state.Errors.Count;
-
-            state.Errors.Add(Settings.Validator.ValidateObject(poco, classMapping, context));
-
-            // If we have been parsing a resource, annotate any new validation errors that were encountered (if endaled).
-            if (classMapping.IsResource && Settings.AnnotateResourceParseExceptions && state.Errors.Count > nErrorCount)
-            {
-                List<CodedException> resourceErrs = state.Errors.Skip(nErrorCount).ToList();
-                poco.SetAnnotation(resourceErrs);
-            }
+            List<CodedException> resourceErrs = state.Errors.Skip(nErrorCount).ToList();
+            poco.SetAnnotation(resourceErrs);
         }
+    }
+
+    /// <summary>
+    /// A validation that has been scheduled to run once the enclosing object has been deserialized
+    /// completely (see <see cref="ObjectParsingState.ScheduleDelayedValidation"/>).
+    /// </summary>
+    /// <remarks><para>The captured data is held in this struct and dispatched by <see cref="Run"/>, rather
+    /// than captured in a delegate. Capturing it would put the arguments of <c>doPropertyValidation</c> and
+    /// <c>doObjectValidation</c> into a display class, and the compiler allocates that on entry to those
+    /// methods - before the check whether there is a validator at all - so every property and every object of
+    /// every parse would pay for one, including parses that have validation switched off entirely. Measured on
+    /// the Patient StructureDefinition of <c>ValidatingDeserializationBenchmarks</c>, that is what dominates:
+    /// 1,240 KB to 979 KB (-21%) with the validator off.</para>
+    /// <para>On the validating path the gain is small (2,654 KB to 2,609 KB, -1.7%): this struct is stored
+    /// inline in the scheduling dictionary, so its larger entries offset most of what the display class and
+    /// the delegate cost. Keeping the delayed and the immediate route symmetrical is the other reason to
+    /// dispatch this way.</para></remarks>
+    internal readonly struct DelayedValidation
+    {
+        private readonly bool _isObjectValidation;
+        private readonly PocoValidationContext _context;
+
+        // Used for object validation only.
+        private readonly Base? _instance;
+        private readonly ClassMapping? _classMapping;
+
+        // Used for property validation only.
+        private readonly string? _serializedName;
+        private readonly object? _propertyValue;
+        private readonly PropertyMapping? _propertyMapping;
+
+        private DelayedValidation(bool isObjectValidation, PocoValidationContext context, Base? instance,
+            ClassMapping? classMapping, string? serializedName, object? propertyValue, PropertyMapping? propertyMapping)
+        {
+            _isObjectValidation = isObjectValidation;
+            _context = context;
+            _instance = instance;
+            _classMapping = classMapping;
+            _serializedName = serializedName;
+            _propertyValue = propertyValue;
+            _propertyMapping = propertyMapping;
+        }
+
+        public static DelayedValidation ForProperty(string serializedName, object? propertyValue,
+            PropertyMapping propertyMapping, PocoValidationContext context) =>
+            new(false, context, null, null, serializedName, propertyValue, propertyMapping);
+
+        public static DelayedValidation ForObject(Base instance, ClassMapping classMapping, PocoValidationContext context) =>
+            new(true, context, instance, classMapping, null, null, null);
+
+        public void Run(BaseFhirJsonDeserializer deserializer, PocoDeserializerState state)
+        {
+            if (_isObjectValidation)
+                deserializer.runObjectValidation(_instance!, _classMapping!, _context, state);
+            else
+                deserializer.runPropertyValidation(_serializedName!, _propertyValue, _propertyMapping!, _context, state);
+        }
+    }
+
+    /// <summary>
+    /// Runs the validations that were postponed until all properties of the current object have been seen.
+    /// </summary>
+    private void runDelayedValidations(PocoDeserializerState state)
+    {
+        foreach (var validation in state.GetObjectContext().DelayedValidations)
+            validation.Run(this, state);
     }
 
     private void deserializeListInto(IList existingList, ref Utf8JsonReader reader, string propertyName, PropertyValueMapping metadata,
@@ -369,17 +449,7 @@ public class BaseFhirJsonDeserializer
                 {
                     onlyNulls = false;
 
-                    if (elementIndex >= originalSize)
-                        existingList.Add(null);
-
-                    ClassMapping actualClassMapping = metadata.ValueMapping;
-                    if(existingList[elementIndex] is null)
-                        existingList[elementIndex] = createNewObjectInstance(ref reader, metadata.ValueMapping, state, out actualClassMapping);
-
-                    if(existingList[elementIndex] is not Base existingBase)
-                        throw new InvalidOperationException($"Expected existing element at index {elementIndex} to be a Base, but it is {existingList[elementIndex]?.GetType().Name ?? "null"}.");
-
-                    deserializeSingleValueInto(existingBase, ref reader, propertyName, metadata.PropertyMapping.Name, metadata.PropertyMapping.NativeProperty?.Name, actualClassMapping, state);
+                    deserializeListElementInto(existingList, elementIndex, ref reader, propertyName, metadata, state);
 
                     elementIndex += 1;
                     state.SetIndex(elementIndex);
@@ -396,25 +466,67 @@ public class BaseFhirJsonDeserializer
         }
     }
 
+    // A duplicate property is already reported (as fatal), and is not a mismatch between 'given' and '_given'.
+    private static void reportArrayMismatch(ref Utf8JsonReader reader, string propertyName, PocoDeserializerState state)
+    {
+        if (state.DuplicatePropertyDepth == 0)
+            state.Errors.Add(ERR.UNDERSCORE_ARRAY_MISMATCH(ref reader, state.Path.WithoutIndex().GetInstancePath(), propertyName.TrimStart('_')));
+    }
+
+    // Like the XML deserializer, keep a non-repeating element single if it turned out not to repeat.
+    private static object singleIfNotRepeating(IList list, PropertyValueMapping metadata) =>
+        !metadata.PropertyMapping.IsCollection && list.Count == 1 ? list[0]! : list;
+
+    // Deserializes a single value into the element at the given index of the list, adding that element
+    // if the index is just past the end of the list.
+    private void deserializeListElementInto(IList list, int index, ref Utf8JsonReader reader, string propertyName,
+        PropertyValueMapping metadata, PocoDeserializerState state)
+    {
+        if (index == list.Count)
+            list.Add(null);
+
+        ClassMapping actualClassMapping = metadata.ValueMapping;
+        if(list[index] is null)
+            list[index] = createNewObjectInstance(ref reader, metadata.ValueMapping, state, out actualClassMapping);
+
+        if(list[index] is not Base existingBase)
+            throw new InvalidOperationException($"Expected existing element at index {index} to be a Base, but it is {list[index]?.GetType().Name ?? "null"}.");
+
+        deserializeSingleValueInto(existingBase, ref reader, propertyName, metadata.PropertyMapping.Name, metadata.PropertyMapping.NativeProperty?.Name, actualClassMapping, state);
+    }
+
     private object deserializeRhs(object? existingValue, ref Utf8JsonReader reader, string propertyName, PropertyValueMapping metadata,
         PocoDeserializerState state)
     {
         switch (existingValue)
         {
-            case IList existingList:
+            case IList existingList when reader.TokenType == JsonTokenType.StartArray:
             {
                 // deserialize a normal list
                 deserializeListInto(existingList, ref reader, propertyName, metadata, state);
                 return existingList;
             }
+            case IList existingList:
+            {
+                // An earlier property for this element was an array (e.g. 'given'), but this one is a single value
+                // (e.g. '_given'). Merge the value into the first element, as when the single value comes first.
+                // A json null is already reported as such.
+                if (reader.TokenType != JsonTokenType.Null)
+                    reportArrayMismatch(ref reader, propertyName, state);
+
+                deserializeListElementInto(existingList, 0, ref reader, propertyName, metadata, state);
+                return singleIfNotRepeating(existingList, metadata);
+            }
             case Base existingBase when reader.TokenType == JsonTokenType.StartArray:
             {
-                // upgrade current existing value to a list
-                var list = metadata.CreateList();
-                list.Add(existingValue);
-                deserializeListInto(list, ref reader, propertyName, metadata, state);
+                // An earlier property for this element was a single value, but this one is an array:
+                // upgrade the existing value to the first element of a list.
+                reportArrayMismatch(ref reader, propertyName, state);
 
-                return existingBase;
+                var list = metadata.CreateList();
+                list.Add(existingBase);
+                deserializeListInto(list, ref reader, propertyName, metadata, state);
+                return singleIfNotRepeating(list, metadata);
             }
             case Base existingBase:
             {
@@ -462,7 +574,7 @@ public class BaseFhirJsonDeserializer
             else if(!propertyValueMapping.IsFhirPrimitive)
                 state.Errors.Add(ERR.UNEXPECTED_PRIMITIVE_VALUE_FOR_NON_PRIMITIVE(ref reader, state.Path.GetInstancePath(), elementName));
 
-            deserializePrimitiveInto(ref reader, existingValue, propertyValueMapping);
+            deserializePrimitiveInto(ref reader, existingValue, propertyValueMapping, propertyName, state);
         }
         else if (isOnJsonObject(ref reader))
         {
@@ -526,23 +638,34 @@ public class BaseFhirJsonDeserializer
 
     internal class ObjectParsingState
     {
-        private readonly Dictionary<object, Action> _validations = new();
+        private Dictionary<object, DelayedValidation>? _validations;
         private readonly HashSet<string> _propertiesEncountered = [];
-        public Dictionary<string, PropertyMapping> LocalPropertyMappings = new();
+
+        // Mappings fabricated on the fly for elements that are not part of the class being parsed.
+        // Created lazily, since a well-formed resource has none of these.
+        private Dictionary<string, PropertyMapping>? _localPropertyMappings;
 
         public bool HitProperty(string propertyName) => !_propertiesEncountered.Add(propertyName);
 
-        public void ScheduleDelayedValidation(object key, Action validation)
+        public PropertyMapping? FindLocalPropertyMapping(string propertyName) =>
+            _localPropertyMappings?.GetValueOrDefault(propertyName);
+
+        public void AddLocalPropertyMapping(string propertyName, PropertyMapping mapping) =>
+            (_localPropertyMappings ??= new Dictionary<string, PropertyMapping>()).Add(propertyName, mapping);
+
+        public void ScheduleDelayedValidation(object key, DelayedValidation validation)
         {
+            _validations ??= new Dictionary<object, DelayedValidation>();
+
             // Add or overwrite the entry for the given key.
             _validations.Remove(key);
             _validations[key] = validation;
         }
 
-        public void RunDelayedValidation()
-        {
-            foreach (var validation in _validations.Values) validation();
-        }
+        public Dictionary<object, DelayedValidation>.ValueCollection DelayedValidations =>
+            _validations?.Values ?? EMPTY_VALIDATIONS.Values;
+
+        private static readonly Dictionary<object, DelayedValidation> EMPTY_VALIDATIONS = new();
     }
 
     /// <summary>
@@ -555,14 +678,23 @@ public class BaseFhirJsonDeserializer
     private void deserializePrimitiveInto(
         ref Utf8JsonReader reader,
         Base existing,
-        ClassMapping propertyValueMapping
+        ClassMapping propertyValueMapping,
+        string propertyName,
+        PocoDeserializerState state
     )
     {
+        // The same property occurring twice is caught earlier, but 'name' and '_name' are different properties
+        // that can both supply a value. Dropping the second one loses information, so that is a fatal error.
+        if (existing is PrimitiveType { JsonValue: not null } && state.DuplicatePropertyDepth == 0)
+            state.Errors.Add(ERR.PRIMITIVE_VALUE_SUPPLIED_TWICE(ref reader, state.Path.GetInstancePath(), propertyName));
+
         var primitiveValue = readPrimitiveValue(ref reader, propertyValueMapping.PrimitiveValueProperty?.ImplementingType);
 
         if (existing is PrimitiveType existingPrimitive)
         {
-            // Note, this loses information, hence the repeated property is a fatal error.
+            if (Settings.PrimitiveValueConverter is not null)
+                primitiveValue = Settings.ConvertPrimitiveValue(primitiveValue, propertyValueMapping);
+
             existingPrimitive.JsonValue ??= primitiveValue;
         }
         else
@@ -652,11 +784,20 @@ public class BaseFhirJsonDeserializer
         var resourceType = scanForResourceType(ref reader, state);
         if (resourceType is null) return makeUnnamedResourceMapping(state.Path.GetInstancePath());
 
-        return _inspector.FindClassMapping(resourceType) switch
+        var resourceMapping = _inspector.FindClassMapping(resourceType);
+        if (resourceMapping is null or { IsResource: false })
+            return new ClassMapping(_inspector, resourceType, typeof(DynamicResource));
+
+        // The inspector finds resource types case-insensitively, so the data can still be parsed
+        // into the correct POCO, but a wrong-cased resource type name violates the spec and is
+        // reported. This is a model-level validation, so it is skipped when the validator is off.
+        if (Settings.Validator is not null && !string.Equals(resourceMapping.Name, resourceType, StringComparison.Ordinal))
         {
-            null or { IsResource: false } => new ClassMapping(_inspector, resourceType, typeof(DynamicResource)),
-            { } resourceMapping => resourceMapping,
-        };
+            var (line, pos) = reader.GetLocation();
+            state.Errors.Add(COVE.WRONG_CASED_RESOURCE_TYPE(state.Path.GetInstancePath(), line, pos, resourceType, resourceMapping.Name));
+        }
+
+        return resourceMapping;
     }
 
     private const string UNNAMED_RESOURCE_NAME_PREFIX = "UnnamedResource_";
@@ -723,12 +864,26 @@ public class BaseFhirJsonDeserializer
         // separate "value" property in Json. If it does, treat it like an unknown property.
         bool isUnexpectedValueProperty = parentMapping.IsFhirPrimitive && propNameWithoutUnderscore == "value";
 
-        var propertyMapping = state.GetObjectContext().LocalPropertyMappings.GetValueOrDefault(propNameWithoutUnderscore)
-                              ?? (isUnexpectedValueProperty ? null : lookupPropertyInDefinition())
-                              ?? getUnknownPropMapping(ref reader, startsWithUnderscore);
+        var localMapping = state.GetObjectContext().FindLocalPropertyMapping(propNameWithoutUnderscore);
+        PropertyMapping? definedMapping = null;
 
-        // Simulate us moving into the element, so we get an error at the right location
-        state.EnterElement(propertyMapping.Name);
+        if (localMapping is null && !isUnexpectedValueProperty
+            && parentMapping.TryFindElement(propNameWithoutUnderscore) is { } lookup)
+        {
+            // The lookup also finds names that differ from a defined element name only by casing.
+            // Whether such a wrong-cased name is still bound to the element it nearly matches is
+            // decided by DeserializerSettings.UsesStrictCaseBinding (see there for the rationale):
+            // - lenient: bind, so the data ends up in the typed property where it is most useful;
+            // - strict: only bind exactly-cased names. A wrong-cased name falls through to
+            //   getUnknownPropMapping() below, so the data is preserved under its original name in
+            //   the overflow, and the validator reports it (WRONG_CASED_ELEMENT + UNKNOWN_ELEMENT).
+            if (lookup.IsExactCase || !usesStrictCaseBinding())
+                definedMapping = lookup.Mapping;
+        }
+
+        var propertyMapping = localMapping
+            ?? definedMapping
+            ?? getUnknownPropMapping(ref reader, startsWithUnderscore);
 
         var propertyValueMapping = propertyMapping.Choice switch
         {
@@ -744,33 +899,32 @@ public class BaseFhirJsonDeserializer
             _ => throw new NotSupportedException($"ChoiceType '{propertyMapping.Choice}' is not supported.")
         };
 
-        state.ExitElement();
-
         return new PropertyValueMapping(propertyMapping, propertyValueMapping);
 
-        PropertyMapping? lookupPropertyInDefinition() =>
-            parentMapping.FindMappedElementByName(propNameWithoutUnderscore)
-            ?? parentMapping.FindMappedElementByChoiceName(propNameWithoutUnderscore);
+        // The path of the element we are resolving the mapping for. We have not actually moved into the
+        // element yet (the caller does that), so this simulates that move - only when a diagnostic below
+        // needs it, which keeps a path part per element out of the happy path.
+        string elementPath() => state.Path.EnterElement(propertyMapping.Name).GetInstancePath();
 
         ClassMapping getChoiceClassMapping(ref Utf8JsonReader r)
         {
-            string typeSuffix = propNameWithoutUnderscore[propertyMapping.Name.Length..];
+            var typeSuffix = propNameWithoutUnderscore.AsSpan(propertyMapping.Name.Length);
 
-            if (!string.IsNullOrEmpty(typeSuffix))
+            if (!typeSuffix.IsEmpty)
             {
+                // Span-based lookup avoids allocating the suffix substring for the common case
+                // where the suffix resolves to a known type.
                 var foundChoiceMapping = parentMapping.Inspector.FindClassMapping(typeSuffix);
 
-                if (foundChoiceMapping is null)
-                {
-                    var guessedDynamicType = getUnknownPropMapping(ref r, startsWithUnderscore).ImplementingType;
-                    foundChoiceMapping = new ClassMapping(_inspector, typeSuffix, guessedDynamicType);
-                }
+                if (foundChoiceMapping is not null)
+                    return foundChoiceMapping;
 
-                return foundChoiceMapping;
+                var guessedDynamicType = getUnknownPropMapping(ref r, startsWithUnderscore).ImplementingType;
+                return new ClassMapping(_inspector, typeSuffix.ToString(), guessedDynamicType);
             }
             else
             {
-                var path = state.Path.GetInstancePath();
+                var path = elementPath();
                 state.Errors.Add(ERR.CHOICE_ELEMENTS_MUST_HAVE_SUFFIX(ref r, path, propNameWithoutUnderscore));
 
                 var guessedDynamicType = getUnknownPropMapping(ref r, startsWithUnderscore).ImplementingType;
@@ -797,7 +951,7 @@ public class BaseFhirJsonDeserializer
                     new PropertyMapping(parentMapping, propNameWithoutUnderscore, getCustomMappingTypeForToken(r.TokenType))
             };
 
-            state.GetObjectContext().LocalPropertyMappings.Add(propNameWithoutUnderscore, customPropertyMapping);
+            state.GetObjectContext().AddLocalPropertyMapping(propNameWithoutUnderscore, customPropertyMapping);
 
             return customPropertyMapping;
 

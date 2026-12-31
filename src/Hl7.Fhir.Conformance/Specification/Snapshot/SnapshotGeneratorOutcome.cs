@@ -316,7 +316,7 @@ namespace Hl7.Fhir.Specification.Snapshot
         // [WMR 20181211] R4: NEW
 
         // Constraining named slice w/o matching slice in base profile
-        public static readonly Issue PROFILE_ELEMENTDEF_SLICENAME_NOMATCH = Issue.Create(10012, OperationOutcome.IssueSeverity.Error, OperationOutcome.IssueType.Invalid);
+        public static readonly Issue PROFILE_ELEMENTDEF_SLICENAME_NOMATCH = Issue.Create(10018, OperationOutcome.IssueSeverity.Error, OperationOutcome.IssueType.Invalid);
         internal static OperationOutcome.IssueComponent CreateIssueSliceNameNoMatch(ElementDefinition elementDef)
         {
             var sliceName = elementDef.SliceName;
@@ -386,10 +386,28 @@ namespace Hl7.Fhir.Specification.Snapshot
             );
         }
 
+        // #3576 A logical model is allowed to derive directly from the FHIR Base type - there is no more
+        // specific ancestor in the FHIR type hierarchy for data that is neither a Resource nor a DataType.
+        // However, Base is only published as a resolvable StructureDefinition since R5, even though HL7
+        // tooling stamps this same version-independent canonical url regardless of the target release.
+        // The real Base definition is empty (an abstract root element without any children), so we can
+        // safely terminate the derivation chain there instead of failing.
+        public static readonly Issue PROFILE_BASE_TYPE_UNRESOLVED = Issue.Create(10017, OperationOutcome.IssueSeverity.Warning, OperationOutcome.IssueType.Incomplete);
+
+        internal OperationOutcome.IssueComponent addIssueBaseTypeUnresolved(StructureDefinition sd, string canonical)
+            => addIssue(
+                PROFILE_BASE_TYPE_UNRESOLVED,
+                $"The base definition '{canonical}' of logical model '{sd.Url}' could not be resolved in this FHIR release. " +
+                $"Treating Base as the terminal (empty) root of the derivation chain; the generated snapshot only contains " +
+                $"the content of the logical model itself.",
+                sd.Url,
+                canonical
+            );
+
         // [WMR 20190902] #1090 SnapshotGenerator should support logical models
         // StructureDefinition.type (1...1) is empty or missing
         // However for logical models we only need root element name, can parse from first element constraint
-        public static readonly Issue PROFILE_STRUCTURE_TYPE_MISSING = Issue.Create(10014, OperationOutcome.IssueSeverity.Warning, OperationOutcome.IssueType.Required);
+        public static readonly Issue PROFILE_STRUCTURE_TYPE_MISSING = Issue.Create(10019, OperationOutcome.IssueSeverity.Warning, OperationOutcome.IssueType.Required);
 
         internal OperationOutcome.IssueComponent addIssueStructureTypeMissing(StructureDefinition sd)
         {
@@ -397,6 +415,36 @@ namespace Hl7.Fhir.Specification.Snapshot
                 $"The StructureDefinition.type property is empty or missing.",
                 sd.Name
             ));
+        }
+
+        // #3600 The differential (and snapshot) elements must be ordered according to the order of the
+        // base definition. The snapshot generator matches the differential to the base by walking the base
+        // forward only, so an element that is positioned *before* an element that was already matched
+        // cannot be recognized as a constraint on the inherited element. Report this explicitly, instead
+        // of silently treating the element as a new (or invalid slice) element.
+        public static readonly Issue PROFILE_ELEMENTDEF_INVALID_ELEMENT_ORDER = Issue.Create(10020, OperationOutcome.IssueSeverity.Error, OperationOutcome.IssueType.Invalid);
+
+        internal static OperationOutcome.IssueComponent CreateIssueInvalidElementOrder(ElementDefinition elementDef)
+        {
+            var location = FormatLocation(elementDef);
+            return PROFILE_ELEMENTDEF_INVALID_ELEMENT_ORDER.ToIssueComponent(
+                $"Element '{location}' is out of order. Elements must be ordered according to the order of the elements in the base definition.",
+                location
+            );
+        }
+
+        // #3591 A differential path may not contain empty segments, e.g. 'Observation...unit'.
+        // Such an element cannot be matched to any element in the base and would otherwise silently
+        // produce a phantom parent element ('Observation.') and lose the constraints on the element.
+        public static readonly Issue PROFILE_ELEMENTDEF_INVALID_PATH = Issue.Create(10021, OperationOutcome.IssueSeverity.Error, OperationOutcome.IssueType.Invalid);
+
+        internal static OperationOutcome.IssueComponent CreateIssueInvalidPath(ElementDefinition elementDef)
+        {
+            var location = FormatLocation(elementDef);
+            return PROFILE_ELEMENTDEF_INVALID_PATH.ToIssueComponent(
+                $"Invalid path '{elementDef.Path}' in differential: name portion missing ('..'). The element is ignored.",
+                location
+            );
         }
     }
 }

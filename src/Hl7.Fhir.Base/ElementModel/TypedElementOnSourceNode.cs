@@ -221,12 +221,7 @@ namespace Hl7.Fhir.ElementModel
 #pragma warning restore CS0618 // Type or member is obsolete
                 {
                     if (tryParse(sourceText, typeof(P.DateTime), out var dateTimeVal))
-                    {
-                        // TruncateToDate converts 1991-02-03T11:22:33Z to 1991-02-03+00:00 which is not a valid date! 
-                        var date = (dateTimeVal as P.DateTime)!.TruncateToDate();
-                        // so we cut off timezone by converting it to timeoffset and cast back to date.
-                        return P.Date.FromDateTimeOffset(date.ToDateTimeOffset(0, 0, 0, TimeSpan.Zero));
-                    }
+                        return (dateTimeVal as P.DateTime)!.TruncateToDate();
                 }
 
                 raiseTypeError($"Literal '{sourceText}' cannot be parsed as a {InstanceType}.", _source, location: _source.Location);

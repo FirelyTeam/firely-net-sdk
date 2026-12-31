@@ -19,6 +19,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Xml;
+using COVE = Hl7.Fhir.Validation.CodedValidationException;
 using ERR = Hl7.Fhir.Serialization.FhirXmlException;
 using NotSupportedException = System.NotSupportedException;
 
@@ -58,6 +59,20 @@ public class BaseFhirXmlDeserializer
 
     private readonly ModelInspector _inspector;
 
+    // Caches DeserializerSettings.UsesStrictCaseBinding(), which is invoked for every element, per
+    // settings instance. The settings' relevant properties are init-only, so as long as the same
+    // instance is assigned to Settings, the cached answer remains valid.
+    private (DeserializerSettings settings, bool strict)? _caseBindingCache;
+
+    private bool usesStrictCaseBinding()
+    {
+        if (_caseBindingCache is { } cached && ReferenceEquals(cached.settings, Settings)) return cached.strict;
+
+        var strict = Settings.UsesStrictCaseBinding();
+        _caseBindingCache = (Settings, strict);
+        return strict;
+    }
+
     /// <summary>
     /// Deserialize the FHIR xml from the reader and create a new POCO resource containing the data from the reader.
     /// </summary>
@@ -68,15 +83,20 @@ public class BaseFhirXmlDeserializer
     /// <remarks>The <see cref="ParserSettings.ExceptionFilter"/> influences which issues are returned.</remarks>
     public bool TryDeserializeResource(XmlReader reader, [NotNullWhen(true)] out Resource? instance, out IEnumerable<CodedException> issues)
     {
-        PocoDeserializerState state = new();
+        var state = createState();
 
         // If the stream has just been opened, move to the first token. (skip processing instructions, comments, whitespaces etc.)
-        reader.MoveToContent();
+        reader.MoveToContent(state);
 
         if (reader.Settings is not null && reader.Settings.DtdProcessing != DtdProcessing.Prohibit)
             reader.Settings.DtdProcessing = DtdProcessing.Prohibit;
 
         instance = DeserializeResourceInternal(reader, state);
+
+        // Whatever is left after the root element has been read are the comments trailing the document.
+        if (instance is not null)
+            addSourceComments(instance, documentEnd: state.Comments?.Consume());
+
         issues = Settings.ExceptionFilter is { } filter
             ? state.Errors.Remove(filter)
             : state.Errors;
@@ -95,21 +115,27 @@ public class BaseFhirXmlDeserializer
     /// <remarks>The <see cref="ParserSettings.ExceptionFilter"/> influences which issues are returned.</remarks>
     public bool TryDeserializeElement(Type targetType, XmlReader reader, [NotNullWhen(true)] out Base? instance, out IEnumerable<CodedException> issues)
     {
-        PocoDeserializerState state = new();
+        var state = createState();
 
         // If the stream has just been opened, move to the first token. (skip processing instructions, comments, whitespaces etc.)
-        reader.MoveToContent();
+        reader.MoveToContent(state);
 
         if (reader.Settings is not null && reader.Settings.DtdProcessing != DtdProcessing.Prohibit)
             reader.Settings.DtdProcessing = DtdProcessing.Prohibit;
 
         instance = DeserializeElementInternal(targetType, reader, state);
+
+        // Whatever is left after the root element has been read are the comments trailing the document.
+        addSourceComments(instance, documentEnd: state.Comments?.Consume());
+
         issues = Settings.ExceptionFilter is { } filter
             ? state.Errors.Remove(filter)
             : state.Errors;
 
         return !issues.Any();
     }
+
+    private PocoDeserializerState createState() => new() { Comments = Settings.RetainComments ? new() : null };
 
     internal Resource? DeserializeResourceInternal(XmlReader reader, PocoDeserializerState state)
     {
@@ -177,7 +203,10 @@ public class BaseFhirXmlDeserializer
     {
         var (lineNumber, position) = reader.GenerateLineInfo();
         var hasValueAttribute = reader.GetAttribute("value") != null;
-        
+
+        // The comments collected since the previous element was closed are the ones preceding this element.
+        var commentsBefore = state.Comments?.Consume();
+
         if (Settings.AnnotateLineInfo)
             target.AddAnnotation(new XmlSerializationDetails { LineNumber = lineNumber, LinePosition = position });
 
@@ -187,6 +216,8 @@ public class BaseFhirXmlDeserializer
         validateNameSpace(reader, state);
 
         readAttributes(target, mapping, reader, state);
+
+        string[]? closingComments = null;
 
         //Empty elements have no children e.g. <foo value="bar/>)
         if (!reader.IsEmptyElement)
@@ -219,7 +250,14 @@ public class BaseFhirXmlDeserializer
                         state.ExitElement();
                 }
             }
+
+            // We are on the closing tag now, so anything collected after the last child closes this element.
+            // This has to be taken here, before the read at the end of this method moves past the closing tag
+            // and starts collecting the comments that precede our next sibling.
+            closingComments = state.Comments?.Consume();
         }
+
+        addSourceComments(target, commentsBefore, closingComments);
 
         if (Settings.Validator is not null)
         {
@@ -289,7 +327,7 @@ public class BaseFhirXmlDeserializer
             var context = new PocoValidationContext(
                 target,
                 _inspector,
-                state.Path.GetInstancePath,
+                state.Path.WithoutIndex().GetInstancePath,
                 lineNumber, position,
                 Settings.NarrativeValidation)
             {
@@ -329,11 +367,37 @@ public class BaseFhirXmlDeserializer
         return result;
     }
 
-    private static XHtml readXhtml(XmlReader reader)
+    private static XHtml readXhtml(XmlReader reader, PocoDeserializerState state)
     {
         var xhtml = reader.ReadOuterXml();
-        reader.MoveToContent();
+        reader.MoveToContent(state);
         return new XHtml(xhtml);
+    }
+
+    /// <summary>
+    /// Annotates the comments found around <paramref name="target"/> in the source data onto it, merging
+    /// them into the annotation when one is already present.
+    /// </summary>
+    /// <remarks>Only used when <see cref="DeserializerSettings.RetainComments"/> is on - without it there
+    /// are no comments to annotate, since none are collected.</remarks>
+    private static void addSourceComments(Base? target, string[]? before = null, string[]? closing = null, string[]? documentEnd = null)
+    {
+        if (target is null || (before is null && closing is null && documentEnd is null)) return;
+
+        var comments = target.Annotation<SourceComments>();
+
+        if (comments is null)
+        {
+            comments = new SourceComments();
+            target.AddAnnotation(comments);
+        }
+
+        if (before is not null) comments.CommentsBefore = combine(comments.CommentsBefore, before);
+        if (closing is not null) comments.ClosingComments = combine(comments.ClosingComments, closing);
+        if (documentEnd is not null) comments.DocumentEndComments = combine(comments.DocumentEndComments, documentEnd);
+
+        static string[] combine(string[]? existing, string[] added) =>
+            existing is not { Length: > 0 } ? added : [.. existing, .. added];
     }
 
     private static void addToList(IList target, object oneOrMoreThings)
@@ -362,10 +426,16 @@ public class BaseFhirXmlDeserializer
                 state.Errors.Add(ERR.INCORRECT_XHTML_NAMESPACE(reader, state.Path.GetInstancePath()));
             }
 
-            var xhtml = readXhtml(reader);
+            // Take the comments preceding the xhtml before reading on: readXhtml() moves past the div,
+            // and the comments it collects while doing so belong to whatever comes after it.
+            var commentsBefore = state.Comments?.Consume();
+
+            var xhtml = readXhtml(reader, state);
             if (Settings.AnnotateLineInfo)
                 xhtml.AddAnnotation(new XmlSerializationDetails { LineNumber = lineNumber, LinePosition = position });
-            
+
+            addSourceComments(xhtml, commentsBefore);
+
             return [xhtml];
         }
 
@@ -396,6 +466,11 @@ public class BaseFhirXmlDeserializer
                 var containedResource = DeserializeResourceInternal(reader, state);
                 if(containedResource is not null) result.Add(containedResource);
             }
+
+            // Comments between the resource and the closing tag of its container would otherwise leak into
+            // the element following the container, so treat them as closing the resource itself.
+            if (state.Comments?.Consume() is { } trailing && result.Count > 0)
+                addSourceComments(result[^1], closing: trailing);
         }
 
         switch (result.Count)
@@ -441,10 +516,15 @@ public class BaseFhirXmlDeserializer
                     if(propMapping.IsCollection)
                         state.SetIndex(0);
 
-                    readAttribute(target, propMapping, reader.LocalName, reader, state);
-
-                    if(!propMapping.RepresentsValueElement)
-                        state.ExitElement();
+                    try
+                    {
+                        readAttribute(target, propMapping, reader.LocalName, reader, state);
+                    }
+                    finally
+                    {
+                        if(!propMapping.RepresentsValueElement)
+                            state.ExitElement();
+                    }
                 }
             } while (reader.MoveToNextAttribute());
         }
@@ -476,6 +556,9 @@ public class BaseFhirXmlDeserializer
 
         if (target is PrimitiveType primitive && attributeName == "value")
         {
+            if (Settings.PrimitiveValueConverter is not null)
+                parsedValue = Settings.ConvertPrimitiveValue(parsedValue, propMapping.DeclaringClass);
+
             primitive.JsonValue = parsedValue;
 
             // Validator should not be called on the primitive values, this will
@@ -503,6 +586,9 @@ public class BaseFhirXmlDeserializer
 
             if (Settings.AnnotateLineInfo)
                 targetElement.AddAnnotation(new XmlSerializationDetails { LineNumber = lineNumber, LinePosition = position });
+
+            if (Settings.PrimitiveValueConverter is not null)
+                parsedValue = Settings.ConvertPrimitiveValue(parsedValue, targetElementMapping);
 
             targetElement.JsonValue = parsedValue;
 
@@ -560,15 +646,24 @@ public class BaseFhirXmlDeserializer
     /// Returns the <see cref="ClassMapping" /> for the object to be deserialized using the root property.
     /// </summary>
     /// <remarks>Assumes the reader is on the start of an object.</remarks>
-    private static ClassMapping determineClassMappingFromInstance(XmlReader reader, ModelInspector inspector, PocoDeserializerState state)
+    private ClassMapping determineClassMappingFromInstance(XmlReader reader, ModelInspector inspector, PocoDeserializerState state)
     {
         var resourceType = reader.LocalName;
 
-        return inspector.FindClassMapping(resourceType) switch
+        var resourceMapping = inspector.FindClassMapping(resourceType);
+        if (resourceMapping is null or { IsResource: false })
+            return new ClassMapping(inspector, resourceType, typeof(DynamicResource));
+
+        // The inspector finds resource types case-insensitively, so the data can still be parsed
+        // into the correct POCO, but a wrong-cased resource type name violates the spec and is
+        // reported. This is a model-level validation, so it is skipped when the validator is off.
+        if (Settings.Validator is not null && !string.Equals(resourceMapping.Name, resourceType, StringComparison.Ordinal))
         {
-            null or { IsResource: false } => new ClassMapping(inspector, resourceType, typeof(DynamicResource)),
-            { } resourceMapping => resourceMapping,
-        };
+            var (line, pos) = reader.GenerateLineInfo();
+            state.Errors.Add(COVE.WRONG_CASED_RESOURCE_TYPE(state.Path.GetInstancePath(), line, pos, resourceType, resourceMapping.Name));
+        }
+
+        return resourceMapping;
     }
 
     /// <summary>
@@ -584,9 +679,22 @@ public class BaseFhirXmlDeserializer
         PocoDeserializerState state,
         XmlReader reader)
     {
-        var propertyMapping = parentMapping.FindMappedElementByName(elementName)
-                                    ?? parentMapping.FindMappedElementByChoiceName(elementName)
-                                    ?? getUnknownPropMapping();
+        PropertyMapping? definedMapping = null;
+
+        if (parentMapping.TryFindElement(elementName) is { } lookup)
+        {
+            // The lookup also finds names that differ from a defined element name only by casing.
+            // Whether such a wrong-cased name is still bound to the element it nearly matches is
+            // decided by DeserializerSettings.UsesStrictCaseBinding (see there for the rationale):
+            // - lenient: bind, so the data ends up in the typed property where it is most useful;
+            // - strict: only bind exactly-cased names. A wrong-cased name falls through to
+            //   getUnknownPropMapping() below, so the data is preserved under its original name in
+            //   the overflow, and the validator reports it (WRONG_CASED_ELEMENT + UNKNOWN_ELEMENT).
+            if (lookup.IsExactCase || !usesStrictCaseBinding())
+                definedMapping = lookup.Mapping;
+        }
+
+        var propertyMapping = definedMapping ?? getUnknownPropMapping();
 
         ClassMapping propertyValueMapping = propertyMapping.Choice switch
         {
@@ -606,16 +714,14 @@ public class BaseFhirXmlDeserializer
 
         ClassMapping getChoiceClassMapping()
         {
-            string typeSuffix = elementName[propertyMapping.Name.Length..];
+            var typeSuffix = elementName.AsSpan(propertyMapping.Name.Length);
 
-            if (!string.IsNullOrEmpty(typeSuffix))
+            if (!typeSuffix.IsEmpty)
             {
-                var foundChoiceMapping = parentMapping.Inspector.FindClassMapping(typeSuffix);
-
-                if (foundChoiceMapping is null)
-                {
-                    foundChoiceMapping = new ClassMapping(_inspector, typeSuffix, getDynamicTypeMapping());
-                }
+                // Span-based lookup avoids allocating the suffix substring for the common case
+                // where the suffix resolves to a known type.
+                var foundChoiceMapping = parentMapping.Inspector.FindClassMapping(typeSuffix)
+                                         ?? new ClassMapping(_inspector, typeSuffix.ToString(), getDynamicTypeMapping());
 
                 return foundChoiceMapping;
             }

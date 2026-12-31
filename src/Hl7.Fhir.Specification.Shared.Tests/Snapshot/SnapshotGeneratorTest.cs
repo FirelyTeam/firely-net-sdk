@@ -76,6 +76,41 @@ namespace Hl7.Fhir.Specification.Tests
             _testResolver = new CachedResolver(new MultiResolver(_standardFhirSource, _source));
         }
 
+        // #3798 Expanding a profile must not write to its base when the base has a correct snapshot,
+        // so a base shared through a resolver cache is only read.
+        [TestMethod]
+        public async Tasks.Task ExpandingAProfileOnlyReadsTheSnapshotOfItsBase()
+        {
+            var cache = new CachedResolver(_standardFhirSource);
+            var observation = await cache.FindStructureDefinitionAsync("http://hl7.org/fhir/StructureDefinition/Observation");
+            var bases = observation.Snapshot.Element.Select(e => e.Base).ToList();
+
+            var profile = new StructureDefinition
+            {
+                Url = "http://example.org/fhir/StructureDefinition/MyObservation",
+                Name = "MyObservation",
+                Status = PublicationStatus.Draft,
+                Kind = StructureDefinition.StructureDefinitionKind.Resource,
+                Abstract = false,
+                Type = "Observation",
+                BaseDefinition = "http://hl7.org/fhir/StructureDefinition/Observation",
+                Derivation = StructureDefinition.TypeDerivationRule.Constraint,
+                Differential = new StructureDefinition.DifferentialComponent
+                {
+                    Element = new List<ElementDefinition> { new("Observation.status") { Short = "Status" } }
+                }
+            };
+            var generator = new SnapshotGenerator(new MultiResolver(cache, new InMemoryResourceResolver(profile)), new SnapshotGeneratorSettings());
+
+            for (var i = 0; i < 2; i++)
+            {
+                await generator.UpdateAsync(profile);
+                generator.Outcome.Should().BeNull();
+                profile.HasSnapshot.Should().BeTrue();
+                observation.Snapshot.Element.Select(e => e.Base).Should().Equal(bases, ReferenceEquals);
+            }
+        }
+
         private StructureDefinition createStructureDefinition(string url, params ElementDefinition[] elements)
         {
             return new StructureDefinition
@@ -3357,6 +3392,125 @@ namespace Hl7.Fhir.Specification.Tests
             assertIssue(outcome.Issue[0], Issue.UNAVAILABLE_REFERENCED_PROFILE, profile.BaseDefinition);
         }
 
+        // [EK 20260914] #3600 A differential that is not ordered according to the base definition cannot be
+        // matched by the (forward-only) snapshot generator. Report a clear issue instead of silently treating
+        // the element as a new element (which surfaces downstream as a confusing error).
+        [TestMethod]
+        public async Tasks.Task TestOutOfOrderDifferentialElement()
+        {
+            // Location.mode precedes Location.type in the base definition, so this differential is out of order
+            var profile = new StructureDefinition()
+            {
+                Type = FHIRAllTypes.Location.GetLiteral(),
+                BaseDefinition = ModelInfo.CanonicalUriForFhirCoreType(FHIRAllTypes.Location).Value,
+                Name = "MyOutOfOrderLocation",
+                Url = "http://example.org/fhir/StructureDefinition/MyOutOfOrderLocation",
+                Derivation = StructureDefinition.TypeDerivationRule.Constraint,
+                Kind = StructureDefinition.StructureDefinitionKind.Resource,
+                Differential = new StructureDefinition.DifferentialComponent()
+                {
+                    Element = new List<ElementDefinition>()
+                    {
+                        new ElementDefinition("Location"),
+                        new ElementDefinition("Location.type") { Min = 1 },
+                        new ElementDefinition("Location.mode") { Min = 1 }
+                    }
+                }
+            };
+
+            var resolver = new InMemoryResourceResolver(profile);
+            var multiResolver = new MultiResolver(_testResolver, resolver);
+            _generator = new SnapshotGenerator(multiResolver, _settings);
+
+            var (_, expanded) = await generateSnapshotAndCompare(profile);
+            Assert.IsNotNull(expanded);
+            Assert.IsTrue(expanded.HasSnapshot);
+
+            dumpOutcome(_generator.Outcome);
+            var issues = _generator.Outcome?.Issue ?? new List<OperationOutcome.IssueComponent>();
+            Assert.HasCount(1, issues);
+            assertIssue(issues[0], SnapshotGenerator.PROFILE_ELEMENTDEF_INVALID_ELEMENT_ORDER, null, "Location.mode");
+        }
+
+        // [EK 20260916] #3600 Same as above, but the out-of-order element is a renamed choice type element
+        // (valueString constrains value[x], which precedes Observation.method in the base definition).
+        [TestMethod]
+        public async Tasks.Task TestOutOfOrderRenamedChoiceElement()
+        {
+            var profile = new StructureDefinition()
+            {
+                Type = FHIRAllTypes.Observation.GetLiteral(),
+                BaseDefinition = ModelInfo.CanonicalUriForFhirCoreType(FHIRAllTypes.Observation).Value,
+                Name = "MyOutOfOrderObservation",
+                Url = "http://example.org/fhir/StructureDefinition/MyOutOfOrderObservation",
+                Derivation = StructureDefinition.TypeDerivationRule.Constraint,
+                Kind = StructureDefinition.StructureDefinitionKind.Resource,
+                Differential = new StructureDefinition.DifferentialComponent()
+                {
+                    Element = new List<ElementDefinition>()
+                    {
+                        new ElementDefinition("Observation"),
+                        new ElementDefinition("Observation.method") { Min = 1 },
+                        new ElementDefinition("Observation.valueString") { Type = new List<ElementDefinition.TypeRefComponent>() { new ElementDefinition.TypeRefComponent() { Code = FHIRAllTypes.String.GetLiteral() } } }
+                    }
+                }
+            };
+
+            var resolver = new InMemoryResourceResolver(profile);
+            var multiResolver = new MultiResolver(_testResolver, resolver);
+            _generator = new SnapshotGenerator(multiResolver, _settings);
+
+            var (_, expanded) = await generateSnapshotAndCompare(profile);
+            Assert.IsNotNull(expanded);
+            Assert.IsTrue(expanded.HasSnapshot);
+
+            dumpOutcome(_generator.Outcome);
+            var issues = _generator.Outcome?.Issue ?? new List<OperationOutcome.IssueComponent>();
+            Assert.HasCount(1, issues);
+            assertIssue(issues[0], SnapshotGenerator.PROFILE_ELEMENTDEF_INVALID_ELEMENT_ORDER, null, "Observation.valueString");
+        }
+
+        // [EK 20260930] #3591 A '..' in a differential path used to produce a phantom element 'Observation.'
+        // and silently lose the constraint. Report an issue and skip the element instead.
+        [TestMethod]
+        public async Tasks.Task TestDifferentialPathWithEmptySegment()
+        {
+            var profile = new StructureDefinition()
+            {
+                Type = FHIRAllTypes.Observation.GetLiteral(),
+                BaseDefinition = ModelInfo.CanonicalUriForFhirCoreType(FHIRAllTypes.Observation).Value,
+                Name = "MyDoubleDotObservation",
+                Url = "http://example.org/fhir/StructureDefinition/MyDoubleDotObservation",
+                Derivation = StructureDefinition.TypeDerivationRule.Constraint,
+                Kind = StructureDefinition.StructureDefinitionKind.Resource,
+                Differential = new StructureDefinition.DifferentialComponent()
+                {
+                    Element = new List<ElementDefinition>()
+                    {
+                        new ElementDefinition("Observation...unit") { Fixed = new FhirString("%") }
+                    }
+                }
+            };
+
+            var resolver = new InMemoryResourceResolver(profile);
+            var multiResolver = new MultiResolver(_testResolver, resolver);
+            _generator = new SnapshotGenerator(multiResolver, _settings);
+
+            var (_, expanded) = await generateSnapshotAndCompare(profile);
+            Assert.IsNotNull(expanded);
+            Assert.IsTrue(expanded.HasSnapshot);
+
+            dumpOutcome(_generator.Outcome);
+            var issues = _generator.Outcome?.Issue ?? new List<OperationOutcome.IssueComponent>();
+            Assert.HasCount(1, issues);
+            assertIssue(issues[0], SnapshotGenerator.PROFILE_ELEMENTDEF_INVALID_PATH, null, "Observation...unit");
+
+            // No phantom element, and the snapshot is identical to the base
+            Assert.IsFalse(expanded.Snapshot.Element.Any(e => e.Path.EndsWith(".")));
+            var baseSd = await _testResolver.FindStructureDefinitionForCoreTypeAsync(FHIRAllTypes.Observation);
+            Assert.HasCount(baseSd.Snapshot.Element.Count, expanded.Snapshot.Element);
+        }
+
         private static StructureDefinition ObservationTypeResliceProfile => new()
         {
             Type = FHIRAllTypes.Observation.GetLiteral(),
@@ -4261,6 +4415,104 @@ namespace Hl7.Fhir.Specification.Tests
             // Full expansion should also generate same outcome issue
             Assert.HasCount(1, issues);
             assertIssue(issues[0], SnapshotGenerator.PROFILE_ELEMENTDEF_INVALID_PROFILE_TYPE);
+        }
+
+        // [EK 20260824] #3583: A differential element with a complex type profile reference ("canonicalUrl#elementName")
+        // that also has child constraints in the differential (so mustExpandElement() is true) must correctly
+        // expand the referenced fragment ("elementName" = the sliceName of a sub-extension) and merge the child
+        // constraints on top of it. Previously this crashed with NotSupportedException, because mergeTypeProfiles
+        // used JumpToNameReference (the ContentReference/id-based lookup mechanism) instead of a SliceName lookup.
+        // Note: fixture t13 (Type Slicing) uses the same "...patient-nationality#code" reference WITHOUT child
+        // constraints, so mustExpandElement() is false there and it never hit the broken path.
+        [TestMethod]
+        public async Tasks.Task TestComplexTypeProfileReferenceWithChildConstraints()
+        {
+            var sdPatient = new StructureDefinition()
+            {
+                Type = FHIRAllTypes.Patient.GetLiteral(),
+                BaseDefinition = ModelInfo.CanonicalUriForFhirCoreType(FHIRAllTypes.Patient),
+                Name = "MyNationalityPatient",
+                Url = "http://example.org/fhir/StructureDefinition/MyNationalityPatient",
+                Derivation = StructureDefinition.TypeDerivationRule.Constraint,
+                Differential = new StructureDefinition.DifferentialComponent()
+                {
+                    Element = new List<ElementDefinition>()
+                    {
+                        new ElementDefinition("Patient.extension")
+                        {
+                            Slicing = new ElementDefinition.SlicingComponent()
+                            {
+                                Discriminator = new List<ElementDefinition.DiscriminatorComponent>()
+                                {
+                                    new ElementDefinition.DiscriminatorComponent()
+                                    { Type = ElementDefinition.DiscriminatorType.Value, Path = "url" }
+                                },
+                                Rules = ElementDefinition.SlicingRules.Open
+                            }
+                        },
+                        new ElementDefinition("Patient.extension")
+                        {
+                            SliceName = "nationality",
+                            Type = new List<ElementDefinition.TypeRefComponent>()
+                            {
+                                new ElementDefinition.TypeRefComponent()
+                                {
+                                    Code = FHIRAllTypes.Extension.GetLiteral(),
+                                    Profile = new string[] { "http://hl7.org/fhir/StructureDefinition/patient-nationality" }
+                                }
+                            }
+                        },
+                        new ElementDefinition("Patient.extension.extension")
+                        {
+                            Slicing = new ElementDefinition.SlicingComponent()
+                            {
+                                Discriminator = new List<ElementDefinition.DiscriminatorComponent>()
+                                {
+                                    new ElementDefinition.DiscriminatorComponent()
+                                    { Type = ElementDefinition.DiscriminatorType.Value, Path = "url" }
+                                },
+                                Rules = ElementDefinition.SlicingRules.Open
+                            }
+                        },
+                        new ElementDefinition("Patient.extension.extension")
+                        {
+                            SliceName = "code",
+                            Type = new List<ElementDefinition.TypeRefComponent>()
+                            {
+                                new ElementDefinition.TypeRefComponent()
+                                {
+                                    Code = FHIRAllTypes.Extension.GetLiteral(),
+                                    // Complex type profile reference including an element name fragment
+                                    Profile = new string[] { "http://hl7.org/fhir/StructureDefinition/patient-nationality#code" }
+                                }
+                            }
+                        },
+                        // Child constraint below the element carrying the complex profile reference,
+                        // so mustExpandElement() returns true and mergeTypeProfiles tries to expand the fragment
+                        new ElementDefinition("Patient.extension.extension.value[x]")
+                        {
+                            Short = "The nationality code"
+                        }
+                    }
+                }
+            };
+
+            _generator = new SnapshotGenerator(_testResolver, _settings);
+            await _generator.UpdateAsync(sdPatient);
+
+            Assert.IsTrue(sdPatient.HasSnapshot);
+            dumpOutcome(_generator.Outcome);
+            Assert.IsNull(_generator.Outcome);
+
+            sdPatient.Snapshot.Element.Dump();
+
+            var nav = ElementDefinitionNavigator.ForSnapshot(sdPatient);
+            Assert.IsTrue(nav.JumpToFirst("Patient.extension.extension"));
+            Assert.IsTrue(nav.MoveToNextSliceAtAnyLevel("code"));
+            // The child constraint from the differential (Short on value[x]) must be merged
+            // into the expanded fragment of the external extension, not just silently dropped
+            Assert.IsTrue(nav.MoveToChild("value[x]"));
+            Assert.AreEqual("The nationality code", nav.Current.Short);
         }
 
         // [WMR 20170306] Verify that the snapshot generator determines and merges the correct base element for slices
@@ -9108,6 +9360,400 @@ namespace Hl7.Fhir.Specification.Tests
         }
 
 
+        // #3576 SnapshotGenerator silently dropped the children of a logical model element that has
+        // neither a type code nor a contentReference ("named elements" style logical models, as used by
+        // e.g. the CDS Hooks logical models). The whole nested subtree disappeared from the snapshot,
+        // which made validation against such a profile vacuously succeed.
+
+        private static ElementDefinition logicalElement(string path, string typeCode = null, int? min = null, string max = null)
+        {
+            var result = new ElementDefinition(path);
+            if (min is not null) { result.Min = min; }
+            if (max is not null) { result.Max = max; }
+            if (typeCode is not null)
+            {
+                result.Type = new List<ElementDefinition.TypeRefComponent>
+                {
+                    new() { Code = typeCode }
+                };
+            }
+            return result;
+        }
+
+        private static StructureDefinition createLogicalModel(string name, string baseDefinition, params ElementDefinition[] elements)
+            => new()
+            {
+                Url = "http://example.org/fhir/StructureDefinition/" + name,
+                Name = name,
+                Status = PublicationStatus.Draft,
+                Kind = StructureDefinition.StructureDefinitionKind.Logical,
+                Abstract = false,
+                Derivation = StructureDefinition.TypeDerivationRule.Specialization,
+                Type = "http://example.org/fhir/StructureDefinition/" + name,
+                BaseDefinition = baseDefinition,
+                Differential = new StructureDefinition.DifferentialComponent { Element = elements.ToList() }
+            };
+
+        [TestMethod]
+        public async Tasks.Task TestLogicalModelWithAnonymousNestedElements()
+        {
+            // A logical model in the style of the CDS Hooks models: nested anonymous elements
+            // ("context", "context.draftOrders") that have no type code at all; their content is
+            // defined inline by the differential.
+            var model = createLogicalModel("CdsHookRequest", ModelInfo.CanonicalUriForFhirCoreType(FHIRAllTypes.Element),
+                logicalElement("CdsHookRequest"),
+                logicalElement("CdsHookRequest.hook", "string", 1, "1"),
+                logicalElement("CdsHookRequest.hookInstance", "string", 1, "1"),
+                logicalElement("CdsHookRequest.context", min: 1, max: "1"),
+                logicalElement("CdsHookRequest.context.patientId", "string", 1, "1"),
+                logicalElement("CdsHookRequest.context.userId", "string", 0, "1"),
+                logicalElement("CdsHookRequest.context.draftOrders", min: 0, max: "1"),
+                logicalElement("CdsHookRequest.context.draftOrders.resourceType", "string", 1, "1")
+            );
+
+            var (_, expanded) = await generateSnapshotAndCompare(model);
+            dumpOutcome(_generator.Outcome);
+
+            Assert.IsNotNull(expanded);
+            Assert.IsTrue(expanded.HasSnapshot);
+
+            var elems = expanded.Snapshot.Element;
+            var paths = elems.Select(e => e.Path).ToList();
+
+            // Elements inherited from the base definition (Element), rebased onto the model root
+            Assert.AreEqual("CdsHookRequest", paths[0]);
+            CollectionAssert.Contains(paths, "CdsHookRequest.id");
+            CollectionAssert.Contains(paths, "CdsHookRequest.extension");
+
+            // Elements introduced by the differential, including the anonymous nested subtrees.
+            // Before the fix, everything below "CdsHookRequest.context" was silently dropped.
+            CollectionAssert.Contains(paths, "CdsHookRequest.hook");
+            CollectionAssert.Contains(paths, "CdsHookRequest.hookInstance");
+            CollectionAssert.Contains(paths, "CdsHookRequest.context");
+            CollectionAssert.Contains(paths, "CdsHookRequest.context.patientId");
+            CollectionAssert.Contains(paths, "CdsHookRequest.context.userId");
+            CollectionAssert.Contains(paths, "CdsHookRequest.context.draftOrders");
+            CollectionAssert.Contains(paths, "CdsHookRequest.context.draftOrders.resourceType");
+
+            // The nested elements are properly merged, not just copied
+            var patientId = elems.Single(e => e.Path == "CdsHookRequest.context.patientId");
+            Assert.AreEqual(1, patientId.Min);
+            Assert.AreEqual("1", patientId.Max);
+            Assert.AreEqual("string", patientId.Type.Single().Code);
+
+            // Verify sdf-8b: "All snapshot elements must have a base definition"
+            foreach (var elem in elems)
+            {
+                Assert.IsNotNull(elem.Base, $"Element '{elem.Path}' has no base component.");
+                Assert.IsNotNull(elem.Base.Path);
+            }
+
+            // The snapshot must be a proper tree, i.e. every non-root element must have a parent
+            foreach (var path in paths.Skip(1))
+            {
+                var parentPath = ElementDefinitionNavigator.GetParentPath(path);
+                CollectionAssert.Contains(paths, parentPath, $"Element '{path}' has no parent in the snapshot.");
+            }
+        }
+
+#if R5 // Only R5 (and later) defines a StructureDefinition for 'Base'
+        // #3597 Inline children of a new element that is typed 'Base' (which has no snapshot children of its own)
+        // were emitted one level too high, e.g. "Model.b" instead of "Model.a.b".
+        [TestMethod]
+        [DataRow(false, DisplayName = "Base-typed element is the last element")]
+        [DataRow(true, DisplayName = "Base-typed element is followed by a sibling")]
+        public async Tasks.Task TestLogicalModelWithInlineChildrenOfBaseTypedElement(bool withSibling)
+        {
+            var elements = new List<ElementDefinition>
+            {
+                logicalElement("BaseTypedModel"),
+                logicalElement("BaseTypedModel.a", "Base", 0, "*"),
+                logicalElement("BaseTypedModel.a.b", "code", 1, "1"),
+                logicalElement("BaseTypedModel.a.c", "string", 0, "1")
+            };
+            var expectedPaths = new List<string>
+            {
+                "BaseTypedModel", "BaseTypedModel.id", "BaseTypedModel.extension",
+                "BaseTypedModel.a", "BaseTypedModel.a.b", "BaseTypedModel.a.c"
+            };
+            if (withSibling)
+            {
+                elements.Add(logicalElement("BaseTypedModel.d", "string", 0, "1"));
+                expectedPaths.Add("BaseTypedModel.d");
+            }
+
+            var model = createLogicalModel("BaseTypedModel", ModelInfo.CanonicalUriForFhirCoreType(FHIRAllTypes.Element), elements.ToArray());
+
+            var (_, expanded) = await generateSnapshotAndCompare(model);
+            dumpOutcome(_generator.Outcome);
+
+            Assert.IsNotNull(expanded);
+            Assert.IsTrue(expanded.HasSnapshot);
+
+            var snapshot = expanded.Snapshot.Element;
+            CollectionAssert.AreEqual(expectedPaths, snapshot.Select(e => e.Path).ToList());
+            CollectionAssert.AreEqual(expectedPaths, snapshot.Select(e => e.ElementId).ToList());
+
+            foreach (var elem in snapshot.Where(e => e.Path.StartsWith("BaseTypedModel.a.")))
+            {
+                Assert.AreEqual(elem.Path, elem.Base.Path);
+            }
+        }
+#endif
+
+        [TestMethod]
+        public async Tasks.Task TestLogicalModelDerivedFromLogicalModel()
+        {
+            // A logical model constraining another logical model; verify that inherited elements are
+            // merged (not duplicated) and that overrides are applied.
+            var baseModel = createLogicalModel("BaseModel", ModelInfo.CanonicalUriForFhirCoreType(FHIRAllTypes.Element),
+                logicalElement("BaseModel"),
+                logicalElement("BaseModel.name", "string", 0, "1"),
+                logicalElement("BaseModel.optional", "string", 0, "*"),
+                logicalElement("BaseModel.nested", min: 0, max: "1"),
+                logicalElement("BaseModel.nested.inner", "string", 0, "1")
+            );
+
+            var derived = new StructureDefinition
+            {
+                Url = "http://example.org/fhir/StructureDefinition/DerivedModel",
+                Name = "DerivedModel",
+                Status = PublicationStatus.Draft,
+                Kind = StructureDefinition.StructureDefinitionKind.Logical,
+                Abstract = false,
+                Derivation = StructureDefinition.TypeDerivationRule.Constraint,
+                Type = baseModel.Type,
+                BaseDefinition = baseModel.Url,
+                Differential = new StructureDefinition.DifferentialComponent
+                {
+                    Element = new List<ElementDefinition>
+                    {
+                        // Override an inherited element...
+                        logicalElement("BaseModel.optional", min: 1, max: "1"),
+                        // ...and an inherited element inside an anonymous nested element
+                        logicalElement("BaseModel.nested.inner", min: 1, max: "1")
+                    }
+                }
+            };
+
+            var resolver = new CachedResolver(new MultiResolver(new InMemoryResourceResolver(baseModel), _testResolver));
+            _generator = new SnapshotGenerator(resolver, _settings);
+            await _generator.UpdateAsync(derived);
+            dumpOutcome(_generator.Outcome);
+
+            Assert.IsTrue(derived.HasSnapshot);
+            var elems = derived.Snapshot.Element;
+
+            // Inherited, unconstrained
+            var name = elems.Single(e => e.Path == "BaseModel.name");
+            Assert.AreEqual(0, name.Min);
+            Assert.AreEqual("1", name.Max);
+
+            // Inherited and overridden
+            var optional = elems.Single(e => e.Path == "BaseModel.optional");
+            Assert.AreEqual(1, optional.Min);
+            Assert.AreEqual("1", optional.Max);
+            // ... but the base cardinality is still the one from the base model
+            Assert.AreEqual("*", optional.Base.Max);
+
+            // Inherited from an anonymous nested element, and overridden
+            var inner = elems.Single(e => e.Path == "BaseModel.nested.inner");
+            Assert.AreEqual(1, inner.Min);
+            Assert.AreEqual("1", inner.Max);
+            Assert.AreEqual("string", inner.Type.Single().Code);
+        }
+
+        // #3576 Regression test: the snapshot of a logical model with an anonymous nested element
+        // must not be empty, and must not lose the nested subtree.
+        [TestMethod]
+        public async Tasks.Task TestLogicalModelSnapshotIsNotEmpty()
+        {
+            var model = createLogicalModel("MinimalModel", ModelInfo.CanonicalUriForFhirCoreType(FHIRAllTypes.Element),
+                logicalElement("MinimalModel"),
+                logicalElement("MinimalModel.wrapper", min: 1, max: "1"),
+                logicalElement("MinimalModel.wrapper.leaf", "string", 1, "1")
+            );
+
+            _generator = new SnapshotGenerator(_testResolver, _settings);
+            await _generator.UpdateAsync(model);
+            dumpOutcome(_generator.Outcome);
+
+            Assert.IsTrue(model.HasSnapshot, "Expected a non-empty snapshot for a kind=logical StructureDefinition.");
+            Assert.IsTrue(model.Snapshot.Element.Count > 0);
+
+            var leaf = model.Snapshot.Element.SingleOrDefault(e => e.Path == "MinimalModel.wrapper.leaf");
+            Assert.IsNotNull(leaf, "The child of the untyped element 'MinimalModel.wrapper' was dropped from the snapshot.");
+            Assert.AreEqual(1, leaf.Min);
+            Assert.AreEqual("1", leaf.Max);
+        }
+
+        // #3576 kind=logical StructureDefinitions are allowed to derive directly from the FHIR Base type,
+        // but Base is only published as a resolvable StructureDefinition since R5 - R4/R4B never shipped
+        // one, even though HL7 tooling stamps the same version-independent canonical url regardless of the
+        // target release (e.g. CDSHooksElement in hl7.fhir.uv.tools.r4). Since the real Base definition is
+        // empty, the snapshot generator terminates the derivation chain there with a warning, rather than
+        // failing and producing an empty snapshot.
+
+        private const string BaseTypeCanonical = "http://hl7.org/fhir/StructureDefinition/Base";
+
+        /// <summary>
+        /// Wraps another resolver, but refuses to resolve a fixed set of canonicals. Used to simulate the
+        /// R4/R4B situation - where Base is simply not published - in every FHIR release under test.
+        /// Note that in R5, Base is a real (and needed) part of the core type hierarchy: Element derives
+        /// from it. So the models used with this resolver must not depend on any core type.
+        /// </summary>
+        private sealed class BlockingResolver(IAsyncResourceResolver inner, params string[] blocked) : IAsyncResourceResolver
+        {
+#pragma warning disable CS0618 // Type or member is obsolete
+            public Tasks.Task<Resource> ResolveByCanonicalUriAsync(string uri)
+                => blocked.Contains(uri) ? Tasks.Task.FromResult<Resource>(null) : inner.ResolveByCanonicalUriAsync(uri);
+
+            public Tasks.Task<Resource> ResolveByUriAsync(string uri)
+                => blocked.Contains(uri) ? Tasks.Task.FromResult<Resource>(null) : inner.ResolveByUriAsync(uri);
+#pragma warning restore CS0618 // Type or member is obsolete
+        }
+
+        /// <summary>A resolver that resolves the core types, but not <c>Base</c>.</summary>
+        private IAsyncResourceResolver resolverWithoutBaseType(params StructureDefinition[] extra)
+            => new CachedResolver(new BlockingResolver(
+                new MultiResolver(new InMemoryResourceResolver(extra), _testResolver), BaseTypeCanonical));
+
+        [TestMethod]
+        public async Tasks.Task TestLogicalModelWithUnresolvableBaseType()
+        {
+            // Note: only anonymous (untyped) elements, so that nothing needs the core type hierarchy -
+            // see the remark on BlockingResolver
+            var model = createLogicalModel("CdsHooksElement", BaseTypeCanonical,
+                logicalElement("CdsHooksElement"),
+                logicalElement("CdsHooksElement.hook", min: 1, max: "1"),
+                logicalElement("CdsHooksElement.context", min: 1, max: "1"),
+                logicalElement("CdsHooksElement.context.patientId", min: 1, max: "1")
+            );
+
+            // Note: Base is deliberately *not* resolvable through this resolver
+            _generator = new SnapshotGenerator(resolverWithoutBaseType(), _settings);
+            await _generator.UpdateAsync(model);
+            dumpOutcome(_generator.Outcome);
+
+            // Generation must succeed, with the model's own differential content
+            Assert.IsTrue(model.HasSnapshot, "Expected a snapshot, even though Base could not be resolved.");
+            var paths = model.Snapshot.Element.Select(e => e.Path).ToList();
+            CollectionAssert.AreEqual(
+                new[] { "CdsHooksElement", "CdsHooksElement.hook", "CdsHooksElement.context", "CdsHooksElement.context.patientId" },
+                paths);
+
+            var hook = model.Snapshot.Element.Single(e => e.Path == "CdsHooksElement.hook");
+            Assert.AreEqual(1, hook.Min);
+            Assert.AreEqual("1", hook.Max);
+
+            // ... and report the unresolved base as a warning, not an error
+            Assert.IsNotNull(_generator.Outcome);
+            var issue = _generator.Outcome.Issue.Single();
+            Assert.AreEqual(OperationOutcome.IssueSeverity.Warning, issue.Severity);
+            Assert.AreEqual(SnapshotGenerator.PROFILE_BASE_TYPE_UNRESOLVED.Code.ToString(), issue.Details.Coding[0].Code);
+            StringAssert.Contains(issue.Details.Text, BaseTypeCanonical);
+            StringAssert.Contains(issue.Details.Text, model.Url);
+            Assert.IsFalse(_generator.Outcome.Issue.Any(i => i.Severity == OperationOutcome.IssueSeverity.Error));
+        }
+
+        [TestMethod]
+        public async Tasks.Task TestLogicalModelDerivedFromModelWithUnresolvableBaseType()
+        {
+            // The normal shape of the CDS Hooks models: they derive from CDSHooksElement, which in turn
+            // derives from the unresolvable Base. Verify that the recursive expansion of the parent also
+            // succeeds, and that the child inherits the parent's elements.
+            var parent = createLogicalModel("CdsHooksElement", BaseTypeCanonical,
+                logicalElement("CdsHooksElement"),
+                logicalElement("CdsHooksElement.hook", min: 1, max: "1")
+            );
+
+            var child = new StructureDefinition
+            {
+                Url = "http://example.org/fhir/StructureDefinition/CdsHooksRequest",
+                Name = "CdsHooksRequest",
+                Status = PublicationStatus.Draft,
+                Kind = StructureDefinition.StructureDefinitionKind.Logical,
+                Abstract = false,
+                Derivation = StructureDefinition.TypeDerivationRule.Constraint,
+                Type = parent.Type,
+                BaseDefinition = parent.Url,
+                Differential = new StructureDefinition.DifferentialComponent
+                {
+                    Element = new List<ElementDefinition>
+                    {
+                        logicalElement("CdsHooksElement.hookInstance", min: 1, max: "1")
+                    }
+                }
+            };
+
+            _generator = new SnapshotGenerator(resolverWithoutBaseType(parent), _settings);
+            await _generator.UpdateAsync(child);
+            dumpOutcome(_generator.Outcome);
+
+            Assert.IsTrue(child.HasSnapshot);
+            var paths = child.Snapshot.Element.Select(e => e.Path).ToList();
+            CollectionAssert.Contains(paths, "CdsHooksElement.hook");         // inherited from the parent
+            CollectionAssert.Contains(paths, "CdsHooksElement.hookInstance"); // introduced by the child
+
+            Assert.IsFalse(_generator.Outcome?.Issue.Any(i => i.Severity == OperationOutcome.IssueSeverity.Error) == true);
+        }
+
+        // #3576 Regression test: the special case above is narrowly scoped to (kind=logical AND Base).
+        // Any other unresolvable base definition must keep failing exactly as it did before.
+        [TestMethod]
+        public async Tasks.Task TestLogicalModelWithOtherUnresolvableBaseTypeStillFails()
+        {
+            var model = createLogicalModel("SomeModel", "http://example.org/fhir/StructureDefinition/DoesNotExist",
+                logicalElement("SomeModel"),
+                logicalElement("SomeModel.name", "string", 1, "1")
+            );
+
+            _generator = new SnapshotGenerator(resolverWithoutBaseType(), _settings);
+            await _generator.UpdateAsync(model);
+            dumpOutcome(_generator.Outcome);
+
+            Assert.IsFalse(model.HasSnapshot, "An unresolvable base definition other than Base must remain fatal.");
+            Assert.IsNotNull(_generator.Outcome);
+            Assert.IsTrue(_generator.Outcome.Issue.Any(i =>
+                i.Severity == OperationOutcome.IssueSeverity.Error &&
+                i.Details.Coding[0].Code == Issue.UNAVAILABLE_REFERENCED_PROFILE.Code.ToString()));
+        }
+
+        [TestMethod]
+        public async Tasks.Task TestNonLogicalModelWithUnresolvableBaseTypeStillFails()
+        {
+            // Same unresolvable Base, but on a complex-type: the special case must not apply here
+            var complexType = new StructureDefinition
+            {
+                Url = "http://example.org/fhir/StructureDefinition/MyComplexType",
+                Name = "MyComplexType",
+                Status = PublicationStatus.Draft,
+                Kind = StructureDefinition.StructureDefinitionKind.ComplexType,
+                Abstract = false,
+                Derivation = StructureDefinition.TypeDerivationRule.Specialization,
+                Type = "MyComplexType",
+                BaseDefinition = BaseTypeCanonical,
+                Differential = new StructureDefinition.DifferentialComponent
+                {
+                    Element = new List<ElementDefinition>
+                    {
+                        logicalElement("MyComplexType"),
+                        logicalElement("MyComplexType.name", "string", 1, "1")
+                    }
+                }
+            };
+
+            _generator = new SnapshotGenerator(resolverWithoutBaseType(), _settings);
+            await _generator.UpdateAsync(complexType);
+            dumpOutcome(_generator.Outcome);
+
+            Assert.IsFalse(complexType.HasSnapshot, "The Base special case must only apply to kind=logical.");
+            Assert.IsNotNull(_generator.Outcome);
+            Assert.IsTrue(_generator.Outcome.Issue.Any(i =>
+                i.Severity == OperationOutcome.IssueSeverity.Error &&
+                i.Details.Coding[0].Code == Issue.UNAVAILABLE_REFERENCED_PROFILE.Code.ToString()));
+        }
+
         // #1123 SnapshotGenerator - ElementDefinition.base is empty for children of contentreference
 
         [TestMethod]
@@ -10533,6 +11179,137 @@ namespace Hl7.Fhir.Specification.Tests
 
             baseElement.Should().NotBeNull();
             element.Comment.Should().Be(baseElement.Comment);
+        }
+
+        private const string ADDITIONAL_BINDING = "http://hl7.org/fhir/tools/StructureDefinition/additional-binding";
+
+        private static Extension additionalBinding(string key, string valueSet) => new(ADDITIONAL_BINDING, null)
+        {
+            Extension = new List<Extension>
+            {
+                new("key", new Id(key)),
+                new("purpose", new Code("candidate")),
+                new("valueSet", new Canonical(valueSet))
+            }
+        };
+
+        private static string additionalBindingValueSet(Extension additionalBinding)
+            => additionalBinding.GetExtensionValue<Canonical>("valueSet")?.Value;
+
+        // The base binding can carry other extensions (e.g. binding name), so only look at the additional-bindings
+        private static IEnumerable<string> additionalBindingValueSets(IEnumerable<Extension> extensions)
+            => extensions.Where(e => e.Url == ADDITIONAL_BINDING).Select(additionalBindingValueSet);
+
+        private static StructureDefinition createPatientMaritalStatusBindingProfile(string name, string baseDefinition, params Extension[] bindingExtensions) => new()
+        {
+            Url = "http://example.org/fhir/StructureDefinition/" + name,
+            Name = name,
+            Status = PublicationStatus.Active,
+            Kind = StructureDefinition.StructureDefinitionKind.Resource,
+            Abstract = false,
+            Type = FHIRAllTypes.Patient.GetLiteral(),
+            BaseDefinition = baseDefinition,
+            Derivation = StructureDefinition.TypeDerivationRule.Constraint,
+            Differential = new StructureDefinition.DifferentialComponent
+            {
+                Element = new List<ElementDefinition>
+                {
+                    new ElementDefinition("Patient.maritalStatus")
+                    {
+                        Binding = new ElementDefinition.ElementDefinitionBindingComponent
+                        {
+                            Extension = bindingExtensions.ToList()
+                        }
+                    }
+                }
+            }
+        };
+
+        // Generates the snapshot of a profile that adds the given extensions to Patient.maritalStatus.binding,
+        // on top of a base profile that has the given base extensions. Returns the extensions on the snapshot binding.
+        private async Tasks.Task<List<Extension>> generateMaritalStatusBindingExtensions(Extension[] baseExtensions, Extension[] diffExtensions)
+        {
+            var baseProfile = createPatientMaritalStatusBindingProfile("BasePatientBindingExtensions",
+                ModelInfo.CanonicalUriForFhirCoreType(FHIRAllTypes.Patient), baseExtensions);
+            var derivedProfile = createPatientMaritalStatusBindingProfile("DerivedPatientBindingExtensions",
+                baseProfile.Url, diffExtensions);
+
+            var resolver = new MultiResolver(_standardFhirSource, new InMemoryResourceResolver(baseProfile, derivedProfile));
+            _generator = new SnapshotGenerator(resolver, _settings);
+
+            await _generator.UpdateAsync(derivedProfile);
+            Assert.IsNotNull(derivedProfile.Snapshot?.Element);
+
+            return derivedProfile.Snapshot.Element.Single(e => e.Path == "Patient.maritalStatus").Binding.Extension;
+        }
+
+        [TestMethod]
+        public async Tasks.Task TestRepeatingBindingExtensionsAreNotCollapsedOnBaseMatch()
+        {
+            // Issue #3625
+            // When the base binding already has an extension with a given url, and the differential
+            // adds multiple extensions with that same url (e.g. tools additional-binding) with new keys,
+            // the inherited extension must be kept and all differential extensions must be added.
+            var extensions = await generateMaritalStatusBindingExtensions(
+                [additionalBinding("base", "http://example.org/fhir/ValueSet/base")],
+                [
+                    additionalBinding("first", "http://example.org/fhir/ValueSet/first"),
+                    additionalBinding("second", "http://example.org/fhir/ValueSet/second")
+                ]);
+
+            additionalBindingValueSets(extensions).Should().Equal(
+                "http://example.org/fhir/ValueSet/base",
+                "http://example.org/fhir/ValueSet/first",
+                "http://example.org/fhir/ValueSet/second");
+        }
+
+        [TestMethod]
+        public async Tasks.Task TestNewKeyedBindingExtensionsKeepAllInheritedBindings()
+        {
+            // Issue #3625: base has 4 additional-bindings, the differential adds 5 with new keys => 9
+            var baseExtensions = Enumerable.Range(1, 4)
+                .Select(i => additionalBinding($"base{i}", $"http://example.org/fhir/ValueSet/base{i}")).ToArray();
+            var diffExtensions = Enumerable.Range(1, 5)
+                .Select(i => additionalBinding($"new{i}", $"http://example.org/fhir/ValueSet/new{i}")).ToArray();
+
+            var extensions = await generateMaritalStatusBindingExtensions(baseExtensions, diffExtensions);
+
+            additionalBindingValueSets(extensions).Should().Equal(
+                baseExtensions.Concat(diffExtensions).Select(additionalBindingValueSet));
+        }
+
+        [TestMethod]
+        public async Tasks.Task TestRestatedNonFirstKeyedBindingExtensionMergesOntoMatchingKey()
+        {
+            // The differential restates (and changes) the second inherited binding, and adds a new one.
+            // The restated binding must replace the inherited binding with the same key, not the first one.
+            var extensions = await generateMaritalStatusBindingExtensions(
+                [
+                    additionalBinding("a", "http://example.org/fhir/ValueSet/a"),
+                    additionalBinding("b", "http://example.org/fhir/ValueSet/b")
+                ],
+                [
+                    additionalBinding("b", "http://example.org/fhir/ValueSet/b-changed"),
+                    additionalBinding("c", "http://example.org/fhir/ValueSet/c")
+                ]);
+
+            additionalBindingValueSets(extensions).Should().Equal(
+                "http://example.org/fhir/ValueSet/a",
+                "http://example.org/fhir/ValueSet/b-changed",
+                "http://example.org/fhir/ValueSet/c");
+        }
+
+        [TestMethod]
+        public async Tasks.Task TestRepeatingExtensionsWithoutKeyMergeOnUrl()
+        {
+            // Extensions without a key are matched on url only: the first differential extension replaces
+            // the inherited extension, every further extension with the same url is added.
+            const string URL = "http://example.org/fhir/StructureDefinition/unkeyed";
+            var extensions = await generateMaritalStatusBindingExtensions(
+                [new Extension(URL, new FhirString("base"))],
+                [new Extension(URL, new FhirString("first")), new Extension(URL, new FhirString("second"))]);
+
+            extensions.Where(e => e.Url == URL).Select(e => ((FhirString)e.Value).Value).Should().Equal("first", "second");
         }
 
         private static string mergeAppendText(string s1, string s2)

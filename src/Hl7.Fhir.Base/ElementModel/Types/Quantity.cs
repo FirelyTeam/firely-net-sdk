@@ -52,7 +52,9 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
         new(QUANTITY_BASE_REGEX, RegexOptions.ExplicitCapture | RegexOptions.Compiled);
 
     internal static readonly Regex QUANTITYREGEX_FOR_PARSE =
-        new($"^{QUANTITY_BASE_REGEX}?$", RegexOptions.ExplicitCapture | RegexOptions.Compiled);
+        // The lookbehind rejects a line break that is only followed by whitespace at the end: without a unit,
+        // the \s* in the base regex would otherwise swallow it (e.g. "40.0\n").
+        new($@"^{QUANTITY_BASE_REGEX}?(?<![\r\n]\s*)\z", RegexOptions.ExplicitCapture | RegexOptions.Compiled);
 
     public static Quantity Parse(string representation) =>
         TryParse(representation, out var result) ? result : throw new FormatException($"String '{representation}' was not recognized as a valid quantity.");
@@ -305,6 +307,20 @@ public class Quantity(decimal value, string? unit, QuantityUnitSystem system)
         other is not null && TryCompareTo(other, out var result)
             ? result
             : null;
+
+    /// <summary>
+    /// Adds two quantities with the same unit. Returns <c>null</c> if the units or unit systems differ.
+    /// </summary>
+    // shortcut: quantities with different units (3 'm' + 3 'cm', but also 1 day + 1 'd' or 1 hour - 30 minutes)
+    // are not converted, so the result is null. Upgrade once FHIRPath quantities can convert between UCUM units.
+    internal static Quantity? Add(Quantity a, Quantity b) =>
+        a.System == b.System && a.Unit == b.Unit ? new Quantity(a.Value + b.Value, a.Unit, a.System) : null;
+
+    /// <summary>
+    /// Subtracts two quantities with the same unit. Returns <c>null</c> if the units or unit systems differ.
+    /// </summary>
+    internal static Quantity? Subtract(Quantity a, Quantity b) =>
+        a.System == b.System && a.Unit == b.Unit ? new Quantity(a.Value - b.Value, a.Unit, a.System) : null;
 
     public static explicit operator String(Quantity q) => RunCast<String>(q);
 

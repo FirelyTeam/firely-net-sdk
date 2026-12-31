@@ -10,6 +10,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Buffers;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -241,10 +242,15 @@ public partial class FhirJsonDeserializationTests
         yield return data<ContactDetail>(new { _name = new { id = "12345" } }, checkId);
         yield return data<ContactDetail>(new { _name = new { id = true } }, COVE.INCORRECT_LITERAL_VALUE_TYPE_CODE);
         yield return data<ContactDetail>(new { name = "Ewout", _name = new { id = "12345" } }, checkAll);
+        yield return data<ContactDetail>(new { name = "John", _name = "Johnny" }, nameIs("John"), ERR.UNDERSCORE_SHOULD_BE_OBJECT_CODE, ERR.PRIMITIVE_VALUE_SUPPLIED_TWICE_CODE);
+        yield return data<ContactDetail>(new { _name = "Johnny", name = "John" }, nameIs("Johnny"), ERR.UNDERSCORE_SHOULD_BE_OBJECT_CODE, ERR.PRIMITIVE_VALUE_SUPPLIED_TWICE_CODE);
 
         static void checkName(object parsed) => parsed.Should().BeOfType<ContactDetail>().Which.NameElement!.Value
             .Should().Be("Ewout");
         
+        static Action<object> nameIs(string expected) => parsed =>
+            parsed.Should().BeOfType<ContactDetail>().Which.NameElement!.Value.Should().Be(expected);
+
         static void checkId(object parsed) => parsed.Should().BeOfType<ContactDetail>().Which.NameElement!.ElementId
             .Should().Be("12345");
         
@@ -318,6 +324,39 @@ public partial class FhirJsonDeserializationTests
             given = new[] { "Benedicte", "Denise", "Marie" },
         }, checkIdsName);
 
+        // 'line' and '_line' disagree on being an array: the single value goes into the first element, in either order.
+        yield return data<Address>(new { line = new[] { "Ewout", "Wouter" }, _line = new { id = "1" } },
+            lineIs(["Ewout", "Wouter"], ["1", null]), ERR.UNDERSCORE_ARRAY_MISMATCH_CODE);
+        yield return data<Address>(new { _line = new { id = "1" }, line = new[] { "Ewout", "Wouter" } },
+            lineIs(["Ewout", "Wouter"], ["1", null]), ERR.UNDERSCORE_ARRAY_MISMATCH_CODE);
+        yield return data<Address>(new { _line = new[] { new { id = "1" } }, line = "Ewout" },
+            lineIs(["Ewout"], ["1"]), ERR.UNDERSCORE_ARRAY_MISMATCH_CODE);
+        yield return data<Address>(new { line = "Ewout", _line = new[] { new { id = "1" }, new { id = "2" } } },
+            lineIs(["Ewout", null], ["1", "2"]), ERR.UNDERSCORE_ARRAY_MISMATCH_CODE);
+
+        // A non-repeating element stays a single value, in either order...
+        yield return data<Patient>(new { resourceType = "Patient", active = true, _active = new[] { new { id = "a" } } },
+            activeIs(true, "a"), ERR.UNDERSCORE_ARRAY_MISMATCH_CODE);
+        yield return data<Patient>(new { resourceType = "Patient", _active = new[] { new { id = "a" } }, active = true },
+            activeIs(true, "a"), ERR.UNDERSCORE_ARRAY_MISMATCH_CODE);
+        // ...unless it does turn out to repeat: then the values are kept as a list, which is reported as such.
+        yield return data<Patient>(new { resourceType = "Patient", birthDate = "1974-12-25", _birthDate = new[] { new { id = "a" }, new { id = "b" } } },
+            ERR.UNDERSCORE_ARRAY_MISMATCH_CODE, COVE.PROPERTY_TYPE_MISMATCH_CODE);
+
+        static Action<object> lineIs(string?[] values, string?[] ids) => parsed =>
+        {
+            var lines = parsed.Should().BeOfType<Address>().Which.LineElement;
+            lines.Select(le => le?.Value).Should().Equal(values);
+            lines.Select(le => le?.ElementId).Should().Equal(ids);
+        };
+
+        static Action<object> activeIs(bool value, string id) => parsed =>
+        {
+            var active = parsed.Should().BeOfType<Patient>().Which.ActiveElement!;
+            active.Value.Should().Be(value);
+            active.ElementId.Should().Be(id);
+        };
+
         static void checkName(object parsed) => parsed.Should().BeOfType<Address>().Which.Line.Should()
             .BeEquivalentTo("Ewout", "Wouter");
 
@@ -344,6 +383,21 @@ public partial class FhirJsonDeserializationTests
             checkName(parsed);
             checkIds(parsed);
         }
+    }
+
+    [TestMethod]
+    public void ListErrorsAreReportedAtTheElement()
+    {
+        // These errors are about the list as a whole, so they should not point at an element (let alone one past the end).
+        var (_, errors) = deserializeComplex(typeof(Address), new { line = new[] { "Ewout", null } }, out _,
+            new FhirJsonConverterOptions());
+        errors.Should().ContainSingle(e => e.ErrorCode == COVE.REPEATING_ELEMENT_CANNOT_CONTAIN_NULL_CODE)
+            .Which.Should().BeAssignableTo<ExtendedCodedException>().Which.InstancePath.Should().Be("line");
+
+        (_, errors) = deserializeComplex(typeof(Address), new { line = new[] { "Ewout" }, _line = new { id = "1" } }, out _,
+            new FhirJsonConverterOptions());
+        errors.Should().ContainSingle(e => e.ErrorCode == ERR.UNDERSCORE_ARRAY_MISMATCH_CODE)
+            .Which.Should().BeAssignableTo<ExtendedCodedException>().Which.InstancePath.Should().Be("line");
     }
 
     [TestMethod]
@@ -443,6 +497,16 @@ public partial class FhirJsonDeserializationTests
         // If we deserialize the profile incorrectly due to AllowedTypes etc,
         // it will end up in the overflow and this will crash.
         pat2.Meta!.Profile.Should().HaveCount(1);
+    }
+
+    [TestMethod]
+    [DataRow("""{"resourceType":"Observation","status":"final","code":{"text":"t"},"effectiveDateTime":"2020-01-01T14:00Z"}""", DisplayName = "DateTime")]
+    [DataRow("""{"resourceType":"Observation","status":"final","code":{"text":"t"},"valueTime":"12:03"}""", DisplayName = "Time")]
+    public void AcceptsTimesWithoutSeconds(string json)
+    {
+        // #3651 made these fail with PVAL124, see #3650
+        FhirJsonDeserializer.DEFAULT.TryDeserializeResource(json, out _, out var issues).Should().BeTrue();
+        issues.Should().BeEmpty();
     }
 
     [TestMethod]
@@ -691,6 +755,18 @@ public partial class FhirJsonDeserializationTests
                  "_active" : { "id" : "5678" }
              }
              """, [ERR.DUPLICATE_PROPERTY_CODE]),
+            ("""
+             {
+                 "resourceType" : "Patient",
+                 "name" : [{ "given" : ["a"], "given" : "b" }]
+             }
+             """, [ERR.DUPLICATE_PROPERTY_CODE]),
+            ("""
+             {
+                 "resourceType" : "Patient",
+                 "name" : [{ "given" : "a", "given" : ["b"] }]
+             }
+             """, [ERR.DUPLICATE_PROPERTY_CODE]),
             (
                 """
                 {
@@ -784,6 +860,135 @@ public partial class FhirJsonDeserializationTests
         {
             dfe.Exceptions.Select(ex => ex.ErrorCode).Should().BeEquivalentTo(expectedErrs);
         }
+    }
+
+    [TestMethod]
+    [DataRow(DeserializationMode.Strict, true)]
+    [DataRow(DeserializationMode.NoOverflow, true)]
+    [DataRow(DeserializationMode.Recoverable, true)]
+    [DataRow(DeserializationMode.BackwardsCompatible, true)]
+    [DataRow(DeserializationMode.Ostrich, false)]
+    public void PrimitiveValueSuppliedTwice_IsFatal(DeserializationMode mode, bool shouldThrow)
+    {
+        // "active" and "_active" are different properties, so this is not a duplicate property, but
+        // the value in "_active" would be silently lost.
+        var json = """{ "resourceType" : "Patient", "active" : true, "_active" : false }""";
+        var deserializer = new FhirJsonDeserializer(new DeserializerSettings().UsingMode(mode));
+
+        var act = () => deserializer.DeserializeResource(json);
+
+        if (shouldThrow)
+        {
+            var ex = act.Should().Throw<DeserializationFailedException>().Which;
+            ex.Exceptions.Should().Contain(e => e.ErrorCode == ERR.PRIMITIVE_VALUE_SUPPLIED_TWICE_CODE);
+            ex.PartialResult.Should().BeOfType<Patient>().Which.Active.Should().Be(true);
+        }
+        else // Ostrich ignores all errors, even fatal ones.
+            act.Should().NotThrow().Which.Should().BeOfType<Patient>().Which.Active.Should().Be(true);
+    }
+
+    // "given" is a list of primitives, so "given" and "_given" are merged by index. Each case is run in both
+    // property orders. The value that is processed first is kept, the other is reported if it targets the same element.
+    public static IEnumerable<object?[]> PrimitiveArrayData()
+    {
+        const string G = "\"given\"", U = "\"_given\"";
+
+        static object?[] row(string properties, int twice, string?[] values, string?[] ids) => [properties, twice, values, ids];
+
+        // Null placeholders: no element is supplied twice.
+        yield return row($$"""{{G}}: ["a", null], {{U}}: [null, { "id": "x" }]""", 0, ["a", null], [null, "x"]);
+        yield return row($$"""{{U}}: [null, { "id": "x" }], {{G}}: ["a", null]""", 0, ["a", null], [null, "x"]);
+
+        // Unequal lengths: the extra elements are not supplied twice.
+        yield return row($$"""{{G}}: ["a", "b"], {{U}}: [{ "id": "x" }]""", 0, ["a", "b"], ["x", null]);
+        yield return row($$"""{{U}}: [{ "id": "x" }], {{G}}: ["a", "b"]""", 0, ["a", "b"], ["x", null]);
+        yield return row($$"""{{G}}: ["a"], {{U}}: [null, { "id": "y" }]""", 0, ["a", null], [null, "y"]);
+        yield return row($$"""{{U}}: [null, { "id": "y" }], {{G}}: ["a"]""", 0, ["a", null], [null, "y"]);
+
+        // The same element is supplied twice: the first value wins and exactly one JSON135 is reported.
+        yield return row($$"""{{G}}: ["a"], {{U}}: ["b"]""", 1, ["a"], [null]);
+        yield return row($$"""{{U}}: ["b"], {{G}}: ["a"]""", 1, ["b"], [null]);
+        yield return row($$"""{{G}}: ["a", "b"], {{U}}: ["c"]""", 1, ["a", "b"], [null, null]);
+        yield return row($$"""{{U}}: ["c"], {{G}}: ["a", "b"]""", 1, ["c", "b"], [null, null]);
+
+        // Only the colliding element is reported, although the other element also holds a primitive in '_given'.
+        yield return row($$"""{{G}}: [null, "b"], {{U}}: ["c", "d"]""", 1, ["c", "b"], [null, null]);
+        yield return row($$"""{{U}}: ["c", "d"], {{G}}: [null, "b"]""", 1, ["c", "d"], [null, null]);
+    }
+
+    [TestMethod]
+    [DynamicData(nameof(PrimitiveArrayData))]
+    public void PrimitiveArrayValueSuppliedTwice_IsOnlyFatalForSameElement(string properties, int expectedTwice,
+        string?[] expectedValues, string?[] expectedIds)
+    {
+        var json = $$"""{ "resourceType" : "Patient", "name" : [{ {{properties}} }] }""";
+        var deserializer = new FhirJsonDeserializer(new DeserializerSettings().UsingMode(DeserializationMode.Recoverable));
+        var act = () => deserializer.DeserializeResource(json);
+
+        Patient patient;
+        if (expectedTwice == 0)
+            patient = act.Should().NotThrow().Which.Should().BeOfType<Patient>().Which;
+        else
+        {
+            var ex = act.Should().Throw<DeserializationFailedException>().Which;
+            ex.Exceptions.Count(e => e.ErrorCode == ERR.PRIMITIVE_VALUE_SUPPLIED_TWICE_CODE).Should().Be(expectedTwice);
+            patient = ex.PartialResult.Should().BeOfType<Patient>().Which;
+        }
+
+        var givenElements = patient.Name.Should().ContainSingle().Which.GivenElement;
+        givenElements.Select(g => g?.Value).Should().Equal(expectedValues);
+        givenElements.Select(g => g?.ElementId).Should().Equal(expectedIds);
+    }
+
+    [TestMethod]
+    [DataRow(DeserializationMode.Strict, true)]
+    [DataRow(DeserializationMode.NoOverflow, false)]
+    [DataRow(DeserializationMode.Recoverable, false)]
+    [DataRow(DeserializationMode.BackwardsCompatible, true)]
+    [DataRow(DeserializationMode.Ostrich, false)]
+    public void UnderscoreArrayMismatch_IsNotFatal(DeserializationMode mode, bool shouldThrow)
+    {
+        // No data is lost: the '_given' object goes into the first element of 'given'.
+        var json = """{ "resourceType" : "Patient", "name" : [{ "given" : ["a", "b"], "_given" : { "id" : "x" } }] }""";
+        var deserializer = new FhirJsonDeserializer(new DeserializerSettings().UsingMode(mode));
+
+        var act = () => deserializer.DeserializeResource(json);
+
+        Patient patient;
+        if (shouldThrow)
+        {
+            var ex = act.Should().Throw<DeserializationFailedException>().Which;
+            ex.Exceptions.Should().ContainSingle(e => e.ErrorCode == ERR.UNDERSCORE_ARRAY_MISMATCH_CODE);
+            patient = ex.PartialResult.Should().BeOfType<Patient>().Which;
+        }
+        else
+            patient = act.Should().NotThrow().Which.Should().BeOfType<Patient>().Which;
+
+        var given = patient.Name.Should().ContainSingle().Which.GivenElement;
+        given.Select(g => g.Value).Should().Equal("a", "b");
+        given.Select(g => g.ElementId).Should().Equal("x", null);
+    }
+
+    [TestMethod]
+    [DataRow(DeserializationMode.Strict, true)]
+    [DataRow(DeserializationMode.NoOverflow, false)]
+    [DataRow(DeserializationMode.Recoverable, false)]
+    [DataRow(DeserializationMode.BackwardsCompatible, true)]
+    [DataRow(DeserializationMode.Ostrich, false)]
+    public void PrimitiveInUnderscoreProperty_WithoutValue_IsNotFatal(DeserializationMode mode, bool shouldThrow)
+    {
+        var json = """{ "resourceType" : "Patient", "_active" : true }""";
+        var deserializer = new FhirJsonDeserializer(new DeserializerSettings().UsingMode(mode));
+
+        var act = () => deserializer.DeserializeResource(json);
+
+        if (shouldThrow)
+        {
+            var ex = act.Should().Throw<DeserializationFailedException>().Which;
+            ex.Exceptions.Should().ContainSingle(e => e.ErrorCode == ERR.UNDERSCORE_SHOULD_BE_OBJECT_CODE);
+        }
+        else
+            act.Should().NotThrow().Which.Should().BeOfType<Patient>().Which.Active.Should().Be(true);
     }
 
     [TestMethod]
@@ -1006,6 +1211,445 @@ public partial class FhirJsonDeserializationTests
         var serializer = new BaseFhirJsonSerializer(inspector);
         var serialized = serializer.SerializeToString(parsed);
         JsonAssert.AreSame("parsed", json, serialized);
+    }
+
+    [TestMethod]
+    public void WrongCaseNames_DefaultMode_NoErrors()
+    {
+        // In the default (non-Strict) mode, case-sensitivity issues are filtered and should not surface.
+        var settings = new DeserializerSettings();
+        var deserializer = new FhirJsonDeserializer(settings);
+
+        // Wrong-case property name
+        var json = """{"resourceType":"Patient","Id":"test"}""";
+        var result = deserializer.DeserializeResource(json);
+        result.Should().BeOfType<Patient>().Which.Id.Should().Be("test");
+
+        // Wrong-case resource type
+        json = """{"resourceType":"patient","id":"test"}""";
+        result = deserializer.DeserializeResource(json);
+        result.Should().BeOfType<Patient>().Which.Id.Should().Be("test");
+    }
+
+    [TestMethod]
+    public void WrongCaseNames_BackwardsCompatibleMode_NoErrors()
+    {
+        // BackwardsCompatible mode must also suppress case-sensitivity errors.
+        var settings = new DeserializerSettings().UsingMode(DeserializationMode.BackwardsCompatible);
+        var deserializer = new FhirJsonDeserializer(settings);
+
+        var json = """{"resourceType":"patient","Id":"test"}""";
+        var result = deserializer.DeserializeResource(json);
+        result.Should().BeOfType<Patient>().Which.Id.Should().Be("test");
+    }
+
+    [TestMethod]
+    public void WrongCaseChoicePrefix_LenientModes_BindsToChoiceElement()
+    {
+        // SDK 6.2 and earlier matched the element-name part of a choice name case-sensitively, so
+        // "DeceasedBoolean" was treated as an unknown element. We consider that a bug: in lenient
+        // modes, all wrong-cased names bind to the element they nearly match.
+        var settings = new DeserializerSettings();
+        var deserializer = new FhirJsonDeserializer(settings);
+
+        var json = """{"resourceType":"Patient","DeceasedBoolean":true}""";
+        var result = deserializer.DeserializeResource(json);
+        result.Should().BeOfType<Patient>().Which.Deceased.Should().BeOfType<FhirBoolean>()
+            .Which.Value.Should().Be(true);
+    }
+
+    [TestMethod]
+    [DataRow("""{"resourceType":"Patient","Id":"test"}""", COVE.WRONG_CASED_ELEMENT_CODE, DisplayName = "WrongCase_PropertyName")]
+    [DataRow("""{"resourceType":"patient","id":"test"}""", COVE.WRONG_CASED_RESOURCE_TYPE_CODE, DisplayName = "WrongCase_ResourceType")]
+    [DataRow("""{"resourceType":"Patient","deceasedDatetime":"2022-05"}""", COVE.WRONG_CASED_ELEMENT_CODE, DisplayName = "WrongCase_ChoiceTypeSuffix")]
+    [DataRow("""{"resourceType":"Observation","status":"final","code":{"text":"t"},"ValueString":"hello"}""", COVE.WRONG_CASED_ELEMENT_CODE, DisplayName = "WrongCase_ChoicePrefix")]
+    public void WrongCaseNames_StrictMode_ReportsError(string json, string expectedErrorCode)
+    {
+        var settings = new DeserializerSettings().UsingMode(DeserializationMode.Strict);
+        var deserializer = new FhirJsonDeserializer(settings);
+
+        var act = () => deserializer.DeserializeResource(json);
+        act.Should().Throw<DeserializationFailedException>()
+            .Which.Exceptions.Should().Contain(e => e.ErrorCode == expectedErrorCode);
+    }
+
+    [TestMethod]
+    public void WrongCaseNames_StrictMode_PreservesDataInOverflow()
+    {
+        // In strict mode, a wrong-cased element is not silently corrected: it is treated as an
+        // unknown element, so the original data is preserved (and roundtrippable) in the overflow.
+        var settings = new DeserializerSettings().UsingMode(DeserializationMode.Strict);
+        var deserializer = new FhirJsonDeserializer(settings);
+
+        var json = """{"resourceType":"Patient","Active":true}""";
+        var act = () => deserializer.DeserializeResource(json);
+        var ex = act.Should().Throw<DeserializationFailedException>().Which;
+
+        // The casing violation is reported - and only that: a near miss is never additionally
+        // reported as an unknown element.
+        ex.Exceptions.Should().ContainSingle(e => e.ErrorCode == COVE.WRONG_CASED_ELEMENT_CODE);
+        ex.Exceptions.Should().NotContain(e => e.ErrorCode == COVE.UNKNOWN_ELEMENT_CODE);
+
+        // The data is in the overflow under its original name, not in the typed property.
+        var patient = ex.PartialResult.Should().BeOfType<Patient>().Subject;
+        patient.ActiveElement.Should().BeNull();
+        patient.TryGetValue("Active", out _).Should().BeTrue();
+    }
+
+    [TestMethod]
+    public void WrongCaseResourceType_StrictMode_StillBindsToPocoType()
+    {
+        // Unlike elements, a wrong-cased resource type is still deserialized into the matching
+        // POCO type: falling back to a DynamicResource would degrade the entire resource to
+        // overflow data, which is disproportionate. The violation is reported with its own code.
+        var settings = new DeserializerSettings().UsingMode(DeserializationMode.Strict);
+        var deserializer = new FhirJsonDeserializer(settings);
+
+        var json = """{"resourceType":"patient","id":"test"}""";
+        var act = () => deserializer.DeserializeResource(json);
+        var ex = act.Should().Throw<DeserializationFailedException>().Which;
+
+        ex.Exceptions.Should().ContainSingle(e => e.ErrorCode == COVE.WRONG_CASED_RESOURCE_TYPE_CODE);
+        ex.PartialResult.Should().BeOfType<Patient>().Which.Id.Should().Be("test");
+    }
+
+    [TestMethod]
+    public void WrongCaseNames_RecoverableModeWithEnforcedCaseErrors_UsesStrictBinding()
+    {
+        // Case-strict parsing can be turned on in any mode by enforcing the wrong-case error
+        // codes: the deserializer derives its binding behaviour from the ExceptionFilter
+        // (see DeserializerSettings.UsesStrictCaseBinding).
+        var settings = new DeserializerSettings()
+            .UsingMode(DeserializationMode.Recoverable)
+            .Enforcing([COVE.WRONG_CASED_ELEMENT_CODE]);
+        var deserializer = new FhirJsonDeserializer(settings);
+
+        var json = """{"resourceType":"Patient","Active":true}""";
+        var act = () => deserializer.DeserializeResource(json);
+        var ex = act.Should().Throw<DeserializationFailedException>().Which;
+
+        ex.Exceptions.Should().Contain(e => e.ErrorCode == COVE.WRONG_CASED_ELEMENT_CODE);
+        ex.PartialResult.Should().BeOfType<Patient>().Which.ActiveElement.Should().BeNull();
+    }
+
+    [TestMethod]
+    public void WrongCase_ChoicePrefixAndSuffix_SuggestsFullyCorrectedName()
+    {
+        // When both the choice prefix ("Value") and the type suffix ("Datetime") have wrong casing,
+        // the suggested name in the error message should be fully corrected ("valueDateTime"), not
+        // just have its prefix fixed ("valueDatetime").
+        var settings = new DeserializerSettings().UsingMode(DeserializationMode.Strict);
+        var deserializer = new FhirJsonDeserializer(settings);
+
+        var json = """{"resourceType":"Observation","status":"final","code":{"text":"t"},"ValueDatetime":"2022-05"}""";
+        var act = () => deserializer.DeserializeResource(json);
+        act.Should().Throw<DeserializationFailedException>()
+            .Which.Exceptions.Should().Contain(e => e.ErrorCode == COVE.WRONG_CASED_ELEMENT_CODE
+                                                     && e.Message.Contains("valueDateTime"));
+    }
+
+    [TestMethod]
+    // Also verifies that a multi-word type suffix like "CodeableConcept" does not produce a false positive.
+    [DataRow("""{"resourceType":"Patient","id":"test","deceasedDateTime":"2022-05"}""", DisplayName = "Correct_DateTimeChoice")]
+    [DataRow("""{"resourceType":"Observation","id":"test","status":"final","code":{"text":"t"},"valueCodeableConcept":{"text":"x"}}""", DisplayName = "Correct_CodeableConceptChoice")]
+    public void CorrectCaseNames_StrictMode_NoError(string json)
+    {
+        var settings = new DeserializerSettings().UsingMode(DeserializationMode.Strict);
+        var deserializer = new FhirJsonDeserializer(settings);
+
+        // Should not throw: no wrong-case errors on correct casing.
+        var act = () => deserializer.DeserializeResource(json);
+        act.Should().NotThrow();
+    }
+
+    internal static object ConvertNumbersAndBooleans(object value, Type targetType, ClassMapping _) =>
+        value is not string s ? value
+        : targetType == typeof(int) ? (object)int.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture)
+        : targetType == typeof(decimal) ? (object)decimal.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture)
+        : targetType == typeof(bool) ? (object)bool.Parse(s)
+        : value;
+
+    private const string WRONGLY_TYPED_PATIENT_JSON = """
+        {
+          "resourceType": "Patient",
+          "extension": [
+            { "url": "http://example.org/int", "valueInteger": "42" },
+            { "url": "http://example.org/pos", "valuePositiveInt": "7" },
+            { "url": "http://example.org/unsigned", "valueUnsignedInt": "0" },
+            { "url": "http://example.org/dec", "valueDecimal": "3.14" },
+            { "url": "http://example.org/bool", "valueBoolean": "false" }
+          ],
+          "active": "true",
+          "_active": { "id": "a1" },
+          "name": [ { "family": "Doe" } ],
+          "birthDate": "2000-01-01",
+          "multipleBirthInteger": "2"
+        }
+        """;
+
+    private static (Patient, IEnumerable<CodedException>) parseWithConverter(DeserializerSettings settings, string json = WRONGLY_TYPED_PATIENT_JSON)
+    {
+        new FhirJsonDeserializer(settings).TryDeserializeResource(json, out var resource, out var issues);
+        return (resource.Should().BeOfType<Patient>().Subject, issues);
+    }
+
+    internal static void AssertConvertedPatient(Patient p, int intValue = 42, int posValue = 7, int unsignedValue = 0, decimal decValue = 3.14m, bool boolValue = false, int birthValue = 2)
+    {
+        p.Extension.Select(e => ((PrimitiveType)e.Value!).JsonValue).Should().Equal(intValue, posValue, unsignedValue, decValue, boolValue);
+        p.ActiveElement!.JsonValue.Should().Be(true);
+        p.ActiveElement!.ElementId.Should().Be("a1");
+        p.MultipleBirth.Should().BeOfType<Integer>().Which.JsonValue.Should().Be(birthValue);
+        p.BirthDateElement!.JsonValue.Should().Be("2000-01-01");
+        p.Name.Single().Family.Should().Be("Doe");
+    }
+
+    [TestMethod]
+    [DataRow(DeserializationMode.Recoverable)]
+    [DataRow(DeserializationMode.Strict)]
+    [DataRow(DeserializationMode.Ostrich)]
+    public void PrimitiveValueConverter_ConvertsWronglyTypedPrimitives(DeserializationMode mode)
+    {
+        var settings = new DeserializerSettings { PrimitiveValueConverter = ConvertNumbersAndBooleans }
+            .UsingMode(mode).Enforcing([COVE.INCORRECT_LITERAL_VALUE_TYPE_CODE]);
+        settings.PrimitiveValueConverter.Should().NotBeNull();
+
+        var (patient, issues) = parseWithConverter(settings);
+
+        AssertConvertedPatient(patient);
+        issues.Should().NotContain(i => i.ErrorCode == COVE.INCORRECT_LITERAL_VALUE_TYPE_CODE);
+    }
+
+    [TestMethod]
+    [DataRow(DeserializationMode.Recoverable)]
+    [DataRow(DeserializationMode.Ostrich)]
+    public void PrimitiveValueConverter_NotSet_KeepsReportingWrongTypes(DeserializationMode mode)
+    {
+        var settings = new DeserializerSettings().UsingMode(mode).Enforcing([COVE.INCORRECT_LITERAL_VALUE_TYPE_CODE]);
+
+        var (patient, issues) = parseWithConverter(settings);
+
+        patient.ActiveElement!.JsonValue.Should().Be("true");
+        patient.Extension[0].Value.Should().BeOfType<Integer>().Which.JsonValue.Should().Be("42");
+        issues.Count(i => i.ErrorCode == COVE.INCORRECT_LITERAL_VALUE_TYPE_CODE).Should().Be(mode == DeserializationMode.Ostrich ? 0 : 7, "Ostrich runs no validator");
+    }
+
+    [TestMethod]
+    public void PrimitiveValueConverter_Declining_KeepsReportingWrongTypes()
+    {
+        var settings = new DeserializerSettings { PrimitiveValueConverter = (v, _, _) => v }
+            .UsingMode(DeserializationMode.Recoverable).Enforcing([COVE.INCORRECT_LITERAL_VALUE_TYPE_CODE]);
+
+        var (patient, issues) = parseWithConverter(settings);
+
+        patient.ActiveElement!.JsonValue.Should().Be("true");
+        issues.Count(i => i.ErrorCode == COVE.INCORRECT_LITERAL_VALUE_TYPE_CODE).Should().Be(7);
+    }
+
+    [TestMethod]
+    public void PrimitiveValueConverter_FailedConversion_KeepsReportingWrongType()
+    {
+        var settings = new DeserializerSettings { PrimitiveValueConverter = ConvertNumbersAndBooleans }
+            .UsingMode(DeserializationMode.Recoverable).Enforcing([COVE.INCORRECT_LITERAL_VALUE_TYPE_CODE]);
+
+        // "forty-two" throws a FormatException, "4.5" an OverflowException.
+        var (patient, issues) = parseWithConverter(settings,
+            """{"resourceType": "Patient", "active": "yes", "multipleBirthInteger": "4.5", "extension": [{ "url": "http://example.org/int", "valueInteger": "forty-two" }]}""");
+
+        patient.ActiveElement!.JsonValue.Should().Be("yes");
+        patient.MultipleBirth.Should().BeOfType<Integer>().Which.JsonValue.Should().Be("4.5");
+        patient.Extension[0].Value.Should().BeOfType<Integer>().Which.JsonValue.Should().Be("forty-two");
+        issues.Count(i => i.ErrorCode == COVE.INCORRECT_LITERAL_VALUE_TYPE_CODE).Should().Be(3);
+    }
+
+    [TestMethod]
+    public void PrimitiveValueConverter_OtherExceptionsPropagate()
+    {
+        var settings = new DeserializerSettings { PrimitiveValueConverter = (_, _, _) => throw new InvalidOperationException("boom") };
+
+        var act = () => parseWithConverter(settings);
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("boom");
+    }
+
+    [TestMethod]
+    public void PrimitiveValueConverter_IsOnlyCalledForWronglyTypedValues()
+    {
+        var calls = new List<(object, Type, string)>();
+        var settings = new DeserializerSettings
+        {
+            PrimitiveValueConverter = (v, t, m) =>
+            {
+                calls.Add((v, t, m.Name));
+                return ConvertNumbersAndBooleans(v, t, m);
+            }
+        };
+
+        var (patient, _) = parseWithConverter(settings,
+            """{"resourceType": "Patient", "meta": { "lastUpdated": "2020-01-01T00:00:00Z" }, "active": true, "gender": "male", "deceasedDateTime": "2020-01-01", "multipleBirthInteger": 2, "birthDate": 2000, "name": [{ "family": "Doe" }], "extension": [{ "url": "http://example.org/dec", "valueDecimal": "3.14" }, { "url": "http://example.org/time", "valueTime": "10:00:00" }]}""");
+
+        // Correctly typed values are not offered, also not for enum codes, whose value property is not a string. The number
+        // given for the date is offered, but declined. Date/time types are always offered.
+        calls.Should().BeEquivalentTo([
+            ("2020-01-01T00:00:00Z", typeof(string), "instant"), ("2020-01-01", typeof(string), "dateTime"), ("10:00:00", typeof(string), "time"),
+            ("3.14", typeof(decimal), "decimal"), ((object)2000, typeof(string), "date")]);
+        patient.BirthDateElement!.JsonValue.Should().Be(2000);
+        patient.Name.Single().Family.Should().Be("Doe");
+        patient.Extension[0].Value.Should().BeOfType<FhirDecimal>().Which.JsonValue.Should().Be(3.14m);
+    }
+
+    [TestMethod]
+    public void PrimitiveValueConverter_CanFixDateTimeFormat()
+    {
+        object fixDateTime(object v, Type _, ClassMapping m) =>
+            m.NativeType == typeof(FhirDateTime) && v is string s ? s.Replace(' ', 'T') + "Z" : v;
+        var settings = new DeserializerSettings { PrimitiveValueConverter = fixDateTime };
+        const string data = """{"resourceType": "Patient", "deceasedDateTime": "2020-01-01 10:00:00"}""";
+
+        var (patient, issues) = parseWithConverter(settings, data);
+        patient.Deceased.Should().BeOfType<FhirDateTime>().Which.Value.Should().Be("2020-01-01T10:00:00Z");
+        issues.Should().BeEmpty();
+
+        (_, issues) = parseWithConverter(new DeserializerSettings(), data);
+        issues.Should().ContainSingle(i => i.ErrorCode == COVE.LITERAL_INVALID_CODE);
+    }
+
+    [TestMethod]
+    [DataRow(DeserializationMode.Recoverable)]
+    [DataRow(DeserializationMode.Ostrich)]
+    public void PrimitiveValueConverter_ConvertsRepeatingPrimitives(DeserializationMode mode)
+    {
+        var settings = new DeserializerSettings { PrimitiveValueConverter = ConvertNumbersAndBooleans }
+            .UsingMode(mode).Enforcing([COVE.INCORRECT_LITERAL_VALUE_TYPE_CODE]);
+        const string json = """
+            {
+              "resourceType": "ClaimResponse",
+              "item": [ { "sequenceLinkId": "1", "noteNumber": [ "1", 2, "3" ], "_noteNumber": [ { "id": "n1" }, null, { "extension": [ { "url": "http://example.org/b", "valueBoolean": "true" } ] } ] } ]
+            }
+            """;
+
+        new FhirJsonDeserializer(settings).TryDeserializeResource(json, out var resource, out var issues);
+
+        var item = resource.Should().BeOfType<ClaimResponse>().Subject.Item.Single();
+        item.SequenceLinkIdElement.JsonValue.Should().Be(1);
+        item.NoteNumberElement.Select(n => n.JsonValue).Should().Equal(1, 2, 3);
+        item.NoteNumberElement[0].ElementId.Should().Be("n1");
+        item.NoteNumberElement[2].Extension.Single().Value.Should().BeOfType<FhirBoolean>().Which.JsonValue.Should().Be(true);
+        issues.Should().NotContain(i => i.ErrorCode == COVE.INCORRECT_LITERAL_VALUE_TYPE_CODE);
+    }
+
+
+    private static readonly BaseFhirJsonSerializer JSON_SERIALIZER = new(ModelInfo.ModelInspector);
+
+    private static readonly Dictionary<string, string> STRING_OVERLOAD_CASES = new()
+    {
+        ["comments and trailing commas"] = """
+            { /* leading */ "resourceType": "Patient", // trailing
+              "active": true, "name": [ { "family": "Doe", "given": [ "John", ], }, ], }
+            """,
+        ["non-ascii"] = """{"resourceType": "Patient", "name": [{"family": "Zażółć gęślą jaźń 😀 日本語"}]}""",
+        ["large"] = "{\"resourceType\": \"Bundle\", \"type\": \"collection\", \"entry\": [" +
+                    string.Join(",", Enumerable.Range(0, 5000).Select(i =>
+                        $"{{\"resource\": {{\"resourceType\": \"Patient\", \"id\": \"p{i}\", \"name\": [{{\"family\": \"Müller-{i} 😀\"}}]}}}}")) +
+                    "]}",
+        ["model errors"] = """{"resourceType": "Patient", "name": [{"family": "żółć"}], "active": "x", "gender": "unknown-code", "foo": 1}""",
+        ["invalid json"] = """{"resourceType": "Patient", "active": tru }""",
+        ["invalid json after non-ascii"] = """{"resourceType": "Patient", "name": [{"family": "żółć 😀"}], "active": ]}""",
+        ["truncated json"] = """{"resourceType": "Patient", "name": [""",
+    };
+
+    private delegate T ReaderFunc<out T>(ref Utf8JsonReader reader);
+
+    // Reads the json the way the string overloads did before they used a pooled buffer.
+    private static string outcomeViaReader<T>(string json, ReaderFunc<T> parse) => outcome(() =>
+    {
+        var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(json), SerializationUtil.FhirJsonReaderOptions);
+        return parse(ref reader);
+    });
+
+    private static string outcome<T>(Func<T> parse)
+    {
+        try
+        {
+            return describe(parse());
+        }
+        catch (DeserializationFailedException dfe)
+        {
+            return $"{dfe.Message}\n{describe(dfe.PartialResult)}\n{describe(dfe.Exceptions)}";
+        }
+        catch (Exception e)
+        {
+            return $"{e.GetType()}: {e.Message}";
+        }
+
+        static string describe(object? result) => result switch
+        {
+            Base b => JSON_SERIALIZER.SerializeToString(b),
+            IEnumerable<CodedException> issues => string.Join("\n", issues.Select(i => $"{i.ErrorCode}: {i.Message}")),
+            ValueTuple<bool, Resource?, IEnumerable<CodedException>> t => $"{t.Item1}\n{describe(t.Item2)}\n{describe(t.Item3)}",
+            _ => result?.ToString() ?? "null"
+        };
+    }
+
+    [TestMethod]
+    [DataRow("comments and trailing commas")]
+    [DataRow("non-ascii")]
+    [DataRow("large")]
+    [DataRow("model errors")]
+    [DataRow("invalid json")]
+    [DataRow("invalid json after non-ascii")]
+    [DataRow("truncated json")]
+    public void StringOverloads_BehaveLikeReaderWithFhirJsonReaderOptions(string testCase)
+    {
+        var json = STRING_OVERLOAD_CASES[testCase];
+        var d = new FhirJsonDeserializer();
+        var expected = outcomeViaReader(json, (ref Utf8JsonReader r) => d.DeserializeResource(ref r));
+        if (testCase.EndsWith("json")) expected.Should().Contain("BytePositionInLine");
+
+        outcome(() => d.DeserializeResource(json)).Should().Be(expected);
+        outcome(() => d.Deserialize<Resource>(json)).Should().Be(outcomeViaReader(json, (ref Utf8JsonReader r) => d.Deserialize<Resource>(ref r)));
+        outcome(() => d.DeserializeObject(typeof(Patient), json)).Should().Be(outcomeViaReader(json, (ref Utf8JsonReader r) => d.DeserializeObject(typeof(Patient), ref r)));
+        outcome(() => (d.TryDeserializeResource(json, out var instance, out var issues), instance, issues))
+            .Should().Be(outcomeViaReader(json, (ref Utf8JsonReader r) => (d.TryDeserializeResource(ref r, out var instance, out var issues), instance, issues)));
+    }
+
+    [TestMethod]
+    public void StringOverloads_SmallDocumentAfterLargeOneIsUnaffectedByPooledBuffer()
+    {
+        var d = new FhirJsonDeserializer();
+        _ = d.DeserializeResource(STRING_OVERLOAD_CASES["large"]);
+
+        var patient = d.Deserialize<Patient>("""{"resourceType": "Patient", "id": "small"}""");
+
+        JSON_SERIALIZER.SerializeToString(patient).Should().Be("""{"resourceType":"Patient","id":"small"}""");
+    }
+
+    [TestMethod]
+    public void StringOverloads_ClearThePooledBuffer()
+    {
+        const string marker = "pooled-buffer-marker-3598";
+        var json = $$"""{"resourceType": "Patient", "id": "{{marker}}"}""";
+        new FhirJsonDeserializer().DeserializeResource(json);
+
+        // On the same thread, the shared pool hands back the buffer that was just returned.
+        var buffer = ArrayPool<byte>.Shared.Rent(Encoding.UTF8.GetMaxByteCount(json.Length));
+        try
+        {
+            Encoding.UTF8.GetString(buffer).Should().NotContain(marker);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    [TestMethod]
+    public void FhirJsonReaderOptions_SkipCommentsAndAllowTrailingCommas()
+    {
+        SerializationUtil.FhirJsonReaderOptions.CommentHandling.Should().Be(JsonCommentHandling.Skip);
+        SerializationUtil.FhirJsonReaderOptions.AllowTrailingCommas.Should().BeTrue();
+        var options = SerializationUtil.Utf8JsonReaderFromJsonText("{}").CurrentState.Options;
+        options.CommentHandling.Should().Be(JsonCommentHandling.Skip);
+        options.AllowTrailingCommas.Should().BeTrue();
     }
 
 // This test is only relevant when we have getter/setter codegen enabled. - See PropertyMapping's
