@@ -38,11 +38,6 @@
   `patient.Predicate("gender in ('male' | 'female')")` now returns true where it returned false.
   `IsBoolean(expr, false)` now returns false where it returned true; `IsTrue` is unchanged.
   See issue [#3741](https://github.com/FirelyTeam/firely-net-sdk/issues/3741).
-- `distinct()`, `isDistinct()`, `union`/`|`, `intersect()` and `repeat()` now treat Integer, Long and Decimal
-  values that `=` calls equal as one item, such as `-1` and `-1.0`. A primitive with
-  extensions or an id is now one item with the same value without them. The first of the equal items is kept,
-  so `distinct()` can now drop a later copy that carries an extension or an id.
-  See issue [#3739](https://github.com/FirelyTeam/firely-net-sdk/issues/3739).
 - Operators and functions that return empty for an empty operand now only treat a primitive without a value
   (e.g. one with only extensions) as empty when it is the single item. A collection of more items is no longer
   treated as empty because its first item has no value. This affects every function and operator that
@@ -55,6 +50,11 @@
   - `first()`, `last()`, `tail()`, `skip()`, `take()`, `[i]`, `ofType()`, `extension()` and `children()` now
     return items.
   See issue [#3743](https://github.com/FirelyTeam/firely-net-sdk/issues/3743).
+- `distinct()`, `isDistinct()`, `union`/`|`, `intersect()` and `repeat()` now treat Integer, Long and Decimal
+  values that `=` calls equal as one item, such as `-1` and `-1.0`. A primitive with
+  extensions or an id is now one item with the same value without them. The first of the equal items is kept,
+  so `distinct()` can now drop a later copy that carries an extension or an id.
+  See issue [#3739](https://github.com/FirelyTeam/firely-net-sdk/issues/3739).
 - `div` now returns a Decimal instead of a Long when either operand is a Decimal, as the FHIRPath specification
   requires, such as `5.5 div 0.7` giving `7` as a Decimal. The result can no longer be used where an Integer is
   required (indexer, `skip`, `take`, `round` precision), so `(1|2|3)[3.0 div 2]`, `take(5.0 div 2)`,
