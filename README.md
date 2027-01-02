@@ -24,15 +24,17 @@ Before installing one of the NuGet packages (or clone the repo) it is important 
 * [R4][r4-spec] (published January 2019) is in active use and fully supported by the SDK.
 * [R4B][r4B-spec] (published May 2022) is in active use and fully supported by the SDK.
 * [R5][r5-spec] (published March 26 2023) is the latest official release of the FHIR spec and is fully supported by the SDK.
+* [R6][r6-spec] is in ballot; the SDK supports ballot 3, which may still change.
 
 Read the [online documentation][netsdk-docu], and download the correct for your FHIR release. Depending on the version of FHIR you require, you'll find the relevant link to the package below. For most developers, just including this NuGet package is enough to get started. 
 
-| Spec version | Git branch                                                      | NuGet                                        |
-|--------------|-----------------------------------------------------------------|----------------------------------------------|
-| R5           | https://github.com/FirelyTeam/firely-net-sdk/tree/release/6.0.0 | https://www.nuget.org/packages/Hl7.Fhir.R5   |
-| R4B          | https://github.com/FirelyTeam/firely-net-sdk/tree/release/6.0.0 | https://www.nuget.org/packages/Hl7.Fhir.R4B  |
-| R4           | https://github.com/FirelyTeam/firely-net-sdk/tree/release/6.0.0 | https://www.nuget.org/packages/Hl7.Fhir.R4   | 
-| STU3         | https://github.com/FirelyTeam/firely-net-sdk/tree/release/6.0.0 | https://www.nuget.org/packages/Hl7.Fhir.STU3 |
+| Spec version  | Git branch                                                | NuGet                                        |
+|---------------|-----------------------------------------------------------|----------------------------------------------|
+| R6 (ballot 3) | https://github.com/FirelyTeam/firely-net-sdk/tree/develop | https://www.nuget.org/packages/Hl7.Fhir.R6   |
+| R5            | https://github.com/FirelyTeam/firely-net-sdk/tree/develop | https://www.nuget.org/packages/Hl7.Fhir.R5   |
+| R4B           | https://github.com/FirelyTeam/firely-net-sdk/tree/develop | https://www.nuget.org/packages/Hl7.Fhir.R4B  |
+| R4            | https://github.com/FirelyTeam/firely-net-sdk/tree/develop | https://www.nuget.org/packages/Hl7.Fhir.R4   |
+| STU3          | https://github.com/FirelyTeam/firely-net-sdk/tree/develop | https://www.nuget.org/packages/Hl7.Fhir.STU3 |
 
 ### Using a pre-release NuGet package
 Every release of the SDK results in a NuGet package on the normal NuGet feed. However, each commit on our develop branch also results in a pre-release package.
@@ -88,5 +90,6 @@ To make sure the pipeline doesn't break, you should run ```dotnet pack /p:ApiCom
 [r4-spec]: http://hl7.org/fhir/R4/
 [r4B-spec]: http://hl7.org/fhir/index.html
 [r5-spec]: http://build.fhir.org/index.html
+[r6-spec]: https://hl7.org/fhir/6.0.0-ballot3/
 [fhirpath-spec]: http://hl7.org/fhirpath/
 [github-pat]: https://github.com/settings/apps
