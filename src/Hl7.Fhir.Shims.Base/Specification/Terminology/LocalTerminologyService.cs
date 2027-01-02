@@ -308,7 +308,7 @@ public class LocalTerminologyService : BaseTerminologyService
         if (code is null)
         {
             var noCode = ValidateCodeResult.ForResult(false, system: system);
-            noCode.AddIncompleteCodedParameter("No code supplied.", codePath);
+            noCode.AddIncompleteCodedParameter("No code supplied.", [codePath]);
             setMessage(noCode);
             return noCode;
         }
@@ -347,12 +347,12 @@ public class LocalTerminologyService : BaseTerminologyService
 
         if (abstractRejected)
         {
-            result.AddUnprocessableCodedParameter($"{codeLabel} is abstract, which is not allowed here", codePath);
+            result.AddUnprocessableCodedParameter($"{codeLabel} is abstract, which is not allowed here", [codePath]);
         }
 
         if (displayInvalid)
         {
-            result.AddInvalidDisplay($"{codeLabel} has incorrect display '{display}', should be '{conceptDisplay}'", lenientDisplay, elementPath(path, "display"));
+            result.AddInvalidDisplay($"{codeLabel} has incorrect display '{display}', should be '{conceptDisplay}'", lenientDisplay, [elementPath(path, "display")]);
         }
 
         addConceptStatus(result, component, codeSystem, concept, code, path ?? "code");
@@ -385,11 +385,11 @@ public class LocalTerminologyService : BaseTerminologyService
 
         if (system is not null && await isValueSet(system).ConfigureAwait(false))
         {
-            result.AddIncompleteCodedParameter($"The Coding references a value set, not a code system ('{system}')", systemPath);
+            result.AddIncompleteCodedParameter($"The Coding references a value set, not a code system ('{system}')", [systemPath]);
             return;
         }
 
-        result.AddCodeNotInValueSet($"{codeLabel} does not exist in the value set '{vs.Title ?? vs.Name}' ({vs.Url})", codePath);
+        result.AddCodeNotInValueSet($"{codeLabel} does not exist in the value set '{vs.Title ?? vs.Name}' ({vs.Url})", [codePath]);
 
         if (system is null)
             return;
@@ -409,7 +409,7 @@ public class LocalTerminologyService : BaseTerminologyService
 
         if (codeSystem is null)
         {
-            result.AddUnresolvable($"A definition for CodeSystem '{system}' could not be found, so the code cannot be validated", systemPath);
+            result.AddUnresolvable($"A definition for CodeSystem '{system}' could not be found, so the code cannot be validated", [systemPath]);
 #if !STU3
             result.UnknownSystem = new Canonical(system);
 #endif
@@ -421,7 +421,7 @@ public class LocalTerminologyService : BaseTerminologyService
 #endif
         {
             var version = string.IsNullOrEmpty(codeSystem.Version) ? string.Empty : $" version '{codeSystem.Version}'";
-            result.AddCodeNotInSystem($"Code '{code}' does not exist in the code system '{system}'{version}", codePath);
+            result.AddCodeNotInSystem($"Code '{code}' does not exist in the code system '{system}'{version}", [codePath]);
         }
 
         async Task<bool> isValueSet(string sys)
@@ -486,11 +486,11 @@ public class LocalTerminologyService : BaseTerminologyService
 
         if (inactive)
         {
-            result.AddCodeComment($"The concept '{code}' has a status of {status ?? "inactive"} and its use should be reviewed", expression);
+            result.AddCodeComment($"The concept '{code}' has a status of {status ?? "inactive"} and its use should be reviewed", [expression]);
         }
         else if (status is not null && status != "active")
         {
-            result.AddCodeComment($"The concept '{code}' has a status of {status} and its use should be reviewed", expression);
+            result.AddCodeComment($"The concept '{code}' has a status of {status} and its use should be reviewed", [expression]);
         }
     }
 
