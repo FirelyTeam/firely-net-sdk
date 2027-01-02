@@ -36,8 +36,6 @@ Read the [online documentation][netsdk-docu], and download the correct for your 
 | R4            | https://github.com/FirelyTeam/firely-net-sdk/tree/develop | https://www.nuget.org/packages/Hl7.Fhir.R4   |
 | STU3          | https://github.com/FirelyTeam/firely-net-sdk/tree/develop | https://www.nuget.org/packages/Hl7.Fhir.STU3 |
 
-`FhirClient` (namespace `Hl7.Fhir.Rest`) is included in each of these version-specific packages; there is no separate `Hl7.Fhir.Rest` package.
-
 ### Using a pre-release NuGet package
 Every release of the SDK results in a NuGet package on the normal NuGet feed. However, each commit on our develop branch also results in a pre-release package.
 These are public too. So if you want to be brave and use a pre-release packages, you can do so by adding ```https://nuget.pkg.github.com/FirelyTeam/index.json``` to your NuGet sources:
